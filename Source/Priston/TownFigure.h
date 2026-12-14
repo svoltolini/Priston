@@ -1,0 +1,67 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "TownFigure.generated.h"
+
+class UCameraComponent;
+class UProceduralMeshComponent;
+class USpringArmComponent;
+
+UCLASS(Abstract)
+class PRISTON_API ATownFigure : public ACharacter
+{
+    GENERATED_BODY()
+public:
+    ATownFigure();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+
+    UPROPERTY(EditDefaultsOnly, Category="Look")
+    TObjectPtr<UMaterialInterface> Paint;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Look")
+    FLinearColor Cloth;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Look")
+    FLinearColor Trim;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Look")
+    FLinearColor Hair;
+
+protected:
+    bool bGuide = false;
+private:
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Torso;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Limbs;
+    float Phase = 0;
+    float Stride = 0;
+};
+
+UCLASS()
+class PRISTON_API ATraveler : public ATownFigure
+{
+    GENERATED_BODY()
+public:
+    ATraveler();
+    void Orbit(float DeltaYaw, float DeltaPitch);
+    void Zoom(float Steps);
+    float Heading() const;
+    float Distance() const;
+    void SetRunning(bool bRunning);
+private:
+    UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Boom;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> View;
+};
+
+UCLASS()
+class PRISTON_API ATownGuide : public ATownFigure
+{
+    GENERATED_BODY()
+public:
+    ATownGuide();
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conversation")
+    FText DisplayName;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conversation", meta=(MultiLine=true))
+    FText Greeting;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conversation", meta=(ClampMin="110",ClampMax="300"))
+    float TalkRadius = 185;
+    bool CanTalkTo(const APawn* Visitor) const;
+};
