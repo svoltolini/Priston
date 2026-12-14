@@ -264,43 +264,6 @@ void FMarketBuilder::Tower(V P, double Radius, double Height, bool Belfry)
     Flush();
 }
 
-void FMarketBuilder::Ramparts()
-{
-    for (int Side=0; Side<4; ++Side)
-    {
-        Frame(V::ZeroVector,Side*90.);
-        Solid(V(5850,0,271),V(120,11780,542));
-        Town.Box(V(5850,0,270),V(120,11780,540),Stone);
-        Town.Box(V(5850,0,531),V(172,11780,33),Sand);
-        // Mortar lines and the occasional buttress break up the long curtain walls.
-        FRandomStream Quarry(391+Side);
-        for (int Course=0;Course<11;++Course)
-        {
-            for(int I=-57;I<=57;++I)
-            {
-                const int Y=I*101+50*(Course%2);
-                const C Tint=Stone*Quarry.FRandRange(.77f,1.04f);
-                Town.Box(V(5790,Y,Course*47+21),V(9,99,45),Tint);
-            }
-        }
-        for (int J=-5;J<=5;++J)
-        {
-            if (Side==2 && J==0) continue;
-            Town.Box(V(5774,J*1055,267),V(67,86,511),Stone);
-            Town.Box(V(5771,J*1055,504),V(88,117,37),Light);
-        }
-        for (int J=-38; J<=38; ++J)
-        {
-            Town.Box(V(5850,J*151,585),V(154,87,80),Stone);
-            Town.Box(V(5850,J*151,632),V(166,95,15),Light);
-        }
-        // Layered ridges with a continuous ground plane behind the parapets.
-        Town.Box(V(10000,0,-127),V(8800,30000,135),Dye(0x455e43));
-        Flush();
-        Tower(V(5650,5650,0).RotateAngleAxis(Side*90.,V::UpVector),211,838,false);
-    }
-}
-
 void FMarketBuilder::Landmarks()
 {
     Frame(V(-5550,0,0),180);
@@ -309,6 +272,7 @@ void FMarketBuilder::Landmarks()
     Solid(V(0,0,320),V(174,476,640));
     for (int S : {-1,1})
     {
+        Solid(V(219,S*1096,230),V(45,896,460));
         for(int J=0; J<8; ++J)
         {
             Town.Box(V(219,S*(704+J*112),234),V(45,107,460),Stone);

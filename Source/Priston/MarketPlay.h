@@ -78,8 +78,13 @@ public:
     virtual void DrawHUD() override;
     bool OverClose(float X, float Y) const;
     bool OverName(float X, float Y) const { return NameBounds.IsInside(FVector2D(X,Y)); }
+    bool OverRoute(FVector2D Cursor) const { return RouteBounds.IsInside(Cursor); }
+    FVector2D RouteCenter() const { return RouteBounds.GetCenter(); }
+    FVector RouteTarget() const { return Destination; }
     FVector2D CloseCenter() const { return (CloseMin+CloseMax)*.5; }
 private:
+    FBox2D RouteBounds = FBox2D(ForceInit);
+    FVector Destination = FVector::ZeroVector;
     FBox2D NameBounds = FBox2D(ForceInit);
     FVector2D CloseMin = FVector2D::ZeroVector;
     FVector2D CloseMax = FVector2D::ZeroVector;

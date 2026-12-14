@@ -1,5 +1,13 @@
 # Changes
 
+## 0.1.7 · Lake Sunwell
+
+- Opened the former perimeter to Orchard Ward, Linden Hill, Upper River and a lakefront promenade with five walkable piers. Two new bridges connect the long towpaths.
+- Added Zürich-inspired plaster houses, projecting bays, coloured shutters, fruit stalls, gardens, a second working clock tower and nine sailing boats.
+- Added flowering cherry and pear canopies and wind-driven cloth on both cathedral spires. Rain and snow continue throughout the new districts.
+- Click the route under the clock for the central pier or the return trip from the shore. Click the paving to change course.
+- The packaged tour measures connected ground area and checks the approaches to all five landings. A longer test walks to the lake and back.
+
 ## 0.1.6 · Four seasons on the river
 
 - A 60-minute day and an eight-day year now drive sunlight, clouds, wind, wetness and snowfall. A single local calendar survives map changes and restarts.

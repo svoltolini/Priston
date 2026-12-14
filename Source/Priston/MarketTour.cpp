@@ -19,8 +19,45 @@
 #include "NavigationSystem.h"
 
 #if !UE_BUILD_SHIPPING
+#include "NavMesh/RecastNavMesh.h"
+
 namespace
 {
+// Flood only traversable polygons connected to the actual player start.
+// Area is in cm². The old 119 m square included water and buildings, so
+// four times its entire footprint gives a conservative walkable target.
+double ReachableSquareMetres(UWorld* World, FVector Origin)
+{
+    const auto* Nav=FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+    if(!Nav) return 0;
+    const auto* Mesh=Cast<ARecastNavMesh>(Nav->GetDefaultNavDataInstance());
+    FNavLocation Start;
+    if(!Mesh || !Nav->ProjectPointToNavigation(Origin,Start,FVector(50,50,80),Mesh)) return 0;
+    TArray<NavNodeRef> Queue{Start.NodeRef}, Adjacent;
+    TSet<NavNodeRef> Visited;
+    Visited.Add(Start.NodeRef);
+    TArray<FVector> Vertices;
+    double Area=0;
+    for(int I=0;I<Queue.Num();++I)
+    {
+        // Detour's dtTriArea2D is a signed double area in UE 5.9.
+        // Sum the XY triangles explicitly, independent of winding.
+        Vertices.Reset();
+        if(!Mesh->GetPolyVerts(Queue[I],Vertices)) return 0;
+        for(int K=2;K<Vertices.Num();++K)
+            Area+=.5*FMath::Abs(((Vertices[K-1]-Vertices[0])^(Vertices[K]-Vertices[0])).Z);
+        Adjacent.Reset();
+        Mesh->GetPolyNeighbors(Queue[I],Adjacent);
+        for(NavNodeRef Neighbor : Adjacent)
+        {
+            if(!Neighbor || Visited.Contains(Neighbor)) continue;
+            Visited.Add(Neighbor);
+            Queue.Add(Neighbor);
+        }
+    }
+    return Area/10000.;
+}
+
 // Simulate an entire eight-day year with the same runtime solver. Serialize
 // mid-year and compare every subsequent tick without touching the player save.
 bool CheckCalendar()
@@ -108,7 +145,7 @@ void AMarketController::AdvanceTour(float Dt)
         TestCursor=Screen;
         Key(EKeys::LeftMouseButton,IE_Pressed);
     };
-    if (Elapsed>16) { Fail(TEXT("timeout")); return; }
+    if (Elapsed>(Stage==16 || Stage==18 ? 50 : 16)) { Fail(TEXT("timeout")); return; }
     if (LightingStage != INDEX_NONE)
     {
         // Keep the starting camera still. Exercise the preview key, including midnight.
@@ -223,15 +260,30 @@ void AMarketController::AdvanceTour(float Dt)
             {TEXT("Guildhall"),{-1044,479,462},{-2460,1760,467},72},
             {TEXT("Timber"),{1350,2020,242},{1332,2408,199},79},
             {TEXT("Workshop"),{367,-423,929},{367,2590,452},70},
-            {TEXT("Roofline"),{2735,-3538,1280},{4330,-2552,651},77}
+            {TEXT("Roofline"),{2735,-3538,1280},{4330,-2552,651},77},
+            {TEXT("Lake"),{-388,5907,633},{2038,10100,145},79},
+            {TEXT("Promenade"),{2515,6250,301},{8630,6720,327},81},
+            {TEXT("Flags"),{2750,0,2100},{4068,0,2070},74},
+            {TEXT("FlagsLater"),{2750,0,2100},{4068,0,2070},74},
+            {TEXT("Orchard"),{-9720,-235,617},{-10412,2390,281},80},
+            {TEXT("Linden"),{9790,11970,691},{10885,9090,807},80},
+            {TEXT("Quay"),{-13120,13690,430},{-12500,11020,475},73},
+            {TEXT("Basin"),{1900,24000,17050},{0,0,0},81},
+            {TEXT("Cherry"),{358,410,352},{1368,987,392},67},
+            {TEXT("Harbour"),{6780,10900,605},{8530,7840,368},74}
         };
-        if (TownView > 0 && Elapsed < 1.2f) return;
-        if (TownView > 0 && Elapsed-Dt < 1.2f)
+        if (TownView==0 && FParse::Param(FCommandLine::Get(),TEXT("LakeViews")))
+        {
+            while(TownView<UE_ARRAY_COUNT(Views) && FCString::Strcmp(Views[TownView].Name,TEXT("Lake"))!=0)
+                ++TownView;
+        }
+        else if (TownView > 0 && Elapsed < 1.2f) return;
+        else if (TownView > 0 && Elapsed-Dt < 1.2f)
         {
             FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%s.png"),Views[TownView-1].Name),false,false);
             return;
         }
-        if (TownView > 0 && Elapsed < 1.6f) return;
+        else if (TownView > 0 && Elapsed < 1.6f) return;
         if (TownView == UE_ARRAY_COUNT(Views))
         {
             SetViewTarget(Player);
@@ -319,7 +371,7 @@ void AMarketController::AdvanceTour(float Dt)
                 if (Model!=Square->KilnRoof) Homes+=Count;
             }
             UE_LOG(LogTemp,Display,TEXT("PristonTour %d craft houses and pottery roof, three LODs each"),Homes);
-            for (int Y : {-3600,0,3600})
+            for (int Y : {-7200,-3600,0,3600,6230})
             {
                 const auto* Crossing = UNavigationSystemV1::FindPathToLocationSynchronously(
                     GetWorld(),FVector(1660,Y,0),FVector(3380,Y,0),Player);
@@ -334,7 +386,22 @@ void AMarketController::AdvanceTour(float Dt)
                 if (!LanePath || LanePath->IsPartial() || LanePath->PathPoints.Num()<2)
                     { Fail(TEXT("outer lane navigation")); return; }
             }
-            UE_LOG(LogTemp,Display,TEXT("PristonTour cathedral, shop, three bridges and outer lanes passed"));
+            const double Area=ReachableSquareMetres(GetWorld(),Player->GetNavAgentLocation());
+            UE_LOG(LogTemp,Display,TEXT("PristonTour reachable %.1f m2, %.2fx original total footprint"),Area,Area/(119.*119.));
+            if (Area<4*119*119) { Fail(TEXT("insufficient connected land")); return; }
+            for (const FVector& Goal : {FVector(830,8110,0),FVector(-7970,10360,0),FVector(-12500,13860,0),
+                FVector(8000,9910,0),FVector(16150,15110,0),FVector(-17200,-7200,0),FVector(17300,-7200,0),
+                FVector(-7750,-14100,0),FVector(3450,-10800,0)})
+            {
+                const auto* RouteToLake=UNavigationSystemV1::FindPathToLocationSynchronously(
+                    GetWorld(),Player->GetNavAgentLocation(),Goal,Player);
+                if (!RouteToLake || RouteToLake->IsPartial() || RouteToLake->PathPoints.Num()<2)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Unreachable goal %s"),*Goal.ToString());
+                    Fail(TEXT("lake ward navigation")); return;
+                }
+            }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour cathedral, shop, five bridges, outer wards and five piers passed"));
             // The east stall divides two walkable lanes. The house beyond blocks both movement and camera.
             const auto* Detour = UNavigationSystemV1::FindPathToLocationSynchronously(
                 GetWorld(),FVector(250,-1420,0),FVector(250,-2130,0),Player);
@@ -430,7 +497,7 @@ void AMarketController::AdvanceTour(float Dt)
             Next();
             break;
         case 9:
-            Key(EKeys::LeftMouseButton,IE_Released);
+            if (IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
             if (InDialogue()) { Fail(TEXT("closing dialogue")); return; }
             if (bCapture && FParse::Param(FCommandLine::Get(),TEXT("TownViews")))
             {
@@ -439,7 +506,18 @@ void AMarketController::AdvanceTour(float Dt)
                 Next();
                 break;
             }
-            Stage=15;
+            if (FParse::Param(FCommandLine::Get(),TEXT("LakeWalk")))
+            {
+                // Let Enhanced Input process the release of Close and draw
+                // the restored route button before pressing it.
+                if (Elapsed<.35f) break;
+                Player->Orbit(90-Player->Heading(),-42-Player->Tilt());
+                TestCursor=CastChecked<AMarketHUD>(GetHUD())->RouteCenter();
+                Key(EKeys::LeftMouseButton,IE_Pressed);
+                Stage=16;
+                Elapsed=0;
+            }
+            else Stage=15;
             break;
         case 10:
             if (Elapsed<.35f) break;
@@ -482,6 +560,31 @@ void AMarketController::AdvanceTour(float Dt)
             Next();
             break;
         }
+        case 16:
+        case 18:
+        {
+            if (IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if (Elapsed<.5f || !Path.IsEmpty()) break;
+            const bool bLake=Stage==16;
+            const FVector Target=bLake ? MarketRoutes::Landing : MarketRoutes::Market;
+            if(FVector::Dist2D(Here,Target)>65) { Fail(TEXT("walk between market and lake")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour arrived at %s in %.1f seconds"),bLake?TEXT("pier"):TEXT("market"),Elapsed);
+            if(bCapture && bLake) FScreenshotRequest::RequestScreenshot(TEXT("MarketLanding.png"),true,false);
+            if (bLake) Next();
+            else
+            {
+                Stage=15;
+                Elapsed=0;
+            }
+            break;
+        }
+        case 17:
+            if (Elapsed<1.f) break;
+            Player->Orbit(180,0);
+            TestCursor=CastChecked<AMarketHUD>(GetHUD())->RouteCenter();
+            Key(EKeys::LeftMouseButton,IE_Pressed);
+            Next();
+            break;
         case 15:
             FrameTimes.Sort();
             double Total=0;

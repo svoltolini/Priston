@@ -1,4 +1,5 @@
 #include "MarketPlay.h"
+#include "MarketRoutes.h"
 #include "TownFigure.h"
 #include "PristonClimate.h"
 #include "Engine/GameInstance.h"
@@ -66,7 +67,11 @@ void AMarketHUD::DrawHUD()
         Stroke(Dial(K/12.,K%3?13:11),Dial(K/12.,15),1.4f,Gold);
     Stroke(Pivot,Dial(Time/12.,8),2.2f,Gold);
     Stroke(Pivot,Dial(Time,11),1.2f,Ivory);
-    Label(TEXT("SUNWELL MARKET"),Margin+123*S,Margin+7*S,1.01f,Gold);
+    const FVector Place=Controller->GetPawn() ? Controller->GetPawn()->GetActorLocation() : FVector::ZeroVector;
+    const TCHAR* Ward=Place.Y>5850 ? TEXT("LAKE SUNWELL") :
+        Place.Y<-5950 ? TEXT("UPPER RIVER") : Place.X>5950 ? TEXT("LINDEN HILL") :
+        Place.X<-5950 ? TEXT("ORCHARD WARD") : TEXT("SUNWELL MARKET");
+    Label(Ward,Margin+123*S,Margin+7*S,1.01f,Gold);
     Label(Date,Margin+123*S,Margin+26*S,.92f,Ivory);
 
     if (Controller->Route().Num())
@@ -80,6 +85,23 @@ void AMarketHUD::DrawHUD()
         }
     }
 
+    // A mouse destination uses the ordinary walking path. Re-clicking
+    // the ground or pressing Escape cancels the trip at any point.
+    RouteBounds.Init();
+    if (!Controller->InDialogue())
+    {
+        const bool bAtLake=Place.Y>5850;
+        Destination=bAtLake ? MarketRoutes::Market : MarketRoutes::Landing;
+        const float Top=Margin+54*S;
+        const FVector2D Start(Margin,Top);
+        RouteBounds=FBox2D(Start,Start+FVector2D(211*S,31*S));
+        float MX=0,MY=0;
+        const bool Hover=Controller->GetMousePosition(MX,MY) && OverRoute(FVector2D(MX,MY));
+        DrawRect(Hover?Teal:Ink,Margin,Top,211*S,31*S);
+        DrawRect(Gold,Margin,Top,3*S,31*S);
+        Diamond(Margin+27*S,Top+15*S,7*S);
+        Label(bAtLake?TEXT("Walk to market"):TEXT("Walk to lake"),Margin+123*S,Top+7*S,.98f,Hover?Gold:Ivory);
+    }
     NameBounds.Init();
     ATownGuide* Guide=Controller->Guide();
     if (!Controller->InDialogue())

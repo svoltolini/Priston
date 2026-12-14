@@ -133,6 +133,11 @@ void FMarketBuilder::Tree(V P, float Size)
     const V Fork=Lean+V(13,-12,87*Size);
     const V Leader=Fork+V(-18,17,146*Size);
     const V Crown=Leader+V(21,6,98*Size);
+    for(int K=0;K<7;++K)
+    {
+        const V Footing=V::ForwardVector.RotateAngleAxis(K*51.43,V::UpVector);
+        Limb(Foot+Footing*61-V(0,0,6),Foot+Footing*12+V(0,0,46),11,17,6);
+    }
     Limb(Foot,Lean,33,22,12);
     Limb(Lean,Fork,23,18,10);
     Limb(Fork,Leader,19,13,8);
@@ -143,6 +148,11 @@ void FMarketBuilder::Tree(V P, float Size)
     const float Season=Growth.FRand();
     const C TipColor=Dye(Season>.84f ? 0x83b867 : Season>.44f ? 0x9eaf62:0x81aa66);
     const C Interior=Dye(Season>.84f ? 0x305e44:0x456339);
+    // Pink cherries, white pears and a few non-flowering shade trees.
+    FRandomStream Orchard(Owner.Seed+int(P.X*19-P.Y*31));
+    const int Species=Orchard.RandRange(0,4);
+    const C Blossom=Dye(Species==0 ? 0xfff7df : Species<3 ? 0xff99b2 : 0xffd2db);
+    const double Spread=Species==0 ? .80 : Species==4 ? .97 : 1.16;
     for(int I=0; I<15; ++I)
     {
         const double T=I/14.;
@@ -150,20 +160,20 @@ void FMarketBuilder::Tree(V P, float Size)
         const V Root=T<.67 ? FMath::Lerp(Lean,Fork,.36+.64*T/.67) :
             FMath::Lerp(Fork,Leader,(T-.67)/.33);
         const V Elbow=Root+(D*Growth.FRandRange(45,90)+V(0,0,82))*Size;
-        const V Tip=Elbow+(D*((1-T)*104)+V(0,0,Growth.FRandRange(44,106)))*Size;
+        const V Tip=Elbow+(D*((1-T)*127*Spread)+V(0,0,Growth.FRandRange(44,106)))*Size;
         Limb(Root,Elbow,12*Size,8*Size,7);
         Limb(Elbow,Tip,8*Size,4*Size,6);
         for(int J=0;J<8;++J)
         {
             const V Reach=V::ForwardVector.RotateAngleAxis(J*137.51+I*38,V::UpVector);
             const V Start=FMath::Lerp(Elbow,Tip,Growth.FRandRange(.22,1.));
-            const V Twig=Start+(Reach*Growth.FRandRange(31,83)+V(0,0,Growth.FRandRange(5,85)))*Size;
+            const V Twig=Start+(Reach*Growth.FRandRange(31,83)+V(0,0,Growth.FRandRange(-14,94)))*Size;
             Limb(Start,Twig,4.7*Size,1.2*Size,4);
             for(int K=0;K<5;++K)
             {
                 const V Out=Reach.RotateAngleAxis(72.*K,V::UpVector);
                 const V Shoot=(Out+V(0,0,Growth.FRandRange(-.82,1.28))).GetSafeNormal();
-                const double Span=Growth.FRandRange(75,132)*Size;
+                const double Span=Growth.FRandRange(72,127)*Size;
                 const V Side=(Shoot^V::UpVector).GetSafeNormal().RotateAngleAxis(
                     Growth.FRandRange(-72,72),Shoot)*Span*.46;
                 const V Base=Twig-Shoot*(Span*.24);
@@ -177,6 +187,18 @@ void FMarketBuilder::Tree(V P, float Size)
                 Leaves.Vertex(End-Side,N,Tint*1.32f);
                 Leaves.Indices.Append({Index,Index+1,Index+2,Index,Index+2,Index+3});
                 UV.Append({FVector2D(0,1),FVector2D(1,1),FVector2D(1,0),FVector2D(0,0)});
+                if(Species==4 || Orchard.FRand()>.78f) continue;
+                // Sit the flower sprays in the foliage, slightly above each
+                // terminal twig, and rotate clusters independently of the leaves.
+                const V Fan=Side.RotateAngleAxis(Orchard.FRandRange(-29,29),Shoot)*Orchard.FRandRange(.59,.84);
+                const V Stem=End-Shoot*(Span*Orchard.FRandRange(.54,.75))+N*6;
+                const V Branch=Shoot*Span*.72;
+                const C Petals=Blossom*Orchard.FRandRange(.76f,1.13f);
+                const int Bud=Leaves.Points.Num();
+                for (V Q : {Stem-Fan,Stem+Fan,Stem+Fan+Branch,Stem-Fan+Branch})
+                    Leaves.Vertex(Q,N,Petals);
+                Leaves.Indices.Append({Bud,Bud+1,Bud+2,Bud,Bud+2,Bud+3});
+                UV.Append({FVector2D(2,1),FVector2D(3,1),FVector2D(3,0),FVector2D(2,0)});
             }
         }
     }
@@ -320,7 +342,6 @@ void FMarketBuilder::Build()
     Paving();
     Fountain();
     Flush();
-    Ramparts();
     Highlands();
     Landmarks();
     Canal();
@@ -358,8 +379,8 @@ void FMarketBuilder::Build()
         for(int K=-6;K<=6;++K)
         {
             const V P(788*K,S*Dice.FRandRange(5320,5410),0);
-            if(K!=3 && K!=-2) House(P,Yaw+Dice.FRandRange(-6,6),(K+6+S*3+12)%12,653,false);
-            if(FMath::Abs(K)<2 || FMath::Abs(K)==3) continue;
+            if(K!=3 && K!=-2 && K!=2 && K!=4 && K!=0) House(P,Yaw+Dice.FRandRange(-6,6),(K+6+S*3+12)%12,653,false);
+            if(FMath::Abs(K)<2 || FMath::Abs(K)==3 || FMath::Abs(K)==5) continue;
             House(V(S*5370,K*794,0),S==1?0.:180.,(K+10)%12,667,false);
         }
     }
@@ -424,4 +445,5 @@ void FMarketBuilder::Build()
         }
         Flush();
     }
+    LakeWard();
 }

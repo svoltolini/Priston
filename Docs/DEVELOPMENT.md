@@ -34,11 +34,17 @@ Run `./Scripts/mac.sh model` to regenerate the working files in `Saved/Blender`.
 
 BP_Sunwell references the models and materials. The first import embeds each model's distance levels in a single static mesh. To apply later changes, reimport the affected mesh, its two lower levels where applicable and any changed textures in Unreal. Check vertex colours, normals, scale and roof coverage at all distances. Collision uses separate shapes in C++ so individual tiles and timbers stay out of the navigation mesh.
 
-To upgrade a previously generated source-only town from versions 0.1.0 through 0.1.4, save the assets and close the editor before running `./Scripts/mac.sh town`. This compiles the editor target, imports missing art, updates M_Sunwell and BP_Sunwell and resizes the navigation bounds. It leaves existing mesh and texture files in place. LFS checkouts of 0.1.5 and later already contain the navigation changes. For a source-only town from 0.1.5, run `./Scripts/mac.sh seasons` instead. It rebuilds the generated materials and updates BP_Sunwell without resaving the level.
+A 0.1.7 Git LFS checkout already has the revised cathedral, navigation bounds and materials. For a previously generated source-only town, back up custom art and the level, close the editor, then regenerate the cathedral with `./Scripts/mac.sh model`. Reimport `Saved/Blender/SM_Cathedral.fbx` in the editor, preserving vertex colours, save and close it. Run `./Scripts/mac.sh weather` to update the material graphs, BP_Sunwell and navigation bounds. Older cathedral meshes include rigid triangles at the pennant anchors. A new source-only build generates all of these changes automatically.
 
 ## Streets and weather
 
 `MarketRoutes.h` holds the street plan in centimetres. The signed distance to the edge is negative on the road. Use this function for the edge stones, lamp placement and clearance tests. Keep the towpaths and the ends of the bridge decks free. `MarketHills.cpp` samples a continuous ring of ridges beyond the walls, with snow by height and slope.
+
+### Lake Sunwell
+
+`MarketLake.cpp` defines the inland boundary and shoreline in eight adjacent plots. The two central plots extend the existing market paving and leave an eight-metre channel. Keep the pier deck flush at Z = 0 and the rail openings aligned with the dock. The water plane at Z = −168 cm has no navigation. The outer wall follows the exposed plot edges. Update `resize_navigation` in `Scripts/build_market.py` before expanding beyond the current 390 × 330 m navigation volume.
+
+The new houses use variations in storeys, roof pitch, façade colour, shutters and window bays. Their glazed panes share the market lighting groups. The cathedral cloth anchors sit at (4068, ±658, 2167) cm. The flags and bridge standards use the same 45 Hz mesh update. UV0 between U = 2 and U = 3 identifies the blossom clusters on terminal shoots. Spring weight controls the petal radius. Rain and snow recycle a 120 m field around the camera, outside the visible fade.
 
 ### Shared calendar
 
@@ -75,6 +81,7 @@ git lfs fsck
 ./Scripts/mac.sh tour -MarketSnow -MarketHour=22
 ./Scripts/mac.sh screenshots -MarketCycle -TownViews
 ./Scripts/mac.sh screenshots -SeasonCycle
+./Scripts/mac.sh screenshots -LakeViews -LakeWalk
 ./Scripts/mac.sh tour -ClimateTravel
 ```
 
@@ -84,7 +91,9 @@ Use `-MarketRain`, `-MarketSnow`, `-MarketHour=22` or `-MarketSeason=Autumn` for
 
 The separate `-ClimateTravel` tour requests a winter shower and reloads the market. It checks that the same calendar survives the world change, snowfall builds and the clock continues once. Run this test on its own with the standard starting conditions.
 
-The lighting cycle test starts at 15:00 and presses R twice to check the shower and its drying period. It then presses N four times, checks lamp states and torch flicker, and samples the wind. Seven captures cover the sequence. The optional TownViews pass adds eighteen inspection angles and clicks into and out of the pottery shop to check the sign and roof. Every tour checks the street posts against the road edges and verifies that each new model is placed, uses the craft material and contains all three detail levels. It also validates the scale of the two landmarks, tests a direct crossing on each bridge and checks paths to six destinations. Use tours without screenshots for frame timings.
+The lighting cycle test starts at 15:00 and presses R twice to check the shower and its drying period. It then presses N four times, checks lamp states and torch flicker, and samples the wind. Seven captures cover the sequence. The optional TownViews pass adds twenty-eight inspection angles and clicks into and out of the pottery shop to check the sign and roof. Every tour checks the street posts against the road edges and verifies that each new model is placed, uses the craft material and contains all three detail levels. It also validates the scale of the two landmarks, tests a direct crossing on each bridge and checks paths to six destinations. Use tours without screenshots for frame timings.
+
+The tour sums horizontal triangle areas across Recast polygons connected to the starting position. The acceptance floor is 56,644 m², four times the full 119 × 119 m footprint of the original square. Route checks include both outer banks, the upper river and all five piers. `-LakeViews` isolates the last ten camera positions, including two exposures of the cathedral flags. Use `-LakeWalk` separately from `-TownViews` to exercise the two HUD route clicks after the normal dialogue test. This extra journey is excluded from the market frame-time sample.
 
 The package command stages a Development build, verifies the Apple Silicon slice, signature and game archives, and copies the signed bundle to Builds/Mac. The export command repeats the copy using the latest successful stage.
 
@@ -109,6 +118,9 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.6 | 15:00 rain | 8.33 ms | 9.26 ms | 120.0 |
 | 0.1.6 | 15:00 snow | 8.36 ms | 9.15 ms | 119.6 |
 | 0.1.6 | 22:00 snow | 8.33 ms | 8.50 ms | 120.0 |
+| 0.1.7 | 15:00 clear | 8.33 ms | 8.49 ms | 120.0 |
+| 0.1.7 | 15:00 rain | 8.33 ms | 8.45 ms | 120.0 |
+| 0.1.7 | 22:00 snow | 8.33 ms | 8.45 ms | 120.0 |
 
 All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
 
@@ -121,3 +133,11 @@ The packaged simulation with seed 4292 produced 19 weather events over eight gam
 The rain layer uses a gain of 0.54 outdoors, down from 1.22. The gain change alone is about −7.1 dB. An offline comparison of the 19-second procedural rain loops at full intensity with the default town seed gave about −9.4 dB RMS including the softer impacts. This measures the rain layer before mixing with other sounds.
 
 The 0.1.6 map-travel tour reloaded MarketSquare during the change to winter. The same calendar continued from 15.027 to 15.053 decimal hours over the four seconds after travel, with full snowfall. The winter shop tour confirmed both roof states and a sheltered interior. All four timed walks met the 16.67 ms budget at the 95th percentile.
+
+### Lake checks in 0.1.7
+
+The packaged build measured 66,502 m² of connected navigation surface, 4.70 times the old 14,161 m² footprint. The lake itself contributes no area. The tour reached all five piers in path queries, checked the five bridge crossings and confirmed clearance for 216 street posts. The camera and Mira interaction checks passed in clear weather, rain and a snowy night.
+
+The separate walking test clicked the route under the clock after speaking with Mira. The character reached the central pier in 20.8 seconds at the default running speed and returned to the market in 22.1 seconds. All thirteen waterfront test captures were 2560 × 1440. Two views from the same position show the cathedral cloth changing shape while both hoists remain on their poles.
+
+The seasonal tour passed through all four seasons, full snowfall, darkness and thaw. The nine seasonal captures were 2560 × 1440. The independent calendar simulation matched after saving and loading midway through the year.

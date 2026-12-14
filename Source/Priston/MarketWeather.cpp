@@ -68,11 +68,11 @@ void AMarketSquare::BuildWeather(FFacets& Waterways, bool bPlay)
     {
         auto Point=[](double A,double H)
         {
-            return V(FMath::Cos(A),FMath::Sin(A),H)*49000.;
+            return V(FMath::Cos(A),FMath::Sin(A),H)*76000.;
         };
         const double A=I*2*UE_DOUBLE_PI/52,B=(I+1)*2*UE_DOUBLE_PI/52;
         SkyDome.Quad(Point(A,-.42),Point(A,.7),Point(B,.7),Point(B,-.42),C::White);
-        SkyDome.Face(Point(A,.7),V(0,0,49000),Point(B,.7),C::White);
+        SkyDome.Face(Point(A,.7),V(0,0,76000),Point(B,.7),C::White);
     }
     Section(SkyDome,SkyPaint);
 
@@ -83,7 +83,7 @@ void AMarketSquare::BuildWeather(FFacets& Waterways, bool bPlay)
     TArray<FVector2D> UVs;
     for(int I=0;I<42200;++I)
     {
-        const V High(ShowerSeed.FRandRange(-6150,6440),ShowerSeed.FRandRange(-6060,6060),1780);
+        const V High(8*ShowerSeed.RandRange(-750,749),8*ShowerSeed.RandRange(-750,749),1780);
         const FVector2D Life(ShowerSeed.FRand(),ShowerSeed.FRand());
         const V Side=V::ForwardVector.RotateAngleAxis(I*137.51,V::UpVector)*ShowerSeed.FRandRange(.75,1.42);
         const V Low=High-V(0,0,ShowerSeed.FRandRange(29,52));
@@ -93,7 +93,7 @@ void AMarketSquare::BuildWeather(FFacets& Waterways, bool bPlay)
         UVs.Append({Life,Life,Life});
     }
     Showers=Section(Drops,RainPaint,&UVs);
-    Showers->SetBoundsScale(1.7f);
+    Showers->SetBoundsScale(5.f);
     Showers->SetVisibility(false);
 
     // Each flake has a fixed world-space seed. The material turns its corners
@@ -102,7 +102,7 @@ void AMarketSquare::BuildWeather(FFacets& Waterways, bool bPlay)
     UVs.Reset();
     for (int I=0; I<33500; ++I)
     {
-        const V Center(ShowerSeed.FRandRange(-6260,6260),ShowerSeed.FRandRange(-6260,6260),2040);
+        const V Center(ShowerSeed.FRandRange(-6000,6000),ShowerSeed.FRandRange(-6000,6000),2040);
         const FVector2D Life(ShowerSeed.FRand(),ShowerSeed.FRand());
         const float Size=ShowerSeed.FRand();
         const int Start=Flakes.Points.Num();
@@ -115,7 +115,7 @@ void AMarketSquare::BuildWeather(FFacets& Waterways, bool bPlay)
         Flakes.Indices.Append({Start,Start+2,Start+1,Start,Start+3,Start+2});
     }
     Flurries=Section(Flakes,SnowPaint,&UVs);
-    Flurries->SetBoundsScale(1.7f);
+    Flurries->SetBoundsScale(5.f);
     Flurries->SetVisibility(false);
     UpdateDials();
 }
@@ -246,6 +246,37 @@ void AMarketSquare::UpdateBunting()
             Cloth.Face(A,E,B,Upper);
             Cloth.Face(A,E,D,Lower);
             Cloth.Face(A,D,E,Lower);
+        }
+    }
+    // The two fixed edges sit on the Blender tower finials. A gust lifts
+    // both tails while the wave crests travel away from each mast.
+    for (int Side : {-1,1})
+    {
+        const V Mast(4068,Side*658,2167);
+        const double Gust=FMath::Clamp(double(Wind),0.,1.35);
+        const double Lift=FMath::Clamp(.46+Gust*.50,.46,.985);
+        const double Phase=WeatherTime*4.6+Side*1.24;
+        const V Along=V::ForwardVector.RotateAngleAxis(58+11*FMath::Sin(Phase*.19),V::UpVector);
+        const V Cross=V::UpVector^Along;
+        auto Fly=[&](double U,double T)
+        {
+            const double Notch=42*(1-FMath::Abs(T*2-1));
+            const double S=U*(236-Notch);
+            const double Wave=Phase-S*.057+.9*T;
+            const double Fold=FMath::Sin(Wave)+.27*FMath::Sin(Wave*1.73+T);
+            return Mast+Along*(S*Lift)+Cross*(Gust*U*25*Fold)-
+                V(0,0,T*86+S*(1-Lift)*(.69+.31*U)+Gust*U*12*FMath::Cos(Wave*.76));
+        };
+        for (int J=0;J<10;++J)
+        for (int I=0;I<20;++I)
+        {
+            const V A=Fly(I/20.,J/10.), B=Fly((I+1)/20.,J/10.);
+            const V D=Fly((I+1)/20.,(J+1)/10.), E=Fly(I/20.,(J+1)/10.);
+            const bool bCross=(I==5 || I==6 || J==4 || J==5);
+            const C Tint=Dye(J==0 || J==9 || I==19 ? 0xffbf52 :
+                bCross && I>=3 && I<=8 && J>=2 && J<=7 ? 0xfff2d0 : 0xe52c39);
+            Cloth.Quad(A,B,D,E,Tint);
+            Cloth.Quad(A,E,D,B,Tint);
         }
     }
     if (!Bunting)

@@ -12,6 +12,8 @@ The animated fountain jets, spray, falling rain, wind-blown pennants and sky geo
 
 The snowfall mesh, wind-driven river standards, enamel clock faces, moving hands and HUD watch are original procedural work in `MarketWeather.cpp`, `MarketQuays.cpp`, `MarketArchitecture.cpp`, `MarketLighting.cpp` and `MarketHUD.cpp`. `Scripts/weather_art.py` creates `M_Snow` and uses the project's existing textures to shade snow, meltwater, blossom and changing foliage. The blue and ivory bridge colours and verdigris spire draw on Zürich’s old town. No city scans, photos or external asset packs were imported.
 
+The lake basin, quays, rope-railed piers, sailboats and rendered masonry houses are original procedural designs in `MarketLake.cpp`. The houses use the project's own window, door and lighting details. The twin pennants use a new moving cloth mesh in `MarketWeather.cpp` on the original Blender finials. `MarketStreets.cpp` and `Scripts/weather_art.py` generate the spring flower clusters from geometry and mathematical petal masks. The neighbourhoods are fictional, inspired by Zürich's lake and painted façades.
+
 The clock tower, streets, trees, window lights and props use original geometry in `MarketArchitecture.cpp` and `MarketStreets.cpp`. The project screenshot is a capture of the game. No marketplace characters or third-party environment packs are included.
 
 The Priston name and branding, artistic designs, story, dialogue, images and Unreal assets in Content are reserved separately from that code license. You may download and build the project with its included assets for personal playtesting and development of contributions to Priston. Please obtain permission from the project owner before redistributing these assets or using them in other projects.

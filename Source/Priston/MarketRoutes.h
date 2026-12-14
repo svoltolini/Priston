@@ -5,6 +5,9 @@
 // and the automated clearance check all use the same plan in centimetres.
 namespace MarketRoutes
 {
+inline const FVector Landing(830,8110,0);
+inline const FVector Market(-555,-136,0);
+
 inline FVector Bunting(int Side, double T)
 {
     return FVector(1236+420*T,Side*(1036+1090*T),429-82*FMath::Sin(T*UE_DOUBLE_PI));
@@ -32,8 +35,38 @@ inline double Width(double X)
         16.*FMath::SmoothStep(960.,1710.,X)-104.*FMath::SmoothStep(3100.,3910.,X);
 }
 
+// Three winding streets climb each bank. Paving, façades and lampposts
+// all use the same centreline so the verges follow the bends.
+inline double LakeLane(int Street, double Y)
+{
+    const double Offset=Street==0 ? 7950. : Street==1 ? 12550. : 16200.;
+    return Offset+351.*FMath::Sin(Y*.00042+Street*1.76)+149.*FMath::Sin(Y*.00083);
+}
+
+inline double LakeVerge(double X, double Y)
+{
+    const double Run=FMath::Abs(X);
+    double Edge=FMath::Abs(Y-6230.)-236.;
+    for(int Crossroad : {-10800,-7200,-3600,3600})
+        Edge=FMath::Min(Edge,FMath::Abs(Y-Crossroad)-228.);
+    if(Run>5950)
+    {
+        Edge=FMath::Min(Edge,FMath::Abs(Y)-251.);
+        for(int Lane=0;Lane<3;++Lane)
+            Edge=FMath::Min(Edge,FMath::Abs(Run-LakeLane(Lane,Y))-249.);
+    }
+    else if(Y<-5950)
+    {
+        for(int Lane : {-4520,-1580,0,1710,3200,5160})
+            Edge=FMath::Min(Edge,FMath::Abs(X-Lane)-186.);
+    }
+    return Edge;
+}
+
 inline double Verge(double X, double Y)
 {
+    if (FMath::Abs(X)>5950 || FMath::Abs(Y)>5950)
+        return FMath::Min(LakeVerge(X,Y),FMath::Abs(FMath::Abs(X-2450.)-546.)-87.);
     const double Side=FMath::Abs(Y);
     const double Radial=FMath::Sqrt(X*X+Y*Y)-674.;
     const double Main=FMath::Max3(FMath::Abs(Y-Bend(X))-Width(X),-X-5320.,X-3950.);

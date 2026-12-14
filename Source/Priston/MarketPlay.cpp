@@ -39,7 +39,8 @@ void AMarketController::BeginPlay()
     bTour = FParse::Param(FCommandLine::Get(), TEXT("PristonTour"));
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("MarketCycle"))) LightingStage = 0;
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("SeasonCycle"))) SeasonStage = 0;
-    if (bTour && bCapture && FParse::Param(FCommandLine::Get(),TEXT("TownViews"))) TownView = 0;
+    if (bTour && bCapture && (FParse::Param(FCommandLine::Get(),TEXT("TownViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("LakeViews")))) TownView = 0;
 #endif
 }
 
@@ -131,6 +132,11 @@ void AMarketController::Click()
     if (InDialogue())
     {
         if (UI && UI->OverClose(Cursor.X,Cursor.Y)) Cancel();
+        return;
+    }
+    if (UI && UI->OverRoute(Cursor))
+    {
+        GoTo(UI->RouteTarget(),false);
         return;
     }
     if (UI && Guide() && UI->OverName(Cursor.X,Cursor.Y))

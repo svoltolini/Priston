@@ -72,7 +72,12 @@ struct FMarketBuilder
     void Canal();
     void Pottery();
     void Garden(V P, double Yaw, int Count);
-    void Ramparts();
+    void LakeWard();
+    void LakesideHouse(V P, double Yaw, int Style);
+    void Pier(V P);
+    void Sailboat(V P, double Yaw, C Stripe);
+    void Embankment(V A, V B, bool Lakeside);
+    void BoroughGround(double Left, double Right, double Near, double Far);
     void Highlands();
 };
 }

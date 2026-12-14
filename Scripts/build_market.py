@@ -247,7 +247,7 @@ def resize_navigation(bounds):
     _, extent = bounds.get_actor_bounds(False)
     if min(extent.x, extent.y, extent.z) <= 0:
         raise RuntimeError("The navigation volume needs a brush")
-    bounds.set_actor_scale3d(V(6100/extent.x, 6100/extent.y, 360/extent.z))
+    bounds.set_actor_scale3d(V(19500/extent.x, 16500/extent.y, 360/extent.z))
     ue.log("Market bounds " + str(bounds.get_actor_bounds(False)))
 
 

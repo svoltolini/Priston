@@ -6,25 +6,27 @@ using namespace MarketArt;
 
 void FMarketBuilder::Canal()
 {
-    // The banks end at X=2050 and X=2850. Only the three decks reconnect them.
+    // The banks end at X=2050 and X=2850. Only the five decks reconnect them.
     constexpr int Mid=2450, Half=400;
     Frame(V(Mid,0,0));
     FRandomStream River(784);
     // Shared normal field across the channel. Darken the retaining walls
     // and the underside of each span. The material adds animated refraction.
+    constexpr int First=-163, Last=87, Stride=Last-First+1;
     for(int I=-12; I<=12; ++I)
     {
-        for(int J=-73;J<=73;++J)
+        for(int J=First;J<=Last;++J)
         {
-            const double X=I*Half/12., Y=J*80.;
+            const double X=I*Half/12., Y=FMath::Clamp(J*80.,-13000.,6900.);
             const double Edge=FMath::Abs(X)/Half;
-            const float Arch=FMath::SmoothStep(281.,678.,FMath::Abs(Y-3600*FMath::RoundToDouble(Y/3600.)));
+            const double Deck=3600*FMath::Clamp(FMath::RoundToDouble(Y/3600.),-2.,1.);
+            const float Arch=FMath::SmoothStep(281.,678.,FMath::Min(FMath::Abs(Y-Deck),FMath::Abs(Y-6230.)));
             const C Tint=FMath::Lerp(Dye(0x0c3941),Dye(0x458676),float(Edge*Edge))*
                 float((.35+.65*Arch)*(1-.72*FMath::SmoothStep(.81,1.,Edge)));
             const int K=Waterways.Points.Num();
             Waterways.Vertex(V(Mid+X,Y,-168),V::UpVector,Tint);
-            if (I>-12 && J>-73)
-                Waterways.Indices.Append({K-148,K,K-1,K-148,K-147,K});
+            if (I>-12 && J>First)
+                Waterways.Indices.Append({K-Stride-1,K,K-1,K-Stride-1,K-Stride,K});
         }
     }
     // Leave the bridge mouths open, with a continuous curb and low iron rail elsewhere.
@@ -71,13 +73,15 @@ void FMarketBuilder::Canal()
             }
         }
     };
-    Quay(-5840,-3900);
+    Quay(-13000,-7500);
+    Quay(-6900,-3900);
     Quay(-3300,-416);
     Quay(416,3300);
-    Quay(3900,5840);
+    Quay(3900,5930);
+    Quay(6530,6900);
     Flush();
 
-    for(int Y : {-3600,0,3600})
+    for(int Y : {-7200,-3600,0,3600,6230})
     {
         const int W=Y==0 ? 416 : 300;
         Frame(V(Mid,Y,0));

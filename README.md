@@ -1,8 +1,8 @@
 # Priston
 
-Sunwell Market is the first playable area in an original free-to-play fantasy RPG. Circle the fountain, speak with Mira and follow the lanes past the Sun & Bell inn. Cross the canal to the Cathedral of the Tides, explore the pottery shop under its green roof or follow the clock tower south to Sun Gate. This build runs locally on Apple Silicon. Multiplayer and Windows are later [milestones](Docs/ROADMAP.md).
+The lakeside city of Sunwell is the first playable area in an original free-to-play fantasy RPG. Circle the fountain, speak with Mira and follow the lanes past the Sun & Bell inn. Cross the canal to the Cathedral of the Tides, explore the pottery shop under its green roof or follow the clock tower south to Sun Gate. This build runs locally on Apple Silicon. Multiplayer and Windows are later [milestones](Docs/ROADMAP.md).
 
-![Sunwell Market in winter with Mira beside the fountain](Docs/Sunwell.png)
+![Spring at Lake Sunwell with flowering trees, painted houses and a sailboat at the pier](Docs/Sunwell.png)
 
 ## Play on Mac
 
@@ -11,6 +11,7 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | Control | Action |
 | --- | --- |
 | Click the paving | Follow a route around obstacles |
+| Click Walk to lake or Walk to market | Follow the streets to the central pier or back to the market |
 | A / D | Orbit left or right, including while following a click |
 | W / S | Tilt toward an overhead view or back toward the horizon |
 | Hold Shift | Walk instead of running |
@@ -22,6 +23,12 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | Click Mira or her name | Approach her and open the conversation |
 | Close or Escape | Dismiss dialogue or cancel a route |
 | Command + Q | Quit |
+
+### Find the waterfront
+
+Click **Walk to lake** under the clock. You can turn the camera with A and D along the way. Click any patch of open ground to explore a side street. At the water, look for the green clock tower on the Linden Hill side and follow the stone promenade to the outer piers. Click **Walk to market** to head back from the shore. The boats and new houses are scenery.
+
+From the market, follow either towpath past the last bridge to reach the same landing. Look up at the cathedral from the bridge to see its two pennants catch the wind. Press **F** to cycle back to spring for the flowering trees in Orchard Ward.
 
 Only the mouse sets a destination. For a close look at the new buildings, zoom in on the red shutters beside the pottery shop, then tilt toward an overhead view with W to see how the slate and clay tiles overlap. To visit the pottery shop, look to the right of the fountain from the starting view and find the sign with three jugs. Click the ground by the door and the roof lifts as you approach. Walk through the opening to see the shelves. The shop is for exploration. Trading comes later.
 

@@ -81,10 +81,17 @@ def river(g):
     # The canal is further along X. Its current runs south along the Y axis.
     waves = """
 float2 uv = Coord*.0028;
+// Vary the wave phase across the open lake to break up tiling from above.
+float2 bend = .43*sin(Coord.yx*.00124)+.15*cos(Coord.xy*.00217);
+uv += bend*smoothstep(6700.,8600.,Coord.y);
 float4 a = Texture2DSample(Atlas,AtlasSampler,uv+float2(.034,-.114)*Seconds);
 float4 b = Texture2DSample(Atlas,AtlasSampler,uv.yx*1.83+float2(-.072,.051)*Seconds);
 float2 slope = (a.rg-.5)*.45+(b.gr-.5)*.28;
-float basin = 1-step(500., Coord.x);
+float lake = smoothstep(6700.,7140.,Coord.y);
+float basin = 1-step(450., length(Coord));
+// A longer cross swell in the lake, with the river current dying away at the mouth.
+float4 swell = Texture2DSample(Atlas,AtlasSampler,uv*.48+float2(.027,-.039)*Seconds);
+slope=lerp(slope,slope*.69+(swell.gr-.5)*.29,lake);
 float angle = atan2(Coord.y,Coord.x+.001);
 float dir = 0.785398*round(angle/0.785398);
 float2 delta = Coord-153*float2(cos(dir),sin(dir));
@@ -112,12 +119,13 @@ float glitter = smoothstep(.72,.96,a.b*b.a+.24*b.b);
 float ripple = smoothstep(.19,.30,length(slope));
 float3 sky = lerp(float3(120,255,470),float3(4800,9600,13400),LightState.x);
 sky = lerp(sky,float3(12600,5600,2100),LightState.y);
-float bridge = abs(Coord.y-3600.*round(Coord.y/3600.));
+float bridge = abs(Coord.y-3600.*clamp(round(Coord.y/3600.),-2.,1.));
+bridge=min(bridge,abs(Coord.y-6230.));
 float shadow = smoothstep(270.,720.,bridge+slope.y*220.);
 float banks = 1.-smoothstep(290.,405.,abs(Coord.x-2450)+slope.x*72.);
 float openWater=lerp(.12+.88*shadow*banks,.67,basin);
 float3 flecks = sky*(.52*edge+.022+.077*a.a+glitter*.81+ripple*.31);
-return flecks*openWater*(1-Weather.x*.44);
+return flecks*lerp(openWater,1.+.4*swell.b,lake)*(1-Weather.x*.44);
 """)
 
 
@@ -138,9 +146,19 @@ float4 stain = Texture2DSample(Atlas,AtlasSampler,Coord.yx*.00137);
 float pool = Weather.y*smoothstep(.52,.78,stain.a+.19*(worn.a-.5));
 """
     g.output("BASE_COLOR",3,"Coord Atlas Weather Pigment WinterState SurfaceNormal",stone+"""
+// Recessed staggered courses on the new quays. The market retains
+// its bevelled mesh and bridge deck. Grass gives way to stones at the verge.
+float outer=step(5949.,max(abs(Coord.x),abs(Coord.y)));
+float pave=outer*smoothstep(.77,1.1,Pigment.r/max(.01,Pigment.g));
+float2 blocks=Coord/float2(42.,31.)+.06*(worn.rg-.5);
+blocks.x+=.5*floor(blocks.y);
+float2 lip=abs(frac(blocks)-.5);
+float grout=smoothstep(.435,.51,max(lip.x,lip.y)+.072*min(lip.x,lip.y));
+float randomStone=frac(sin(dot(floor(blocks),float2(15.8,33.1)))*6371.3);
 float moss = smoothstep(.65,.84,stain.a+.13*worn.a);
 float3 tint = lerp(Pigment.rgb,Pigment.rgb*float3(.63,.86,.52),.53*moss);
 float3 bare=tint*(worn.b*1.64)*(.81+stain.b*.31)*(1-.39*Weather.y-.21*pool);
+bare*=lerp(1.,.84+.28*randomStone-.53*grout,pave);
 float dust = WinterState.y + (stain.a-.5)*.62 + (worn.b-.5)*.36;
 // High-traffic stones stay visible through the snow.
 float tread = smoothstep(.20,.44,Pigment.r);
@@ -193,19 +211,22 @@ return skycolor;
 
 def shower(g):
     # The UV is constant over a drop. Vertex blue stores the taper along it.
-    g.output("WORLD_POSITION_OFFSET",3,"Coord Seconds Weather Pigment", """
+    g.output("WORLD_POSITION_OFFSET",3,"Coord Seconds Weather Pigment CameraPos Position", """
 float age = frac(Seconds*(.52+.19*Coord.x)+Coord.y);
 float fall = age*1780;
 float gust = .135+.072*Weather.z;
 float2 drift = float2(1,.41)*gust*(fall-1660+Pigment.b*42);
-return float3(drift, -fall);
+// Recycle only the drops beyond the far fade. All three vertices share an 8 cm cell.
+float2 anchor=round(Position.xy/8.)*8.;
+float2 tile=12000.*round((CameraPos.xy-anchor)/12000.);
+return float3(tile+drift,-fall);
 """)
     g.output("EMISSIVE_COLOR",3,"LightState Pigment", """
 return lerp(float3(900,1550,2320),float3(22400,28900,35000),LightState.x)*(.52+Pigment.r*.6);
 """)
     g.output("OPACITY",1,"Weather Pigment Position CameraPos Shelter", """
 float inside = (1-step(Shelter.z,abs(Position.x-Shelter.x)))*(1-step(Shelter.z*.84,abs(Position.y-Shelter.y)));
-return Weather.x*(.074+.36*Pigment.b)*smoothstep(0.,80.,Position.z)*smoothstep(86.,370.,length(CameraPos.xyz-Position.xyz))*(1-inside);
+return (1.-smoothstep(4200.,5400.,length(CameraPos.xy-Position.xy)))*Weather.x*(.074+.36*Pigment.b)*smoothstep(0.,80.,Position.z)*smoothstep(86.,370.,length(CameraPos.xyz-Position.xyz))*(1-inside);
 """)
 
 
@@ -219,7 +240,8 @@ float t=frac(Coord.y+Seconds*(.047+.052*Coord.x));
 float p=Seconds*(.94+Coord.x)+Coord.y*63.;
 float2 breeze=float2(1.,.41)*(t-.66)*Weather.z*530.;
 float2 sway=float2(34.*sin(p),25.*cos(1.31*p));
-float3 delta=float3(breeze+sway,-2040.*t);
+float2 tile=12000.*round((CameraPos.xy-center.xy)/12000.);
+float3 delta=float3(tile+breeze+sway,-2040.*t);
 float3 eye=normalize(CameraPos.xyz-center-delta);
 float3 right=normalize(cross(eye,float3(0.,0.,1.))+float3(.0001,0.,0.));
 float3 up=cross(right,eye);
@@ -250,7 +272,7 @@ def winter_paint(mat, noise):
 float2 ground=Position.xy+Position.z*float2(.47,.21);
 float edge=(Texture2DSample(Atlas,AtlasSampler,ground*.00117).a-.5)*.33;
 float up=smoothstep(.15,.68,SurfaceNormal.z+edge);
-float alpine=smoothstep(7600.,12800.,length(Position.xy))*smoothstep(240.,2050.,Position.z);
+float alpine=smoothstep(22200.,30500.,length(Position.xy))*smoothstep(240.,2050.,Position.z);
 float drift=saturate(WinterState.y+.44*alpine*Season.z);
 float coverage=smoothstep(.015,.83,drift*(.96+edge))*up;
 return lerp(Dry.rgb,float3(.71,.8,.92)*(.85+.23*saturate(Dry.r)),coverage);
@@ -292,17 +314,38 @@ return float3(11,5,3)*motion;
 """)
         foliage.inputs["Leaf"] = edit.get_material_property_input_node(leaves,ue.MaterialProperty.MP_BASE_COLOR)
         foliage.inputs["Mask"] = edit.get_material_property_input_node(leaves,ue.MaterialProperty.MP_OPACITY_MASK)
-        foliage.output("BASE_COLOR",3,"Leaf Position Season WinterState", """
+        # The second UV island is a spray of five-petalled flowers, attached
+        # to the shoots. Shrink each flower separately as the season fades.
+        petals = """
+float2 spray=Coord-float2(2.5,.5);
+float2 cell=(spray+.5)*6.;
+cell.x+=.5*floor(cell.y);
+float2 id=floor(cell);
+float2 jitter=frac(sin(float2(dot(id,float2(7.4,37.2)),dot(id,float2(21.7,13.1)))+Pigment.g*4.)*347.1);
+float2 p=frac(cell)-.5+(jitter-.5)*.26;
+float cluster=length(spray*float2(1.09,.96))+.11*jitter.x;
+float density=1.-smoothstep(.39,.54,cluster);
+float r=length(p);
+float theta=atan2(p.y,p.x+.00001)+jitter.y*5.;
+float tip=(.319+.068*sin(theta*5.))*(.71+.26*jitter.y)*density;
+"""
+        foliage.output("BASE_COLOR",3,"Leaf Position Season WinterState Pigment Coord", petals+"""
+if (Coord.x>1.5) {
+    float3 bloom=Pigment.rgb*(.69+.35*smoothstep(.04,.29,r)+.11*jitter.y);
+    bloom.gb*=.76+.22*jitter.x;
+    return lerp(float3(1.,.53,.093),bloom,smoothstep(.04,.094,r));
+}
 float patch=.5+.23*sin(Position.x*.013+Position.z*.017)+.27*cos(Position.y*.019-Position.z*.012);
 float luma=Leaf.g;
-float3 flowers=lerp(float3(1.04,.29,.50),float3(1.,.72,.63),patch);
-float3 bud=lerp(Leaf.rgb*float3(1.11,1.32,.9),flowers*(.29+luma),smoothstep(.69,.88,patch));
+float3 bud=Leaf.rgb*lerp(float3(.95,1.15,.85),float3(1.53,1.31,.73),patch);
+bud=lerp(bud,float3(.95,.43,.55)*(.32+1.65*luma),smoothstep(.64,.94,patch)*.78);
 float3 fall=lerp(float3(.58,.063,.014),float3(1.12,.64,.052),patch)*(.20+2.15*luma);
 float3 branch=lerp(float3(.16,.105,.064),float3(.73,.84,.95),saturate(WinterState.y+patch-.24));
 float3 summer=Leaf.rgb*float3(.80,1.14,1.);
 return summer*(1.-Season.x-Season.y-Season.z)+bud*Season.x+fall*Season.y+branch*Season.z;
 """)
-        foliage.output("OPACITY_MASK",1,"Mask Pigment Season Coord", """
+        foliage.output("OPACITY_MASK",1,"Mask Pigment Season Coord", petals+"""
+if (Coord.x>1.5) return 1.-step(tip*smoothstep(.07+.31*jitter.x,.96,Season.x),r);
 float seed=frac(Pigment.g*7.5+.32*Coord.x+.13*Coord.y);
 float shed=smoothstep(.12,.99,Season.z);
 return Mask.x*(1.-smoothstep(1.-.94*shed,1.12-.94*shed,seed));

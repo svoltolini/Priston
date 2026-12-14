@@ -92,7 +92,7 @@ for s in (-1,1):
     for z,r in [(1384,233),(1518,168),(2009,33),(2067,21)]:
         lathe(x,128,z,r,r*.95,14,8,gold,pi/8)
     lathe(x,128,2078,9,2,103,8,gold)
-    slab([(x,2165),(x+119*s,2148),(x,2120)],127,4,red)
+    # The pennant is sewn to this pole by AMarketSquare::UpdateBunting.
     finish('Tide tower '+str(s),1.8)
 
 # Recessed double door and archivolts, framed by smaller lancets.
