@@ -33,6 +33,7 @@ void AMarketController::BeginPlay()
     TActorIterator<ATownGuide> FirstGuide(GetWorld());
     if (FirstGuide) LocalGuide = *FirstGuide;
 #if !UE_BUILD_SHIPPING
+    bCapture = FParse::Param(FCommandLine::Get(), TEXT("MarketShots"));
     bTour = FParse::Param(FCommandLine::Get(), TEXT("PristonTour"));
 #endif
 }
@@ -56,6 +57,14 @@ void AMarketController::SetupInputComponent()
     Input->BindAction(Map(EKeys::A), ETriggerEvent::Triggered, this, &AMarketController::Walk, FVector2D(0,-1));
     Input->BindAction(Map(EKeys::LeftMouseButton), ETriggerEvent::Started, this, &AMarketController::Click);
     Input->BindAction(Map(EKeys::Escape), ETriggerEvent::Started, this, &AMarketController::Cancel);
+    auto* OrbitButton = Map(EKeys::RightMouseButton);
+    Input->BindAction(OrbitButton,ETriggerEvent::Started,this,&AMarketController::SetOrbit,true);
+    Input->BindAction(OrbitButton,ETriggerEvent::Completed,this,&AMarketController::SetOrbit,false);
+    Input->BindAction(OrbitButton,ETriggerEvent::Canceled,this,&AMarketController::SetOrbit,false);
+    Input->BindAction(Map(EKeys::MouseX,EInputActionValueType::Axis1D),
+        ETriggerEvent::Triggered,this,&AMarketController::Look,FVector2D(1,0));
+    Input->BindAction(Map(EKeys::MouseY,EInputActionValueType::Axis1D),
+        ETriggerEvent::Triggered,this,&AMarketController::Look,FVector2D(0,1));
     Input->BindAction(Map(EKeys::MouseWheelAxis, EInputActionValueType::Axis1D),
         ETriggerEvent::Triggered, this, &AMarketController::Wheel);
     if (auto* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
@@ -63,6 +72,11 @@ void AMarketController::SetupInputComponent()
 }
 
 void AMarketController::Walk(FVector2D Axis) { Manual += Axis; }
+void AMarketController::Look(const FInputActionValue& Value, FVector2D Axis)
+{
+    OrbitDelta += Axis*Value.Get<float>();
+}
+
 void AMarketController::Wheel(const FInputActionValue& Value)
 {
     if (auto* Player = Cast<ATraveler>(GetPawn())) Player->Zoom(Value.Get<float>());
@@ -78,16 +92,22 @@ void AMarketController::Cancel()
 void AMarketController::Click()
 {
     if (!GetPawn()) return;
+    float X=0, Y=0;
+    if (!GetMousePosition(X,Y) && !TestCursor.IsSet()) return;
+    const FVector2D Cursor = TestCursor.Get(FVector2D(X,Y));
+    const auto* UI = Cast<AMarketHUD>(GetHUD());
     if (InDialogue())
     {
-        float X,Y;
-        const auto* UI = Cast<AMarketHUD>(GetHUD());
-        if (UI && GetMousePosition(X,Y) && UI->OverClose(X,Y)) Cancel();
+        if (UI && UI->OverClose(Cursor.X,Cursor.Y)) Cancel();
         return;
     }
-
+    if (UI && Guide() && UI->OverName(Cursor.X,Cursor.Y))
+    {
+        GoTo(Guide()->GetActorLocation(),true);
+        return;
+    }
     FHitResult Hit;
-    if (!GetHitResultUnderCursor(ECC_Visibility,false,Hit)) return;
+    if (!GetHitResultAtScreenPosition(Cursor,ECC_Visibility,false,Hit)) return;
     if (ATownGuide* Person = Cast<ATownGuide>(Hit.GetActor()))
     {
         LocalGuide = Person;
@@ -125,12 +145,7 @@ void AMarketController::UpdateTravel()
     auto* Player = Cast<ATraveler>(GetPawn());
     if (!Player) return;
     Player->SetRunning(!(IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift)));
-    if (IsInputKeyDown(EKeys::RightMouseButton))
-    {
-        float X,Y;
-        GetInputMouseDelta(X,Y);
-        Player->Orbit(X*.32f,Y*.20f);
-    }
+    if (bOrbit) Player->Orbit(OrbitDelta.X*.32f,OrbitDelta.Y*.20f);
 
     if (!Manual.IsNearlyZero())
     {
@@ -173,4 +188,5 @@ void AMarketController::PlayerTick(float Dt)
     if (bTour) AdvanceTour(Dt);
     UpdateTravel();
     Manual = FVector2D::ZeroVector;
+    OrbitDelta = FVector2D::ZeroVector;
 }

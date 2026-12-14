@@ -23,10 +23,12 @@ ATownFigure::ATownFigure()
 
     Torso = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Outfit"));
     Torso->SetupAttachment(GetRootComponent());
+    Torso->SetCanEverAffectNavigation(false);
     for (const TCHAR* Name : {TEXT("LeftBoot"),TEXT("RightBoot"),TEXT("LeftSleeve"),TEXT("RightSleeve")})
     {
         auto* Part = CreateDefaultSubobject<UProceduralMeshComponent>(Name);
         Part->SetupAttachment(GetRootComponent());
+        Part->SetCanEverAffectNavigation(false);
         Limbs.Add(Part);
     }
 }
@@ -124,13 +126,15 @@ ATraveler::ATraveler()
     Boom->SetupAttachment(GetRootComponent());
     Boom->SetUsingAbsoluteRotation(true);
     Boom->SetRelativeLocation(V(0,0,45));
-    Boom->SetRelativeRotation(FRotator(-43,12,0));
-    Boom->TargetArmLength = 1300;
+    Boom->SetRelativeRotation(FRotator(-39,12,0));
+    Boom->TargetArmLength = 1850;
     Boom->ProbeSize = 20;
     Boom->bDoCollisionTest = true;
     View = CreateDefaultSubobject<UCameraComponent>(TEXT("View"));
     View->SetupAttachment(Boom, USpringArmComponent::SocketName);
-    View->FieldOfView = 58;
+    View->FieldOfView = 66;
+    // Look a little ahead so the approaching streets stay in frame.
+    View->SetRelativeRotation(FRotator(7.5,0,0));
 }
 
 void ATraveler::Orbit(float Yaw, float Pitch)
@@ -143,7 +147,7 @@ void ATraveler::Orbit(float Yaw, float Pitch)
 
 void ATraveler::Zoom(float Steps)
 {
-    Boom->TargetArmLength = FMath::Clamp(Boom->TargetArmLength - Steps*95.f, 450.f, 1980.f);
+    Boom->TargetArmLength = FMath::Clamp(Boom->TargetArmLength - Steps*95.f, 490.f, 2240.f);
 }
 
 float ATraveler::Heading() const { return Boom->GetComponentRotation().Yaw; }

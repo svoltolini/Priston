@@ -6,10 +6,51 @@ UE="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine"
 BATCH="$UE/Build/BatchFiles"
 PROJECT="$PWD/Priston.uproject"
 EDITOR="$UE/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+APP="$PWD/Builds/Mac/Priston.app"
+
+verify_bundle() {
+    local path="$1"
+    local data="$path/Contents/UE/Priston/Content/Paks/Priston-Mac"
+    for file in "$data.pak" "$data.ucas" "$data.utoc"; do
+        test -s "$file" || { echo "Missing game data at $file" >&2; return 1; }
+    done
+    lipo -verify_arch arm64 "$path/Contents/MacOS/Priston"
+    codesign --verify --deep --strict "$path"
+}
+
+copy_bundle() {
+    # UE 5.9's Mac -archive step can instead copy Binaries/Mac without Contents/UE.
+    local staged="$PWD/Saved/StagedBuilds/Mac/Priston.app"
+    verify_bundle "$staged"
+    mkdir -p "$PWD/Builds/Mac"
+    local temp
+    temp="$(mktemp -d "$PWD/Builds/Mac/staging.XXXXXX")"
+    ditto "$staged" "$temp/Priston.app"
+    verify_bundle "$temp/Priston.app"
+    if [[ -d "$APP" ]]; then mv "$APP" "$temp/previous.app"; fi
+    mv "$temp/Priston.app" "$APP"
+    if [[ -d "$temp/previous.app" ]]; then rm -rf "$temp/previous.app"; fi
+    rmdir "$temp"
+    echo "Ready to play at $APP"
+}
+
 case "${1:-}" in
   build) "$BATCH/Mac/Build.sh" PristonEditor Mac Development -Project="$PROJECT" -Architecture=arm64 -WaitMutex ;;
   editor) shift; exec "$EDITOR" "$PROJECT" -ModelContextProtocolStartServer "$@" ;;
   generate) exec "$EDITOR" "$PROJECT" -ExecutePythonScript="$PWD/Scripts/build_market.py" -unattended -nosplash -NoSound ;;
-  package) "$BATCH/RunUAT.sh" BuildCookRun -project="$PROJECT" -nop4 -platform=Mac -gamearchitecture=arm64 -clientconfig=Development -build -cook -stage -pak -archive -archivedirectory="$PWD/Builds" -unattended -utf8output ;;
-  *) echo "Usage: $0 {build|editor|generate|package}" >&2; exit 2 ;;
+  package)
+    "$BATCH/RunUAT.sh" BuildCookRun -project="$PROJECT" -nop4 -platform=Mac -gamearchitecture=arm64 \
+      -clientconfig=Development -build -cook -stage -pak -iostore -unattended -utf8output
+    copy_bundle ;;
+  export) copy_bundle ;;
+  tour|screenshots)
+    verify_bundle "$APP"
+    mkdir -p Saved/Logs
+    opts=(-NoSplash)
+    if [[ "$1" = screenshots ]]; then opts+=(-MarketShots); fi
+    log="$PWD/Saved/Logs/$1.log"
+    "$APP/Contents/MacOS/Priston" -windowed -ResX=2560 -ResY=1440 -ForceRes -NoVSync -unattended \
+      -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" >"$log" 2>&1
+    grep 'PristonTour PASS 2560x1440' "$log" ;;
+  *) echo "Usage: $0 {build|editor|generate|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

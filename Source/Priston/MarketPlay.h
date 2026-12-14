@@ -41,12 +41,18 @@ private:
 
     void Click();
     void Walk(FVector2D Axis);
+    void Look(const FInputActionValue& Value, FVector2D Axis);
+    FVector2D OrbitDelta = FVector2D::ZeroVector;
+    bool bOrbit = false;
+    void SetOrbit(bool bActive) { bOrbit = bActive; }
     void Wheel(const FInputActionValue& Value);
     void Cancel();
     void GoTo(FVector Target, bool bMeet);
     void UpdateTravel();
     void AdvanceTour(float Dt);
     bool bTour = false;
+    bool bCapture = false;
+    TOptional<FVector2D> TestCursor;
     int32 Stage = 0;
     float Elapsed = 0;
     TArray<float> FrameTimes;
@@ -61,7 +67,10 @@ class PRISTON_API AMarketHUD : public AHUD
 public:
     virtual void DrawHUD() override;
     bool OverClose(float X, float Y) const;
+    bool OverName(float X, float Y) const { return NameBounds.IsInside(FVector2D(X,Y)); }
+    FVector2D CloseCenter() const { return (CloseMin+CloseMax)*.5; }
 private:
+    FBox2D NameBounds = FBox2D(ForceInit);
     FVector2D CloseMin = FVector2D::ZeroVector;
     FVector2D CloseMax = FVector2D::ZeroVector;
 };

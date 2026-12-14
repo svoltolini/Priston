@@ -58,6 +58,7 @@ void AMarketHUD::DrawHUD()
         }
     }
 
+    NameBounds.Init();
     ATownGuide* Guide=Controller->Guide();
     if (!Controller->InDialogue())
     {
@@ -67,6 +68,7 @@ void AMarketHUD::DrawHUD()
             if (Tag.Z>0 && Controller->LineOfSightTo(Guide))
             {
                 const float NameWidth = Width(Guide->DisplayName.ToString(),1.2f)+46*S;
+                NameBounds = FBox2D(FVector2D(Tag.X-NameWidth/2,Tag.Y-25*S),FVector2D(Tag.X+NameWidth/2,Tag.Y+8*S));
                 DrawRect(Ink,Tag.X-NameWidth/2,Tag.Y-25*S,NameWidth,29*S);
                 Label(Guide->DisplayName.ToString(),Tag.X,Tag.Y-22*S,1.2f,Ivory);
                 DrawLine(Tag.X-NameWidth/2,Tag.Y+3*S,Tag.X+NameWidth/2,Tag.Y+3*S,Gold,S);

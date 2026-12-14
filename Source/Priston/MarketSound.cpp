@@ -1,5 +1,5 @@
 #include "MarketSquare.h"
-#include "Kismet/GameplayStatics.h"
+#include "Components/AudioComponent.h"
 #include "Sound/SoundWaveProcedural.h"
 
 void AMarketSquare::StartAmbience()
@@ -34,5 +34,12 @@ void AMarketSquare::StartAmbience()
     Air->NumChannels=1;
     Air->Duration=INDEFINITELY_LOOPING_DURATION;
     Air->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Samples.Num()*sizeof(int16));
-    UGameplayStatics::PlaySound2D(this,Air,AmbienceVolume);
+    auto* Ambience=NewObject<UAudioComponent>(this,NAME_None,RF_Transient);
+    Ambience->SetupAttachment(GetRootComponent());
+    Ambience->bAutoActivate=false;
+    Ambience->bAllowSpatialization=false;
+    Ambience->RegisterComponent();
+    Ambience->SetSound(Air);
+    Ambience->SetVolumeMultiplier(AmbienceVolume);
+    Ambience->Play();
 }
