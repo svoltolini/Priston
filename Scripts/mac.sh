@@ -34,8 +34,15 @@ copy_bundle() {
     echo "Ready to play at $APP"
 }
 
+model_gate() {
+    local blender="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
+    "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 \
+        --python "$PWD/Scripts/sun_gate.py" -- "$PWD/Saved/Blender"
+}
+
 generate_market() {
     mkdir -p Saved/Logs
+    if [[ ! -s Content/Art/SM_SunGate.uasset && "${1:-}" != -MarketMaterialOnly ]]; then model_gate; fi
     local report="$PWD/Saved/Logs/GenerateMarket.log"
     "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/build_market.py" \
         -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput "$@" >"$report" 2>&1 || {
@@ -50,6 +57,7 @@ check_content() {
     files=(
         Content/Maps/MarketSquare.umap
         Content/Art/M_Sunwell.uasset
+        Content/Art/SM_SunGate.uasset
         Content/Blueprints/BP_MarketMode.uasset
         Content/Blueprints/BP_Mira.uasset
         Content/Blueprints/BP_Traveler.uasset
@@ -71,12 +79,17 @@ check_content() {
     done
 }
 
+build_editor() {
+    "$BATCH/Mac/Build.sh" PristonEditor Mac Development -Project="$PROJECT" -Architecture=arm64 -WaitMutex
+}
+
 case "${1:-}" in
-  build) "$BATCH/Mac/Build.sh" PristonEditor Mac Development -Project="$PROJECT" -Architecture=arm64 -WaitMutex
-    check_content ;;
+  build) build_editor; check_content ;;
   editor) shift; exec "$EDITOR" "$PROJECT" -ModelContextProtocolStartServer "$@" ;;
   generate) generate_market ;;
+  model) model_gate ;;
   lighting) generate_market -MarketMaterialOnly ;;
+  town) build_editor; generate_market -MarketTownUpgrade; check_content ;;
   package)
     if [[ ! -f Content/Maps/MarketSquare.umap ]]; then "$PWD/Scripts/mac.sh" build; fi
     check_content
@@ -93,5 +106,5 @@ case "${1:-}" in
     "$APP/Contents/MacOS/Priston" -windowed -ResX=2560 -ResY=1440 -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep 'PristonTour PASS 2560x1440' "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|lighting|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|lighting|town|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

@@ -1,6 +1,9 @@
 #include "MarketPlay.h"
 #include "MarketSquare.h"
 #include "Components/PointLightComponent.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "TownFigure.h"
 #include "Engine/GameViewportClient.h"
@@ -69,12 +72,59 @@ void AMarketController::AdvanceTour(float Dt)
         Elapsed = 0;
         return;
     }
+    if (TownView != INDEX_NONE)
+    {
+        // Let exposure, TAA and shadow cascades settle at each inspection point.
+        struct FView { const TCHAR* Name; FVector Eye, Focus; float FOV; };
+        const FView Views[] = {
+            {TEXT("District"),{-4070,-2310,4700},{0,0,240},74},
+            {TEXT("SunGate"),{35,-95,481},{1770,0,622},72},
+            {TEXT("Shops"),{-195,340,303},{655,1520,343},78},
+            {TEXT("Belfry"),{-375,63,554},{-3180,0,822},69},
+            {TEXT("CartLane"),{-2550,1203,344},{-2650,-914,244},75}
+        };
+        if (TownView > 0 && Elapsed < 1.2f) return;
+        if (TownView > 0 && Elapsed-Dt < 1.2f)
+        {
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%s.png"),Views[TownView-1].Name),false,false);
+            return;
+        }
+        if (TownView > 0 && Elapsed < 1.6f) return;
+        if (TownView == UE_ARRAY_COUNT(Views))
+        {
+            SetViewTarget(Player);
+            GetHUD()->bShowHUD=true;
+            TownView=INDEX_NONE;
+        }
+        else
+        {
+            GetHUD()->bShowHUD=false;
+            const FView& View=Views[TownView++];
+            auto* Camera=GetWorld()->SpawnActor<ACameraActor>(View.Eye,(View.Focus-View.Eye).Rotation());
+            Camera->GetCameraComponent()->SetFieldOfView(View.FOV);
+            SetViewTarget(Camera);
+        }
+        Elapsed=0;
+        return;
+    }
     switch (Stage)
     {
         case 0:
         {
             if (Elapsed < 4) break;
             if (!Guide()) { Fail(TEXT("missing guide")); return; }
+            TActorIterator<AMarketSquare> Square(GetWorld());
+            if (!Square || !Square->SunGate || Square->SunGate->GetBounds().BoxExtent.Z < 600)
+                { Fail(TEXT("Sun Gate mesh or scale")); return; }
+            for (const FVector& Goal : {FVector(-80,2450,0),FVector(-80,-2450,0),
+                FVector(-2500,60,0),FVector(2500,0,0)})
+            {
+                const auto* LanePath = UNavigationSystemV1::FindPathToLocationSynchronously(
+                    GetWorld(),Player->GetNavAgentLocation(),Goal,Player);
+                if (!LanePath || LanePath->IsPartial() || LanePath->PathPoints.Num()<2)
+                    { Fail(TEXT("outer lane navigation")); return; }
+            }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour Sun Gate and four outer lanes passed"));
             // The east stall divides two walkable lanes. The house beyond blocks both movement and camera.
             const auto* Detour = UNavigationSystemV1::FindPathToLocationSynchronously(
                 GetWorld(),FVector(250,752,0),FVector(250,1300,0),Player);

@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.2 · Old Town
+
+- Expanded the playable streets into a walled district with a cart road, 47 timber buildings, a clock tower and the twin spires of the Sun Gate.
+- Built the gatehouse in Blender and imported it as a static mesh. Added pitched tiled roofs, dormers, balconies, ivy, shuttered windows, trade signs and a sheltered inn frontage.
+- Added cobbles, a sun mosaic, streetside loads of barrels and crates, fruit, loaves and pottery. Extended the lighting cycle to the new streets.
+- Widened the default camera view. Added four navigation checks and repeatable architectural camera views to the tour.
+
 ## 0.1.1 · Sunwell after dark
 
 - Added a continuous day and night cycle with moving sun and moon shadows, golden evening light and a cool glow at the fountain.

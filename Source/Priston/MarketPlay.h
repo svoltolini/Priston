@@ -57,6 +57,7 @@ private:
     TOptional<FVector2D> TestCursor;
     int32 Stage = 0;
     int32 LightingStage = INDEX_NONE;
+    int32 TownView = INDEX_NONE;
     float Elapsed = 0;
     TArray<float> FrameTimes;
     double LastFrame = 0;

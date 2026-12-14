@@ -126,15 +126,15 @@ ATraveler::ATraveler()
     Boom->SetupAttachment(GetRootComponent());
     Boom->SetUsingAbsoluteRotation(true);
     Boom->SetRelativeLocation(V(0,0,45));
-    Boom->SetRelativeRotation(FRotator(-39,12,0));
+    Boom->SetRelativeRotation(FRotator(-35,12,0));
     Boom->TargetArmLength = 1850;
     Boom->ProbeSize = 20;
     Boom->bDoCollisionTest = true;
     View = CreateDefaultSubobject<UCameraComponent>(TEXT("View"));
     View->SetupAttachment(Boom, USpringArmComponent::SocketName);
-    View->FieldOfView = 66;
+    View->FieldOfView = 76;
     // Look a little ahead so the approaching streets stay in frame.
-    View->SetRelativeRotation(FRotator(7.5,0,0));
+    View->SetRelativeRotation(FRotator(13,0,0));
 }
 
 void ATraveler::Orbit(float Yaw, float Pitch)

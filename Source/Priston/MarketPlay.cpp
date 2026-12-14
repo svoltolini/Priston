@@ -37,6 +37,7 @@ void AMarketController::BeginPlay()
     bCapture = FParse::Param(FCommandLine::Get(), TEXT("MarketShots"));
     bTour = FParse::Param(FCommandLine::Get(), TEXT("PristonTour"));
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("MarketCycle"))) LightingStage = 0;
+    if (bTour && bCapture && FParse::Param(FCommandLine::Get(),TEXT("TownViews"))) TownView = 0;
 #endif
 }
 

@@ -19,9 +19,15 @@ If the compiler is missing, use `xcodebuild -downloadComponent MetalToolchain`. 
 3. Use BP_Mira for the name, greeting, clothing colors and interaction radius. BP_Traveler controls the player palette. BP_Sunwell holds the town seed, wood and water colors, and ambient volume. Start a fresh play session after editing these defaults.
 4. Save, check the changed files and commit the source and affected assets together. Avoid concurrent edits to a Blueprint or map.
 
-MarketSquare.cpp builds the town from centimeter-scale geometry with simplified collision. Facets.h generates flat-shaded primitives. TownFigure.cpp animates the temporary cast. MarketPlay.cpp handles local Enhanced Input, navigation and interaction requests. MarketHUD.cpp draws the prompts and dialogue. The guide's range check belongs to the character. A future networked version will need server validation, replication and client testing.
+MarketSquare.cpp assembles the town, lighting groups and collision. MarketStreets.cpp lays out the blocks and street furniture. MarketArchitecture.cpp builds the timber houses, walls and towers. Each building has a separate mesh for visibility culling. Facets.h projects centimetre-scale coordinates onto weathered surfaces. TownFigure.cpp animates the temporary cast. MarketPlay.cpp handles local Enhanced Input, navigation and interaction requests. MarketHUD.cpp draws the prompts and dialogue. The guide's range check belongs to the character. A future networked version will need server validation, replication and client testing.
 
-The level, material and four Blueprints use Git LFS when versioned. A clean source-only checkout generates them automatically on the first build. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
+The level, static mesh, material and four Blueprints use Git LFS when versioned. A clean source-only checkout generates them automatically on the first build. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
+
+### Blender and Sun Gate
+
+The reproducible source is `Scripts/sun_gate.py`. Run `./Scripts/mac.sh model` to produce a grouped, editable `Saved/Blender/SunGate.blend` and a triangulated `SM_SunGate.fbx` in the same folder. This regenerates the working files. Keep manual edits in a separate file. The DCC scene uses metres, and the FBX export applies the centimetre conversion. The imported model is about 13.12 m wide and 13.57 m high. BP_Sunwell references SM_SunGate. MarketArchitecture.cpp orients it toward the plaza and provides separate collision boxes. Reimport the FBX into the existing static mesh to preview subsequent modelling changes.
+
+To upgrade a previously generated source-only 0.1.0 or 0.1.1 town, save your assets and close the editor before running `./Scripts/mac.sh town`. This compiles the editor target, adds the missing mesh, updates M_Sunwell and BP_Sunwell and expands the map navigation bounds. LFS checkouts of 0.1.2 already contain these changes.
 
 ## Lighting
 
@@ -29,7 +35,7 @@ The editor viewport shows the daytime layout. Start play to run the clock. BP_Su
 
 `MarketLighting.cpp` drives the existing movable sun, a second directional light for the moon and the tint of the cached skylight. The directional lights cast shadows. Local lights have short ranges and no shadow maps. The flame meshes share one dynamic section updated at 30 Hz while lit. The original vertex colors in `M_Sunwell` feed the base color and multiply the **Radiance** parameter for emissive sections. The brightness values assume the project's fixed exposure.
 
-If upgrading a source-only checkout that still has the original 0.1.0 single-node material, close Unreal and run `./Scripts/mac.sh lighting` after building. This updates the material alone. New checkouts and updated LFS assets already include the graph.
+The helper `./Scripts/mac.sh lighting` only upgrades the original material graph.
 
 ## Verify a change
 
@@ -39,10 +45,10 @@ git lfs fsck
 ./Scripts/mac.sh package
 ./Scripts/mac.sh tour
 ./Scripts/mac.sh tour -MarketHour=22
-./Scripts/mac.sh screenshots -MarketCycle
+./Scripts/mac.sh screenshots -MarketCycle -TownViews
 ```
 
-The second tour starts at night. The cycle test starts at 15:00, checks clock progression and lamp states, presses N four times, captures five views and runs the usual movement checks. Use the two tours without screenshots for frame timings.
+The second tour starts at night. The cycle test starts at 15:00, checks clock progression and lamp states, presses N four times, captures five views and runs the usual movement checks. The optional TownViews pass adds five inspection angles including the bell tower, gateway and outer lane. The tour validates the gate mesh scale and checks paths to four points on the outer road. Use the two tours without screenshots for frame timings.
 
 The package command stages a Development build, verifies the Apple Silicon slice, signature and game archives, and copies the signed bundle to Builds/Mac. The export command repeats the copy using the latest successful stage.
 

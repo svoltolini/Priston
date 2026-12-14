@@ -1,6 +1,6 @@
 # Priston
 
-Sunwell Market is the first playable area in an original free-to-play fantasy RPG. Explore the square, circle the fountain and talk to Mira. This early build runs locally on Apple Silicon. Multiplayer and Windows are later [milestones](Docs/ROADMAP.md).
+Sunwell Market is the first playable area in an original free-to-play fantasy RPG. Circle the fountain, speak with Mira and follow the lanes past the Sun & Bell inn. Look for the twin spires of the Sun Gate to the north and the clock tower to the south. This build runs locally on Apple Silicon. Multiplayer and Windows are later [milestones](Docs/ROADMAP.md).
 
 ![Sunwell Market with Mira beside the fountain](Docs/Sunwell.png)
 
@@ -37,7 +37,7 @@ git lfs fsck
 open Builds/Mac/Priston.app
 ```
 
-Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. On a source-only checkout, the build creates the map, material and four Blueprints from the included script. If the six assets are present in Git LFS, the build uses them directly. It leaves existing assets untouched.
+Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. If the seven assets are present in Git LFS, the build uses them directly. A source-only checkout uses Blender to model Sun Gate and Unreal to create its static mesh, the map, a material and four Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
 
 Run `./Scripts/mac.sh tour` to test the standalone build and print frame times at 2560 × 1440. See [development notes](Docs/DEVELOPMENT.md) for instructions on editing the market and testing changes.
 

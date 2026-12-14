@@ -45,6 +45,8 @@ public:
     FLinearColor Timber;
     UPROPERTY(EditDefaultsOnly, Category="Town")
     TObjectPtr<UMaterialInterface> Paint;
+    UPROPERTY(EditDefaultsOnly, Category="Town")
+    TObjectPtr<UStaticMesh> SunGate;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town", meta=(ClampMin="0",ClampMax="1"))
     float AmbienceVolume = .38f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0",ClampMax="24"))

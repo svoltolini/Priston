@@ -1,0 +1,73 @@
+#pragma once
+
+#include "MarketSquare.h"
+#include "Facets.h"
+
+namespace MarketArt
+{
+struct FMarketBuilder
+{
+    FFacets Town, Foam;
+    FFacets Luminous[int32(EMarketGlow::Count)];
+    TArray<FMarketLight> Fixtures;
+    FRandomStream Candle = FRandomStream(802); // Separate from the town layout seed.
+    const C Iron = Dye(0x352e2a), Brass = Dye(0xb08348);
+
+    FFacets& Glass(EMarketGlow Group)
+    {
+        auto& Parts = Luminous[int32(Group)];
+        Parts.Frame = Town.Frame;
+        return Parts;
+    }
+
+    void LightAt(V P, C Color, float Radius, float Peak, EMarketGlow Group)
+    {
+        Fixtures.Add(FMarketLight{Town.Frame.TransformPosition(P),Color,Radius,Peak,Group});
+    }
+
+    AMarketSquare& Owner;
+    FRandomStream Dice;
+    const C Oak, Pool;
+    const C Stone = Dye(0xa99d88), Light = Dye(0xdccdb1), Sand = Dye(0xd0ad7a);
+    const C Bronze = Dye(0x72472d), Dark = Dye(0x382925), Gold = Dye(0xd3a355);
+    const C Linen = Dye(0xffe5b6), Jade = Dye(0x266c66), Poppy = Dye(0x9d3d33);
+    const C Leaf = Dye(0x58713a), Moss = Dye(0x394e34);
+    const bool bPlay;
+
+    FMarketBuilder(AMarketSquare& InOwner, bool Play)
+        : Owner(InOwner), Dice(Owner.Seed), Oak(Owner.Timber), Pool(Owner.Water), bPlay(Play) {}
+
+    void Frame(V Location = V::ZeroVector, double Yaw = 0)
+    {
+        Town.Frame = FTransform(FRotator(0,Yaw,0),Location);
+    }
+
+    // Local -X faces the street. Distances in centimetres.
+    void Solid(V P, V Size, bool bCamera=true, bool bWalkable=false);
+    void Build();
+    void Flush();
+    void Paving();
+    void Fountain();
+    void Lantern(V P, double Scale, float Radius, float Peak);
+    void Lamp(V P);
+    void Brazier(V P);
+    void Bench(V P, double Yaw);
+    void Stall(V P, double Yaw, C Canvas, int Ware);
+    void Tree(V P, float Size);
+    void Barrel(V P, double Scale=1);
+    void Crate(V P);
+    void Cart(V P, double Yaw);
+    void Planter(V P, int Count, C Bloom);
+    void Ivy(V P, int Length);
+    void Window(V P, C Shutter, bool Flowers);
+    void Arch(V P, double Radius, double Thickness, C Tint, int Stones);
+    void Entry(V P, C Wood, int Style);
+    void Gallery(double X, double Level, double Width);
+    void Roof(V Origin, double HalfWidth, double HalfDepth, double Rise, C Tile, bool Detailed);
+    void House(V Pos, double Yaw, int Style, double Width=620, bool Inner=true);
+    void Spire(V P, double Radius, double Height, C Slate);
+    void Tower(V P, double Radius, double Height, bool Belfry);
+    void Gate();
+    void Ramparts();
+};
+}

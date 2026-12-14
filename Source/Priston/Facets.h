@@ -105,12 +105,23 @@ struct FFacets
         }
     }
 
-    void Upload(UProceduralMeshComponent* Mesh, UMaterialInterface* Paint, bool Shadow = true) const
+    void Upload(UProceduralMeshComponent* Mesh, UMaterialInterface* Paint, bool Shadow = true, bool Weathered = false) const
     {
         Mesh->SetCanEverAffectNavigation(false);
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Mesh->SetCastShadow(Shadow);
-        Mesh->CreateMeshSection_LinearColor(0, Points, Indices, Normals, {}, Colors, {}, false, false);
+        TArray<FVector2D> UV;
+        if (Weathered)
+        {
+            UV.Reserve(Points.Num());
+            for (int32 I=0; I<Points.Num(); ++I)
+            {
+                const V N=Normals[I].GetAbs(), P=Points[I];
+                if (N.Z >= FMath::Max(N.X,N.Y)) UV.Emplace(P.X,P.Y);
+                else UV.Emplace(N.X>N.Y ? P.Y : P.X,P.Z);
+            }
+        }
+        Mesh->CreateMeshSection_LinearColor(0, Points, Indices, Normals, UV, Colors, {}, false, false);
         Mesh->SetMaterial(0, Paint);
     }
 };
