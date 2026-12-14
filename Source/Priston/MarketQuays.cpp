@@ -1,4 +1,5 @@
 #include "MarketBuilder.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 using namespace MarketArt;
 
@@ -8,22 +9,21 @@ void FMarketBuilder::Canal()
     constexpr int Mid=2450, Half=400;
     Frame(V(Mid,0,0));
     FRandomStream River(784);
-    const C Deep=Dye(0x205860), Shallow=Dye(0x529589);
-    for(int I=-10; I<10; ++I)
+    // Shared normal field across the channel. Darken the retaining walls
+    // and the underside of each span. The material adds animated refraction.
+    for(int I=-12; I<=12; ++I)
     {
-        for (int J=-73; J<73; ++J)
+        for(int J=-73;J<=73;++J)
         {
-            auto Wave=[](int A,int B)
-            {
-                return V(A*40,B*80,-173+3*FMath::Sin(A*.89+B*1.57)+2*FMath::Cos(B*.92-A*1.43));
-            };
-            const C Water=FMath::Lerp(Deep,Shallow,FMath::Abs(I)*.075f)*River.FRandRange(.91f,1.09f);
-            Town.Quad(Wave(I,J),Wave(I+1,J),Wave(I+1,J+1),Wave(I,J+1),Water);
-            if(River.FRand()<.16f)
-            {
-                const V P=Wave(I,J)+V(4,0,5);
-                Town.Face(P,P+V(42,0,1),P+V(11,6,1),Dye(0x9acfc2));
-            }
+            const double X=I*Half/12., Y=J*80.;
+            const double Edge=FMath::Abs(X)/Half;
+            const float Arch=FMath::SmoothStep(281.,678.,FMath::Abs(Y-3600*FMath::RoundToDouble(Y/3600.)));
+            const C Tint=FMath::Lerp(Dye(0x0c3941),Dye(0x458676),float(Edge*Edge))*
+                float((.35+.65*Arch)*(1-.72*FMath::SmoothStep(.81,1.,Edge)));
+            const int K=Waterways.Points.Num();
+            Waterways.Vertex(V(Mid+X,Y,-168),V::UpVector,Tint);
+            if (I>-12 && J>-73)
+                Waterways.Indices.Append({K-148,K,K-1,K-148,K-147,K});
         }
     }
     // Leave the bridge mouths open, with a continuous curb and low iron rail elsewhere.
@@ -51,10 +51,21 @@ void FMarketBuilder::Canal()
                         Town.Box(P+V(-9*S,10*(K%2),-29-43*K),V(49,Step*.5-2,40),Stone*River.FRandRange(.6f,.95f));
                 }
                 if (J%3==1)
-                    for(int K=0;K<14;++K)
+                    for(int K=0;K<46;++K)
                     {
-                        const V P(X-S*River.FRandRange(39,68),Y+River.FRandRange(-81,87),-180);
-                        Town.Beam(P,P+V(-S*River.FRandRange(4,26),12,River.FRandRange(34,103)),5,K%3?Leaf:Gold);
+                        const V P(X-S*River.FRandRange(42,89),Y+River.FRandRange(-99,99),-180);
+                        const double H=River.FRandRange(48,131);
+                        const V Lean(-S*River.FRandRange(-8,38),River.FRandRange(-21,21),0);
+                        const V Tip=P+Lean+V(0,0,H);
+                        const V Joint=P+Lean*.24+V(0,0,H*.65);
+                        const V Blade=V::RightVector.RotateAngleAxis(138*K,V::UpVector)*River.FRandRange(1.5,4.3);
+                        const C Grass=FMath::Lerp(Dye(0x325539),Dye(0xa4a350),River.FRand());
+                        for(int Side : {-1,1})
+                        {
+                            Town.Quad(P-Blade*Side,P+Blade*Side,Joint+Blade*Side,Joint-Blade*Side,Grass*.7f);
+                            Town.Face(Joint-Blade*Side,Joint+Blade*Side,Tip,Grass);
+                        }
+                        if (K%11==0) Town.Gem(Tip,V(2,2,10),Bronze,5);
                     }
             }
         }
@@ -71,6 +82,8 @@ void FMarketBuilder::Canal()
         Frame(V(Mid,Y,0));
         Solid(V(0,0,-20),V(802,W*2,40),true,true);
         Town.Box(V(0,0,-22),V(809,W*2,40),Stone);
+        Flush();
+        Frame(V(Mid,Y,0));
         // Staggered paving between two inset bronze lines.
         for(int I=-8;I<8;++I)
             for(int J=-6;J<6;++J)
@@ -78,6 +91,8 @@ void FMarketBuilder::Canal()
                 const V P(25+50*I,(J+.5)*W/6.,-5);
                 Town.Box(P,V(49,W/6.-1,9),Light*River.FRandRange(.68f,.99f));
             }
+        Flush(Owner.ClimateMaterial(Owner.Cobbles));
+        Frame(V(Mid,Y,0));
         for(int S : {-1,1})
         {
             Town.Plank(V(0,S*(W-83),0),V(804,11,1),Bronze);
@@ -187,18 +202,42 @@ void FMarketBuilder::Garden(V P, double Yaw, int Count)
         }
         Town.Box(V(S*(Length*.5-10),0,19),V(20,115,39),Stone);
     }
-    for(int I=0;I<Count*6;++I)
+    FFacets Sprays;
+    Sprays.Frame=Town.Frame;
+    TArray<FVector2D> UV;
+    for(int I=0;I<Count*16;++I)
     {
-        const V Sprig(GardenSeed.FRandRange(32-Length*.5,Length*.5-32),GardenSeed.FRandRange(-39,39),
-            GardenSeed.FRandRange(33,56));
-        const C Tint=FMath::Lerp(Moss,Leaf,GardenSeed.FRand());
-        Town.Crown(Sprig,V(39,33,GardenSeed.FRandRange(22,44)),Tint);
-        const C Bloom=I%4==0 ? Gold : I%3==0 ? Poppy : Linen;
-        for(int J=0;J<3;++J)
+        const V Root(GardenSeed.FRandRange(24-Length*.5,Length*.5-24),GardenSeed.FRandRange(-44,44),30);
+        const V Dir=V::ForwardVector.RotateAngleAxis(137.5*I,V::UpVector);
+        const V Tip=Root+Dir*GardenSeed.FRandRange(14,48)+V(0,0,GardenSeed.FRandRange(41,99));
+        const V Side=(Dir^V::UpVector)*GardenSeed.FRandRange(22,41);
+        const C Tint=FMath::Lerp(Dye(0x32572a),Dye(0xb5ce65),GardenSeed.FRand());
+        const V N=(Dir+V::UpVector).GetSafeNormal();
+        const int K=Sprays.Points.Num();
+        Sprays.Vertex(Root-Side,N,Tint*.56f);
+        Sprays.Vertex(Root+Side,N,Tint*.56f);
+        Sprays.Vertex(Tip+Side,N,Tint*1.23f);
+        Sprays.Vertex(Tip-Side,N,Tint*1.23f);
+        Sprays.Indices.Append({K,K+1,K+2,K,K+2,K+3});
+        UV.Append({FVector2D(0,1),FVector2D(1,1),FVector2D(1,0),FVector2D(0,0)});
+        if (I%3) continue;
+        const V Bloom=Root+V(0,0,GardenSeed.FRandRange(48,86))+Dir*12;
+        Town.Beam(Root,Bloom,1.5,Leaf);
+        const C Petal=I%4==0 ? Gold : I%5==0 ? Poppy : Linen;
+        Town.Gem(Bloom,V(3,3,4),Gold,4);
+        for(int J=0;J<6;++J)
         {
-            const V Tip=Sprig+V(GardenSeed.FRandRange(-21,21),GardenSeed.FRandRange(-16,16),32);
-            Town.Gem(Tip,V(9,9,7),Bloom,4);
+            const V Ray=Dir.RotateAngleAxis(60*J,V::UpVector);
+            const V Edge=(Ray^V::UpVector)*3.5;
+            const V End=Bloom+Ray*7+V(0,0,3);
+            Town.Quad(Bloom,End-Edge,End+Ray*3,End+Edge,Petal);
+            Town.Quad(Bloom,End+Edge,End+Ray*3,End-Edge,Petal);
         }
     }
+    auto* Border=NewObject<UProceduralMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
+    Border->SetupAttachment(Owner.GetRootComponent());
+    Border->SetMobility(EComponentMobility::Static);
+    Sprays.Upload(Border,Owner.ClimateMaterial(Owner.LeafPaint),true,false,&UV);
+    Border->RegisterComponent();
     Flush();
 }

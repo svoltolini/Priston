@@ -68,6 +68,7 @@ void AMarketController::SetupInputComponent()
     Input->BindAction(Map(EKeys::LeftMouseButton), ETriggerEvent::Started, this, &AMarketController::Click);
     Input->BindAction(Map(EKeys::Escape), ETriggerEvent::Started, this, &AMarketController::Cancel);
 #if !UE_BUILD_SHIPPING
+    Input->BindAction(Map(EKeys::R), ETriggerEvent::Started, this, &AMarketController::PreviewRain);
     Input->BindAction(Map(EKeys::N), ETriggerEvent::Started, this, &AMarketController::PreviewLighting);
 #endif
     auto* OrbitButton = Map(EKeys::RightMouseButton);
@@ -82,6 +83,11 @@ void AMarketController::SetupInputComponent()
         ETriggerEvent::Triggered, this, &AMarketController::Wheel);
     if (auto* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
         Subsystem->AddMappingContext(Controls, 0);
+}
+
+void AMarketController::PreviewRain()
+{
+    for (TActorIterator<AMarketSquare> It(GetWorld()); It; ++It) It->ToggleRain();
 }
 
 void AMarketController::PreviewLighting()

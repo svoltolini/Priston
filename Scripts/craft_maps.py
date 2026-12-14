@@ -119,3 +119,27 @@ atlas = np.concatenate([np.concatenate([oak(), mineral("limestone")], axis=1),
                         np.concatenate([mineral("plaster"), mineral("tile")], axis=1)], axis=0)
 write("T_CraftDetail", atlas)
 foliage()
+
+# Tileable wind-driven water. Store wave slopes, refracted light filaments
+# and a soft fractal cloud field in independent linear channels.
+def relief_xy(h, power):
+    def slope(axis):
+        return .5 + power*(np.roll(h, 1, axis)-np.roll(h, -1, axis))
+    return slope(1), slope(0)
+
+
+cloud = sum(field(4*2**k, 4*2**k)*(.57**k) for k in range(7))
+u = field(7, 9)*.022+x
+v = field(12, 5)*.025+y
+waves = field(9, 20, u, v)+.51*field(15, 58, u, v)+.25*field(41, 117, u, v)+.08*field(109, 167)
+caustic = np.exp(-11*np.abs(field(12, 14, u, v)))+.6*np.exp(-16*np.abs(field(17, 9, u, v)))
+write("T_Current", np.stack((*relief_xy(waves, 2.3), caustic, .5+.29*cloud), axis=2))
+
+# Pitted, worn stone with fine seams and a broad mask for standing water.
+fleck = field(224, 249)*.61+field(689, 672)*.39
+weather = field(21, 26)*.51+field(74, 79)*.28+field(140, 142)*.21
+crack = np.exp(-85*np.abs(field(9, 9, u, v)+weather*.12+fleck*.014))
+pit = np.maximum(0, -fleck-.36)
+height = weather+fleck*.23-pit*1.3-crack*.74
+pigment = .59+.2*weather+.1*fleck-.23*pit-.21*crack+.09*cloud
+write("T_Sett", np.stack((*relief_xy(height,.62), pigment, .48+.28*cloud+.1*weather), axis=2))

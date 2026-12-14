@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "MarketSquare.generated.h"
 
+namespace MarketArt { struct FFacets; }
 class UProceduralMeshComponent;
 class USoundWaveProcedural;
 class UPointLightComponent;
@@ -57,11 +58,27 @@ public:
     UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
     TObjectPtr<UStaticMesh> Malthouse;
     UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
+    TObjectPtr<UStaticMesh> CountingHouse;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
+    TObjectPtr<UStaticMesh> Dyers;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
     TObjectPtr<UStaticMesh> KilnRoof;
     UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
     TObjectPtr<UMaterialInterface> CraftPaint;
     UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
     TObjectPtr<UMaterialInterface> LeafPaint;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Weather")
+    TObjectPtr<UMaterialInterface> RiverPaint;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Weather")
+    TObjectPtr<UMaterialInterface> SprayPaint;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Weather")
+    TObjectPtr<UMaterialInterface> Cobbles;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Weather")
+    TObjectPtr<UMaterialInterface> SkyPaint;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Weather")
+    TObjectPtr<UMaterialInterface> RainPaint;
+    UPROPERTY(EditAnywhere, Category="Town|Weather")
+    bool bAutomaticShowers = true;
     UPROPERTY(Transient, DuplicateTransient)
     TObjectPtr<UProceduralMeshComponent> ShopRoof;
     static FVector PotteryOrigin() { return FVector(300,2470,0); }
@@ -78,12 +95,33 @@ public:
     float CycleMinutes = 24.f;
 
     void PreviewNextLight();
+    void ToggleRain();
+    float RainAmount() const { return Rain; }
+    float WindStrength() const { return Wind; }
+    float Wetness() const { return Wet; }
+    bool WeatherReady() const;
+    UMaterialInstanceDynamic* ClimateMaterial(UMaterialInterface* Parent);
     double Hour() const { return LocalHour; }
 
 private:
     void Assemble(bool bPlay);
     void StartAmbience();
+    void CaptureDaylight();
     void StartLighting();
+    void AdvanceWeather(float Dt);
+    void MixAmbience();
+    void UpdateJets();
+    void UpdateBunting();
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Bunting;
+    void BuildWeather(MarketArt::FFacets& Waterways, bool bPlay);
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Jets;
+    float Rain=0, RainGoal=0, Wet=0, Wind=0, JetInterval=0, WeatherTime=0;
+    float NextChange=140;
+    UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Climate;
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Showers;
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<USoundWaveProcedural> Downpour;
+    TWeakObjectPtr<class UAudioComponent> BirdsAudio, RainAudio;
+    TArray<int16> RainSamples;
     void AdvanceLighting(float Dt);
     void UpdateFires(float Strength);
     double LocalHour = 0;

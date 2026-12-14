@@ -50,6 +50,7 @@ private:
     void Wheel(const FInputActionValue& Value);
     void Cancel();
     void PreviewLighting();
+    void PreviewRain();
     void GoTo(FVector Target, bool bMeet);
     void UpdateTravel(float Dt);
     void AdvanceTour(float Dt);
@@ -58,6 +59,8 @@ private:
     TOptional<FVector2D> TestCursor;
     int32 Stage = 0;
     int32 LightingStage = INDEX_NONE;
+    float FlameLow = MAX_flt, FlameHigh = 0;
+    float GustLow = MAX_flt, GustHigh = 0;
     int32 TownView = INDEX_NONE;
     float Elapsed = 0;
     TArray<float> FrameTimes;

@@ -30,7 +30,8 @@ void FMarketBuilder::Fountain()
     Town.Ring(V(0,0,0),265,260,13,16,Stone);
     Town.Ring(V(0,0,13),239,231,17,16,Light);
     Town.Ring(V(0,0,30),213,216,44,16,Dye(0x898778));
-    Town.Ring(V(0,0,74),206,206,2,32,Pool*.68f);
+    // A dark lip below the coping makes the water line readable.
+    Town.Ring(V(0,0,74),208,207,1,48,Dark);
     for (int I=0; I<16; ++I)
     {
         const double A=I*22.5;
@@ -42,27 +43,39 @@ void FMarketBuilder::Fountain()
     Town.Ring(V(0,0,99),43,33,70,10,Light);
     Town.Ring(V(0,0,169),42,96,31,12,Stone);
     Town.Ring(V(0,0,200),100,100,9,12,Light);
-    Town.Ring(V(0,0,209),93,93,3,16,Pool*.76f);
+    for(int J=0;J<96;++J)
+    {
+        const V A=V::ForwardVector.RotateAngleAxis(3.75*J,V::UpVector);
+        const V B=V::ForwardVector.RotateAngleAxis(3.75*(J+1),V::UpVector);
+        auto PoolSurface=[&](double Level,double Inside,double Outside)
+        {
+            const V Z(0,0,Level);
+            for (int K=0;K<6;++K)
+            {
+                double R=Inside+(Outside-Inside)*K/6.;
+                double End=Inside+(Outside-Inside)*(K+1)/6.;
+                const int I=Waterways.Points.Num();
+                Waterways.Quad(Z+A*R,Z+A*End,Z+B*End,Z+B*R,Pool);
+                for(int L=0;L<4;++L)
+                {
+                    float Depth=(L==0||L==3 ? K : K+1)/6.f;
+                    Waterways.Colors[I+L]=FMath::Lerp(Dye(0x104451),Pool*.61f,Depth);
+                }
+            }
+        };
+        PoolSurface(77,48,198);
+        PoolSurface(211,18,96);
+        if (J%12==0)
+        {
+            Town.Beam(A*78+V(0,0,209),A*103+V(0,0,209),15,Brass);
+            Town.Gem(A*102+V(0,0,206),V(9,9,10),Gold);
+        }
+    }
     Town.Ring(V(0,0,212),30,16,51,8,Sand);
     Town.Ring(V(0,0,263),24,20,10,8,Gold);
     Glass(EMarketGlow::Fountain).Gem(V(0,0,301),V(25,25,44),Jade,5);
     LightAt(V(0,0,289),Dye(0x7beaff),803,23200,EMarketGlow::Fountain);
-    for (int I=0; I<8; ++I)
-    {
-        const V N=V::ForwardVector.RotateAngleAxis(I*45,V::UpVector);
-        auto Flow=[N](double T){return N*(87+T*65)+V(0,0,212+24*T-158*T*T);};
-        for(int J=0;J<9;++J) Town.Beam(Flow(J/9.),Flow((J+1)/9.),7,Dye(0x81e2dd));
-        for(int J=0;J<9;++J)
-        {
-            const V P=N*153+V(Dice.FRandRange(-19,19),Dice.FRandRange(-19,19),78);
-            Town.Gem(P,V(8,7,3),Dye(0xc7fff3),5);
-        }
-        for (int J=0;J<4;++J)
-        {
-            V P=N*Dice.FRandRange(65,183)+V(0,0,77);
-            Foam.Box(P,V(4,Dice.FRandRange(7,26),1),Dye(0x98e9d8),FRotator(0,I*45,0));
-        }
-    }
+
 }
 
 void FMarketBuilder::Bench(V P, double Yaw)
@@ -113,34 +126,37 @@ void FMarketBuilder::Lamp(V P)
     Lantern(V(0,0,289),1,675,55400);
 }
 
-void FMarketBuilder::Brazier(V P)
+void FMarketBuilder::Torch(V P)
 {
     Frame(P);
-    Solid(V(0,0,56),V(100,100,112),false);
-    Town.Ring(V(0,0,0),68,57,17,8,Stone);
-    Town.Ring(V(0,0,17),47,31,43,8,Dark);
-    Town.Ring(V(0,0,56),38,38,6,8,Brass);
-    Town.Ring(V(0,0,62),31,65,38,10,Iron);
-    Town.Ring(V(0,0,97),67,67,6,10,Brass);
-    Town.Ring(V(0,0,103),61,59,4,10,Dark);
-    for(int I=0; I<10; ++I)
+    Solid(V(0,0,112),V(47,47,224),false);
+    Town.Ring(V(0,0,0),44,40,16,8,Stone);
+    Town.Ring(V(0,0,16),35,24,39,8,Light);
+    Town.Ring(V(0,0,55),28,28,8,8,Iron);
+    Town.Ring(V(0,0,63),15,10,113,10,Oak);
+    for(int Z : {67,80,139,154}) Town.Ring(V(0,0,Z),17,17,6,10,Iron);
+    Town.Ring(V(0,0,160),13,27,23,10,Iron);
+    Town.Ring(V(0,0,182),27,27,5,10,Brass);
+    for(int I=0;I<7;++I)
     {
-        V Radial=V::ForwardVector.RotateAngleAxis(18+I*36,V::UpVector);
-        Town.Beam(Radial*33+V(0,0,62),Radial*72+V(0,0,116),7,Iron);
-        Town.Gem(Radial*72+V(0,0,116),V(5,5,9),Brass,5);
-        Town.Gem(Radial*42+V(0,0,108),V(13,13,9),Iron,5);
+        const V D=V::ForwardVector.RotateAngleAxis(360*I/7.,V::UpVector);
+        Town.Beam(D*22+V(0,0,179),D*26+V(0,0,218),5,Iron);
+        Town.Gem(D*26+V(0,0,219),V(4,4,9),Brass,5);
+        Town.Beam(D*8+V(0,0,180),D*13+V(0,0,222-I%3*4),10,Dark);
+        Town.Ring(V(0,0,187+4*I),20,21,3.8,10,Bronze);
     }
-    LightAt(V(0,0,153),Dye(0xff862b),485,63500,EMarketGlow::Fire);
+    Town.Ring(V(0,0,203),28,28,5,10,Iron);
+    LightAt(V(0,0,257),Dye(0xff8c37),581,75200,EMarketGlow::Fire);
 }
 
 // Separate street sections so distant houses can be culled as the camera turns.
-UProceduralMeshComponent* FMarketBuilder::Flush()
+UProceduralMeshComponent* FMarketBuilder::Flush(UMaterialInterface* Surface)
 {
     if (Town.Points.IsEmpty()) return nullptr;
     auto* Mesh = NewObject<UProceduralMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
     Mesh->SetupAttachment(Owner.GetRootComponent());
     Mesh->SetMobility(EComponentMobility::Static);
-    Town.Upload(Mesh,Owner.Paint,true,true);
+    Town.Upload(Mesh,Surface ? Surface : Owner.Paint.Get(),true,true);
     Mesh->RegisterComponent();
     Town = FFacets();
     return Mesh;
@@ -169,7 +185,7 @@ void AMarketSquare::Assemble(bool bPlay)
         return Mesh;
     };
     Layout.Flush();
-    Ripples=Upload(Layout.Foam,true);
+    BuildWeather(Layout.Waterways,bPlay);
     if (bPlay) Lights = MoveTemp(Layout.Fixtures);
     for (FFacets& Parts : Layout.Luminous)
     {
@@ -191,6 +207,7 @@ void AMarketSquare::Assemble(bool bPlay)
 void AMarketSquare::BeginPlay()
 {
     Super::BeginPlay();
+    CaptureDaylight();
     Assemble(true);
     StartLighting();
     StartAmbience();
@@ -212,7 +229,7 @@ void AMarketSquare::Tick(float Dt)
             if (ShopRoof->IsVisible()==bCutaway) ShopRoof->SetVisibility(!bCutaway,true);
         }
     }
-    if (Ripples) Ripples->AddLocalRotation(FRotator(0,12*Dt,0));
+    if (HasActorBegunPlay()) MixAmbience();
     if (Air && Air->GetAvailableAudioByteCount()<48000)
         Air->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Samples.Num()*sizeof(int16));
 }

@@ -1,5 +1,7 @@
 #include "MarketPlay.h"
 #include "MarketSquare.h"
+#include "MarketRoutes.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Camera/CameraActor.h"
@@ -54,23 +56,51 @@ void AMarketController::AdvanceTour(float Dt)
     {
         // Keep the starting camera still. Exercise the preview key, including midnight.
         if (IsInputKeyDown(EKeys::N)) Key(EKeys::N,IE_Released);
-        if (Elapsed < 4) return;
+        if (IsInputKeyDown(EKeys::R)) Key(EKeys::R,IE_Released);
         TActorIterator<AMarketSquare> Square(GetWorld());
         if (!Square) { Fail(TEXT("missing market")); return; }
-        const double Times[] = {15.,17.25,22.,6.75,12.};
-        const TCHAR* Views[] = {TEXT("Afternoon"),TEXT("Sunset"),TEXT("Night"),TEXT("Dawn"),TEXT("Noon")};
+        GustLow=FMath::Min(GustLow,Square->WindStrength());
+        GustHigh=FMath::Max(GustHigh,Square->WindStrength());
+        if (LightingStage==4 && Elapsed>3.1f)
+        {
+            TInlineComponentArray<UPointLightComponent*> Torches(*Square);
+            for (auto* Point : Torches)
+            {
+                if (Point->AttenuationRadius!=581) continue;
+                FlameLow=FMath::Min(FlameLow,Point->Intensity);
+                FlameHigh=FMath::Max(FlameHigh,Point->Intensity);
+                break;
+            }
+        }
+        if (Elapsed < 4) return;
+        if (LightingStage==4)
+        {
+            const float Swing=FlameHigh/FMath::Max(FlameLow,1.f);
+            if (Swing<1.025f || Swing>1.225f || GustHigh-GustLow<.35f)
+                { Fail(TEXT("torch flicker or changing wind")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour flame min=%.0f max=%.0f wind=%.2f..%.2f"),
+                FlameLow,FlameHigh,GustLow,GustHigh);
+        }
+        const double Times[] = {15.,15.,15.,17.25,22.,6.75,12.};
+        const TCHAR* Views[] = {TEXT("Afternoon"),TEXT("Rain"),TEXT("Clearing"),TEXT("Sunset"),TEXT("Night"),TEXT("Dawn"),TEXT("Noon")};
         const double Hour = Square->Hour();
-        if (Hour <= Times[LightingStage] || Hour > Times[LightingStage]+.2)
+        if (Hour <= Times[LightingStage] || Hour > Times[LightingStage]+.32)
             { Fail(TEXT("clock or preview input")); return; }
         TInlineComponentArray<UPointLightComponent*> Points(*Square);
         int32 Lit = 0;
         for (const auto* Point : Points) if (Point->Intensity > 0) ++Lit;
-        if (Points.IsEmpty() || Lit != ((LightingStage==0 || LightingStage==4) ? 1 : Points.Num()))
+        const bool bClear=LightingStage==0 || LightingStage==2 || LightingStage==6;
+        if (!Square->WeatherReady() || FMath::Abs(Square->RainAmount()-(LightingStage==1?1.f:0.f))>.01 ||
+            (LightingStage==1 && Square->Wetness()<.95f) || (LightingStage==2 && Square->Wetness()<.55f) ||
+            (LightingStage==6 && Square->Wetness()>.08f))
+            { Fail(TEXT("rain, drying or wind")); return; }
+        if (Points.IsEmpty() || Lit != (bClear ? 1 : Points.Num()))
             { Fail(TEXT("lamp fade")); return; }
-        UE_LOG(LogTemp,Display,TEXT("PristonTour %s hour=%.3f lit=%d/%d"),Views[LightingStage],Hour,Lit,Points.Num());
+        UE_LOG(LogTemp,Display,TEXT("PristonTour %s hour=%.3f lit=%d/%d rain=%.2f wet=%.2f wind=%.2f"),
+            Views[LightingStage],Hour,Lit,Points.Num(),Square->RainAmount(),Square->Wetness(),Square->WindStrength());
         if (bCapture) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%s.png"),Views[LightingStage]),true,false);
         if (++LightingStage == UE_ARRAY_COUNT(Times)) LightingStage = INDEX_NONE;
-        else Key(EKeys::N,IE_Pressed);
+        else Key(LightingStage<=2?EKeys::R:EKeys::N,IE_Pressed);
         Elapsed = 0;
         return;
     }
@@ -79,6 +109,11 @@ void AMarketController::AdvanceTour(float Dt)
         // Let exposure, TAA and shadow cascades settle at each inspection point.
         struct FView { const TCHAR* Name; FVector Eye, Focus; float FOV; };
         const FView Views[] = {
+            {TEXT("Fountain"),{-540,-395,333},{0,0,104},63},
+            {TEXT("River"),{2430,-1810,110},{2470,51,-108},77},
+            {TEXT("Flame"),{-1230,-234,317},{-757,-426,246},61},
+            {TEXT("Avenue"),{-1970,34,486},{635,-1,117},81},
+            {TEXT("Gables"),{2520,1146,629},{4060,2083,668},77},
             {TEXT("District"),{-7010,-3730,8550},{200,0,190},80},
             {TEXT("SunGate"),{-3550,150,484},{-5550,0,622},72},
             {TEXT("Shops"),{270,1320,272},{300,2460,236},77},
@@ -129,16 +164,35 @@ void AMarketController::AdvanceTour(float Dt)
                 { Fail(TEXT("cathedral or shop")); return; }
             if (!Square->CraftPaint || !Square->LeafPaint || !Square->KilnRoof)
                 { Fail(TEXT("missing workshop art")); return; }
+            if (!Square->WeatherReady() || Square->WindStrength()<=0)
+                { Fail(TEXT("weather materials or wind")); return; }
+            TInlineComponentArray<UPointLightComponent*> Fixtures(*Square);
+            int PoleCount=0;
+            for (auto* Point:Fixtures)
+            {
+                if (Point->AttenuationRadius!=675 && Point->AttenuationRadius!=581) continue;
+                const FVector P=Point->GetRelativeLocation();
+                if (MarketRoutes::Verge(P.X,P.Y)<40)
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Blocked street at %s"),*P.ToString());
+                    Fail(TEXT("light in carriageway")); return;
+                }
+                ++PoleCount;
+            }
+            if (PoleCount<40) { Fail(TEXT("missing street fixtures")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour %d posts clear rain=%.2f wet=%.2f wind=%.2f"),
+                PoleCount,Square->RainAmount(),Square->Wetness(),Square->WindStrength());
             TInlineComponentArray<UStaticMeshComponent*> Buildings(*Square);
             int32 Homes=0;
-            for (UStaticMesh* Model : {Square->Guildhall.Get(),Square->Weaver.Get(),Square->Malthouse.Get(),Square->KilnRoof.Get()})
+            for (UStaticMesh* Model : {Square->Guildhall.Get(),Square->Weaver.Get(),Square->Malthouse.Get(),
+                Square->CountingHouse.Get(),Square->Dyers.Get(),Square->KilnRoof.Get()})
             {
                 if (!Model || Model->GetNumLODs()!=3) { Fail(TEXT("market model LODs")); return; }
                 int32 Count=0;
                 for (const auto* Mesh : Buildings)
                 {
                     if (Mesh->GetStaticMesh()!=Model) continue;
-                    if (Mesh->GetMaterial(0)!=Square->CraftPaint) { Fail(TEXT("building material")); return; }
+                    if (Mesh->GetMaterial(0)!=Square->ClimateMaterial(Square->CraftPaint)) { Fail(TEXT("building material")); return; }
                     ++Count;
                 }
                 if (!Count) { Fail(TEXT("unused building model")); return; }

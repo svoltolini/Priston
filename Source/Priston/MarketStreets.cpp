@@ -1,4 +1,6 @@
 #include "MarketBuilder.h"
+#include "MarketRoutes.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 using namespace MarketArt;
 
@@ -9,6 +11,8 @@ void FMarketBuilder::Paving()
         Solid(V(Bank.X,0,-80),V(Bank.Z,11900,160),true,true);
         Town.Box(V(Bank.X,0,-81),V(Bank.Z,11900,158),Dye(0x64594d));
     }
+    Flush();
+    auto* Pavers=Owner.ClimateMaterial(Owner.Cobbles);
     FRandomStream Stonework(Owner.Seed);
     // Courses of unequal length with clipped corners. Vertical colour variation
     // and darker edges keep the stones legible as the camera pulls back.
@@ -16,36 +20,36 @@ void FMarketBuilder::Paving()
     {
         const double X=Row*34;
         if (X>2050 && X<2850) continue;
-        double Y=-5940-Stonework.FRandRange(0,38);
+        double Y=-5940-Stonework.FRandRange(0,24);
         while (Y<5920)
         {
-            const double Len=Stonework.FRandRange(36,63);
+            const double Len=Stonework.FRandRange(32,59);
             V P(X,Y+Len/2,-.64);
             Y+=Len;
-            // An offset high street meanders from the gate to the bridge.
-            const double Bend=FMath::Sin(P.X*.00113)*FMath::Sin(P.X*.00056)*316;
-            const double Cross=P.X-328*FMath::Sin(P.Y*.00157);
-            const double R=P.Size2D(), Axis=FMath::Min(FMath::Abs(Cross),FMath::Abs(P.Y-Bend));
-            const double Lane=FMath::Min(FMath::Abs(FMath::Abs(P.Y)-3600.-175*FMath::Sin(P.X*.002)),
-                FMath::Abs(FMath::Abs(P.X+557.)-2380.+182*FMath::Cos(P.Y*.0017)));
-            C Tint=R<514 ? Dye(0xb8a58b) : Axis<391 ? Dye(0xb8a992) : Lane<258 ? Dye(0xb2a18b) : Dye(0x928879);
-            if (R>510 && R<563) Tint=Dye(0x736150);
-            if (R>560 && ((Axis>391 && Axis<436) || (Axis>436 && Lane>258 && Lane<298))) Tint=Dye(0x786b5f);
-            if (R>1240 && Stonework.FRand()<.085f) Tint=Dye(0x817a5c);
-            Tint*=Stonework.FRandRange(.72f,1.14f);
-            const double A=16.3,B=Len*.5-.8,D=Stonework.FRandRange(2.1,6.3);
+            const double Distance=MarketRoutes::Verge(P.X,P.Y);
+            const double R=P.Size2D();
+            const double Wear=FMath::PerlinNoise2D(FVector2D(P.X*.0031,P.Y*.0031));
+            C Tint=Distance<0 ? Dye(0xb8a992) : Distance<39 ? Dye(0x5e5854) :
+                Distance<81 ? Dye(0xb4a38a) : Dye(0x887e71);
+            if (R<514) Tint=Dye(0xb8a58b);
+            else if (R<565) Tint=Dye(0x655043);
+            if (Distance>80 && Wear>.26) Tint=FMath::Lerp(Tint,Dye(0x646137),float(Wear));
+            Tint*=Stonework.FRandRange(.73f,1.12f)*float(1.+Wear*.22);
+            const double A=16.4,B=Len*.5-.64,D=Stonework.FRandRange(2.6,7.8);
             const V Edge[]={V(A,-B+D,0),V(A,B-D,0),V(A-D,B,0),V(-A+D,B,0),
                 V(-A,B-D,0),V(-A,-B+D,0),V(-A+D,-B,0),V(A-D,-B,0)};
             const int32 Base=Town.Points.Num();
-            Town.Vertex(P+V(0,0,.56),V::UpVector,Tint*1.15f);
+            Town.Vertex(P+V(0,0,Stonework.FRandRange(.24f,.66f)),V::UpVector,Tint*1.12f);
             for(int I=0;I<8;++I)
             {
-                Town.Vertex(P+Edge[I],(V::UpVector+Edge[I]*.0025).GetSafeNormal(),Tint*(I<4?.87f:.79f));
+                const V Chip(Stonework.FRandRange(-.55,.55),Stonework.FRandRange(-.56,.56),-.47);
+                Town.Vertex(P+Edge[I]+Chip,(V::UpVector+Edge[I]*.0062).GetSafeNormal(),Tint*(I<4?.79f:.75f));
                 Town.Indices.Append({Base,Base+1+(I+1)%8,Base+1+I});
             }
         }
-        if (Row%20==0) Flush();
+        if (Row%20==0) Flush(Pavers);
     }
+    Flush(Pavers);
     // Interlocking sun rays in the original compass mosaic.
     for(int I=0;I<96;++I)
     {
@@ -180,7 +184,7 @@ void FMarketBuilder::Tree(V P, float Size)
     auto* Mesh=NewObject<UProceduralMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
     Mesh->SetupAttachment(Owner.GetRootComponent());
     Mesh->SetMobility(EComponentMobility::Static);
-    Leaves.Upload(Mesh,Owner.LeafPaint,true,false,&UV);
+    Leaves.Upload(Mesh,Owner.ClimateMaterial(Owner.LeafPaint),true,false,&UV);
     Mesh->RegisterComponent();
 }
 
@@ -317,13 +321,14 @@ void FMarketBuilder::Build()
     Fountain();
     Flush();
     Ramparts();
+    Highlands();
     Landmarks();
     Canal();
     Pottery();
     // The quays and inn yards break up the paving with planted islands.
     for (int S : {-1,1})
     {
-        Garden(V(1808,1050*S,0),S*90,7);
+        Garden(V(1694,1050*S,0),S*90,7);
         Garden(V(3652,1107*S,0),S*75,5);
         Garden(V(-2309,2546*S,0),S*29,6);
         Garden(V(-4266,970*S,0),S*92,7);
@@ -339,11 +344,11 @@ void FMarketBuilder::Build()
         House(V(1260,2680*S,0),Yaw+S*15, S>0?7:6,712);
         House(V(-812,2550*S,0),Yaw-S*9,S>0?3:1,767);
         House(V(-1630,2770*S,0),Yaw-S*14,S>0?1:8,681);
-        House(V(-2460,1760*S,0),180-S*26,S>0?6:0,752);
-        House(V(-2840,948*S,0),180-S*15,S>0?7:9,613);
+        House(V(-2460,1760*S,0),180-S*26,S>0?6:4,752);
+        House(V(-2840,948*S,0),180-S*15,S>0?11:9,613);
         House(V(-4020,1690*S,0),156+S*23,S>0?0:7,658);
         House(V(-4070,2590*S,0),179+S*13,S>0?8:4,675);
-        House(V(4080,2150*S,0),-S*23,S>0?2:9,688);
+        House(V(4080,2150*S,0),-S*23,S>0?8:9,688);
         House(V(4440,2880*S,0),-S*16,S>0?4:7,647);
         for(int J : {-4,-3,-1,0,1,4})
         {
@@ -375,12 +380,14 @@ void FMarketBuilder::Build()
         Tree(V(3374,S*856,0),1.13f);
         Bench(V(1172,S*803,0), S*26.);
         Bench(V(-838,S*1128,0), S*128.);
-        Lamp(V(692,S*921,0));
-        Lamp(V(-534,S*849,0));
-        Brazier(V(1533,S*408,0));
-        Brazier(V(-833,S*421,0));
-        Brazier(V(3618,S*394,0));
-        Brazier(V(-5040,S*386,0));
+        // Torch pairs mark thresholds. Lamps continue the two verges at
+        // regular intervals. The parapets hold the next pair on each bridge.
+        for(int X : {-4960,-3860,-2760,-1480,-760,760,1440,3450})
+        {
+            const V Edge(X,MarketRoutes::Bend(X)+S*(MarketRoutes::Width(X)+88.),0);
+            if (X==-4960 || X==-760 || X==1440 || X==3450) Torch(Edge);
+            else Lamp(Edge);
+        }
         Frame(V(1428,S*1718,0));
         Solid(V(0,0,52),V(139,163,104),false);
         Barrel(V(14,32,0));
@@ -391,36 +398,29 @@ void FMarketBuilder::Build()
         {
             Tree(V(Bank,S*2780,0),1.24f);
             Tree(V(Bank,S*4650,0),1.57f);
-            Lamp(V(Bank,S*1980,0));
-            Lamp(V(Bank,S*4150,0));
+            Lamp(V(Bank==1703?2047:2853,S*1840,0));
+            Lamp(V(Bank==1703?2047:2853,S*4680,0));
             Bench(V(Bank,S*2440,0),Bank==1703 ? 180.:0.);
         }
         Tree(V(-3082,S*2469,0),1.42f);
-        Tree(V(-1293,S*3706,0),1.56f);
+        Tree(V(-1264,S*3110,0),1.38f);
         Tree(V(-4341,S*3990,0),1.33f);
         Tree(V(4616,S*4060,0),1.33f);
-        Lamp(V(-4826,S*1560,0));
-        Lamp(V(-2958,S*3468,0));
-        Lamp(V(-2866,S*527,0));
-        Lamp(V(-1208,S*3192,0));
-        Lamp(V(473,S*3907,0));
-        Lamp(V(4530,S*3560,0));
-        Lamp(V(3602,S*1672,0));
+        for (int X : {-4110,-2810,-1510,-210,1090,4000})
+            Lamp(V(X,S*(3600-224-82),0));
+        for (int Y : {1120,2180}) Lamp(V(-4590-242,S*Y,0));
         Stall(V(-2270,4070*S,0),S*85,Jade,S==1?1:3);
         Cart(V(-3376,1690*S,0),S*88);
         // Bunting on each side frames the view along the water.
         Frame();
-        auto Cord=[S](double T){return V(1236+420*T,S*(1036+1090*T),429-82*FMath::Sin(T*UE_DOUBLE_PI));};
+        auto Cord=[S](double T){return MarketRoutes::Bunting(S,T);};
         Town.Plank(Cord(1.)-V(0,0,214.5),V(15,15,429),Oak);
         Solid(Cord(1.)-V(0,0,214.5),V(18,18,429),false);
         for(int I=0; I<14; ++I)
         {
             V A=Cord(I/14.),B=Cord((I+1)/14.);
             Town.Rafter(A,B,3,Oak);
-            const C Cloth=I%3==0?Sand:(I%2?Jade:Poppy);
-            V Tip=(A+B)*.5-V(0,0,I%3 ? 64:83);
-            Town.Face(A,B,Tip,Cloth);
-            Town.Face(B,A,Tip,Cloth);
+            // The movable pennants use these same endpoints in UpdateBunting.
         }
         Flush();
     }

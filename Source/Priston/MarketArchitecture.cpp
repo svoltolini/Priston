@@ -1,4 +1,5 @@
 #include "MarketBuilder.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 
@@ -115,18 +116,21 @@ void FMarketBuilder::PlaceModel(UStaticMesh* Asset, V P, double Yaw, V Scale,
     Mesh->SetRelativeTransform(FTransform(FRotator(0,Yaw+90,0),P,Scale));
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Mesh->SetCanEverAffectNavigation(false);
-    for (int I=0; I<Mesh->GetNumMaterials(); ++I) Mesh->SetMaterial(I,Surface);
+    for (int I=0; I<Mesh->GetNumMaterials(); ++I) Mesh->SetMaterial(I,Surface==Owner.CraftPaint ? Owner.ClimateMaterial(Surface) : Surface);
     Mesh->RegisterComponent();
 }
 
 void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inner)
 {
-    const int Type=Style%3;
-    UStaticMesh* Homes[]={Owner.Guildhall,Owner.Weaver,Owner.Malthouse};
+    // Keep the gallery and twin dormers flanking the pottery. Gables break
+    // up the longer rooflines along the outer walls and the cathedral bank.
+    const int Type=Style==8 || Style==11 ? 3 : Style==4 || Style==9 ? 4 : Style%3;
+    const bool Tall=Type==2 || Type==3;
+    UStaticMesh* Homes[]={Owner.Guildhall,Owner.Weaver,Owner.Malthouse,Owner.CountingHouse,Owner.Dyers};
     const double H=Dice.FRandRange(.93f,1.08f);
     const double W=Width/660.;
     Frame(Pos,Yaw);
-    const double Height=H*(Type==2 ? 794. : 571.);
+    const double Height=H*(Tall ? 794. : 571.);
     Solid(V(0,0,Height*.5),V(556,Width,Height));
     PlaceModel(Homes[Type],Pos,Yaw,V(W,1,H),Owner.CraftPaint);
 
@@ -145,25 +149,25 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
         Pane(V(-291,207*S,148));
         Pane(V(-10,359*S,420),true);
     }
-    for(int Row=0;Row<=(Type==2 ? 1 : 0);++Row)
+    for(int Row=0;Row<=(Tall ? 1 : 0);++Row)
     {
         const double Z=420+Row*239;
         for(int X : {-214,0,214})
         {
-            Pane(V(-335,X,Z));
+            Pane(V(Type==4 && X==0 ? -447 : -335,X,Z));
             Pane(V(291,X,Z));
         }
     }
     if(Type==1)
         for(int S : {-1,1}) Pane(V(-320,S*154,625));
-    else
-        Pane(V(-341,0,Type==2 ? 877 : 661));
+    else if(Type==3) Pane(V(-407,0,904));
+    else Pane(V(-341,0,Type==2 ? 877 : 661));
     TradeSign(V(-287,0,0),Style);
     if(Inner)
     {
         Planter(V(-313,207,84),6,Style%2?Linen:Poppy);
         if (Type==0) Planter(V(-458,-132,370),8,Poppy);
-        if (Style%2==1) Ivy(V(-344,321,Type==2 ? 745:519),10);
+        if (Style%2==1) Ivy(V(-344,321,Tall ? 745:519),10);
     }
     Flush();
 }
@@ -274,35 +278,6 @@ void FMarketBuilder::Ramparts()
         }
         // Layered ridges with a continuous ground plane behind the parapets.
         Town.Box(V(10000,0,-127),V(8800,30000,135),Dye(0x455e43));
-        FRandomStream Hills(226+Side);
-        for (int Layer=0; Layer<3; ++Layer)
-        {
-            const C Tint=Dye(Layer==0 ? 0x4b6458 : Layer==1 ? 0x617b80 : 0x94a1ac);
-            // Rounded ridgelines, with normals shared by neighbouring slopes.
-            auto Peak=[Layer,Side](int I)
-            {
-                const double Wave=FMath::Sin(I*.34+Side*13.+Layer*5.)*193+
-                    FMath::Sin(I*.17)*217+FMath::Sin(I*.8+Side*3.)*67;
-                return V(9000+Layer*3250+Wave*.5,I*263,996+Layer*661+Wave);
-            };
-            for(int I=-70; I<=70; ++I)
-            {
-                const V Ridge=Peak(I);
-                const V Foot(6145+Layer*2710,Ridge.Y,-143);
-                const V N=((Ridge-Foot)^(Peak(I+1)-Peak(I-1))).GetSafeNormal();
-                const int Base=Town.Points.Num();
-                Town.Vertex(Foot,V::UpVector,Tint*.47f);
-                Town.Vertex(Ridge,N,Tint);
-                if (I>-70) Town.Indices.Append({Base-2,Base+1,Base-1,Base-2,Base,Base+1});
-            }
-        }
-        for(int I=-99; I<=99; ++I)
-        {
-            const double Ht=Hills.FRandRange(550,1190);
-            const V Trunk(Hills.FRandRange(6280,8010),I*88,0);
-            for(int K=0; K<3; ++K)
-                Town.Ring(Trunk+V(0,0,Ht*(.32+.16*K)),Ht*(.18-K*.03),0,Ht*.39,7,Dye(0x34574e)*Hills.FRandRange(.72f,1.25f));
-        }
         Flush();
         Tower(V(5650,5650,0).RotateAngleAxis(Side*90.,V::UpVector),211,838,false);
     }

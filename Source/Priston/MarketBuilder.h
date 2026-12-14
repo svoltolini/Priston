@@ -7,7 +7,7 @@ namespace MarketArt
 {
 struct FMarketBuilder
 {
-    FFacets Town, Foam;
+    FFacets Town, Waterways;
     FFacets Luminous[int32(EMarketGlow::Count)];
     TArray<FMarketLight> Fixtures;
     FRandomStream Candle = FRandomStream(802); // Separate from the town layout seed.
@@ -45,12 +45,12 @@ struct FMarketBuilder
     // Local -X faces the street. Distances in centimetres.
     void Solid(V P, V Size, bool bCamera=true, bool bWalkable=false);
     void Build();
-    UProceduralMeshComponent* Flush();
+    UProceduralMeshComponent* Flush(UMaterialInterface* Surface=nullptr);
     void Paving();
     void Fountain();
     void Lantern(V P, double Scale, float Radius, float Peak);
     void Lamp(V P);
-    void Brazier(V P);
+    void Torch(V P);
     void Bench(V P, double Yaw);
     void Stall(V P, double Yaw, C Canvas, int Ware);
     void Tree(V P, float Size);
@@ -73,5 +73,6 @@ struct FMarketBuilder
     void Pottery();
     void Garden(V P, double Yaw, int Count);
     void Ramparts();
+    void Highlands();
 };
 }

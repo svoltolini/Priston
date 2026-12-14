@@ -21,11 +21,12 @@ float Fade(float From, float To, float Value)
 
 float Flutter(float T)
 {
-    return .09f*FMath::Sin(8.1f*T) + .05f*FMath::Sin(12.4f*T+1.9f) + .035f*FMath::Sin(23.f*T);
+    return .052f*FMath::Sin(T*7.7f+1.2f*FMath::Sin(T*2.4f)) +
+        .028f*FMath::Sin(13.4f*T+1.9f)+.018f*FMath::Sin(21.2f*T);
 }
 }
 
-void AMarketSquare::StartLighting()
+void AMarketSquare::CaptureDaylight()
 {
     // Reuse the movable lights in the saved level. The second atmosphere light
     // follows the opposite arc, so direction never snaps at sunrise or sunset.
@@ -36,8 +37,15 @@ void AMarketSquare::StartLighting()
     // Capture the level's authored afternoon once, before applying a start-hour
     // override. Tint the cached sky through the cycle instead of recapturing
     // every frame or baking the brightness of the first night into the next day.
-    if (Sky.IsValid()) USkyLightComponent::UpdateSkyCaptureContents(GetWorld());
+    if (Sky.IsValid())
+    {
+        Sky->RecaptureSky();
+        USkyLightComponent::UpdateSkyCaptureContents(GetWorld());
+    }
+}
 
+void AMarketSquare::StartLighting()
+{
     auto* Moonlight = NewObject<UDirectionalLightComponent>(this,NAME_None,RF_Transient);
     Moonlight->SetMobility(EComponentMobility::Movable);
     Moonlight->SetAtmosphereSunLight(true);
@@ -95,6 +103,10 @@ void AMarketSquare::StartLighting()
     else if (FParse::Value(FCommandLine::Get(),TEXT("MarketHour="),OverrideHour) && FMath::IsFinite(OverrideHour))
         LocalHour = FMath::Clamp(OverrideHour,0.f,24.f);
 #endif
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("MarketRain"))) RainGoal=Rain=Wet=1;
+    if (FParse::Param(FCommandLine::Get(),TEXT("PristonTour"))) bAutomaticShowers=false;
+#endif
     AdvanceLighting(0);
     UE_LOG(LogTemp,Display,TEXT("Sunwell lighting hour=%.2f cycle=%.1f min fixtures=%d sun=%d sky=%d"),
         LocalHour,CycleMinutes,Lights.Num(),int(Sun.IsValid()),int(Sky.IsValid()));
@@ -127,6 +139,14 @@ void AMarketSquare::AdvanceLighting(float Dt)
     else LocalHour += 24. * Dt / (60. * FMath::Max(.5f,CycleMinutes));
     LocalHour = FMath::Fmod(LocalHour,24.);
 
+    AdvanceWeather(Dt);
+    JetInterval+=Dt;
+    if (JetInterval>=1.f/45.f)
+    {
+        UpdateJets();
+        UpdateBunting();
+        JetInterval=FMath::Fmod(JetInterval,1.f/45.f);
+    }
     // Positive over the horizon from 06:00 to 18:00. The remaining blue
     // ambient light keeps paths and characters readable in deep shadow.
     const float Altitude = FMath::Cos((LocalHour-12.) * UE_DOUBLE_PI / 12.);
@@ -136,13 +156,13 @@ void AMarketSquare::AdvanceLighting(float Dt)
     if (Sun.IsValid())
     {
         Sun->SetWorldRotation(FRotator(-65*Altitude,Azimuth,0));
-        Sun->SetIntensity(85000 * Fade(-.02f,.38f,Altitude));
-        Sun->SetLightColor(FMath::Lerp(Dye(0xffb475),Dye(0xffeed7),Fade(.03f,.68f,Altitude)));
+        Sun->SetIntensity(85000 * (1-.91f*Rain) * Fade(-.02f,.38f,Altitude));
+        Sun->SetLightColor(FMath::Lerp(FMath::Lerp(Dye(0xffa359),Dye(0xffeed7),Fade(.03f,.68f,Altitude)),Dye(0xa2c0dc),Rain));
     }
     if (Moon.IsValid())
     {
         Moon->SetWorldRotation(FRotator(58*Altitude,Azimuth+180,0));
-        Moon->SetIntensity(14600*(1-Fade(-.32f,.08f,Altitude)));
+        Moon->SetIntensity(12300*(1-.61f*Rain)*(1-Fade(-.32f,.08f,Altitude)));
     }
     if (Sky.IsValid())
     {
@@ -152,16 +172,20 @@ void AMarketSquare::AdvanceLighting(float Dt)
         const bool Morning = LocalHour < 12;
         const C Horizon = Morning ? Dye(0xebdcff) : Dye(0xffbb90);
         const C Ambient = FMath::Lerp(Dye(0x98baff),C::White,Day);
-        Sky->SetIntensity(FMath::Lerp(1.18f,1.45f,Day) + Twilight*(Morning ? 1.1f : 2.1f));
-        Sky->SetLightColor(FMath::Lerp(Ambient,Horizon,Twilight));
+        Sky->SetIntensity(FMath::Lerp(.94f,1.56f,Day) + Rain*Day*.37f + Twilight*(Morning ? 1.1f : 2.1f));
+        Sky->SetLightColor(FMath::Lerp(FMath::Lerp(Ambient,Horizon,Twilight),Dye(0xb5cae2),Rain));
     }
     if (Haze.IsValid())
     {
         const float Sunset=Fade(-.18f,.08f,Altitude)*(1-Fade(.14f,.45f,Altitude));
         const C Airlight=FMath::Lerp(C(114,240,530),C(5810,7230,8250),Day);
-        Haze->SetFogInscatteringColor(FMath::Lerp(Airlight,C(4050,2010,1260),Sunset));
+        Haze->SetFogInscatteringColor(FMath::Lerp(FMath::Lerp(Airlight,C(6230,2430,1270),Sunset),
+            FMath::Lerp(C(82,139,230),C(3110,4200,5600),Day),Rain));
+        Haze->SetFogDensity(.029f+Rain*.062f);
+        Haze->SetStartDistance(1920-1180*Rain);
     }
-    if (Bloom.IsValid()) Bloom->BlendWeight = Dusk;
+    const float Lit=FMath::Max(Dusk,Rain*.33f);
+    if (Bloom.IsValid()) Bloom->BlendWeight = Lit;
 
     // Fixed exposure in the market. Radiance multiplies the linear vertex tint.
     const float Supper = 1-Fade(.07f,.37f,Altitude);
@@ -174,25 +198,26 @@ void AMarketSquare::AdvanceLighting(float Dt)
     Illuminate(EMarketGlow::Supper,C(360000,49000,7000)*Supper);
     Illuminate(EMarketGlow::Evening,C(520000,82000,16000)*Evening);
     Illuminate(EMarketGlow::Late,C(250000,23000,3500)*Late);
-    Illuminate(EMarketGlow::Lantern,C(290000,102000,17500)*Dusk);
-    Illuminate(EMarketGlow::Fountain,C(72000,122000,165000)*Dusk);
-    Illuminate(EMarketGlow::Fire,C(185000,76000,30000)*Dusk);
+    Illuminate(EMarketGlow::Lantern,C(290000,102000,17500)*Lit);
+    Illuminate(EMarketGlow::Fountain,C(72000,122000,165000)*Lit);
+    Illuminate(EMarketGlow::Fire,C(216000,83000,32600)*Lit);
 
     FireTime += Dt;
     for (const FMarketLight& Site : Lights)
     {
         if (!Site.Component.IsValid()) continue;
-        const float Flicker = Site.Group == EMarketGlow::Fire ? Flutter(FireTime+Site.Location.Y*.043f) : 0;
-        const float FadeIn=Site.Group==EMarketGlow::Interior ? 1.f : Dusk;
+        const float Fuel=Site.Group==EMarketGlow::Fire ? 1.f : Site.Group==EMarketGlow::Lantern ? .24f : 0.f;
+        const float Flicker=Fuel*Flutter(FireTime+Site.Location.Y*.043f+Site.Location.X*.012f);
+        const float FadeIn=Site.Group==EMarketGlow::Interior ? 1.f : Lit;
         Site.Component->SetIntensity(Site.Brightness*FadeIn*(1+Flicker));
     }
     FireInterval += Dt;
-    if (Dusk > .001f && FireInterval >= 1.f/30.f)
+    if (Lit > .001f && FireInterval >= 1.f/30.f)
     {
-        UpdateFires(Dusk);
+        UpdateFires(FMath::Min(1.f,Lit*3));
         FireInterval = FMath::Fmod(FireInterval,1.f/30.f);
     }
-    if (Flames) Flames->SetVisibility(Dusk > .001f);
+    if (Flames) Flames->SetVisibility(Lit > .001f);
 }
 
 void AMarketSquare::UpdateFires(float Strength)
@@ -203,30 +228,35 @@ void AMarketSquare::UpdateFires(float Strength)
     for (const FMarketLight& Site : Lights)
     {
         if (Site.Group != EMarketGlow::Fire) continue;
-        const V Base = Site.Location - V(0,0,46);
-        const float Time = FireTime + Site.Location.Y*.043f;
-        Fire.Ring(Base,43,38,4,10,Dye(0xff4819));
-        for (int J=0; J<6; ++J)
+        const V Base = Site.Location - V(0,0,38);
+        const float Time=FireTime+Site.Location.Y*.043f+Site.Location.X*.012f;
+        Fire.Ring(Base,17,15,4,12,Dye(0xff5319));
+        for (int J=0;J<8;++J)
         {
-            const float Phase = Time + J*1.3f;
-            const V Origin = Base + V(J ? 28 : 0,0,0).RotateAngleAxis(72*J,V::UpVector);
-            const float Height = (J ? 67 : 115) * Strength * (1+Flutter(Phase));
-            const double Width = J ? 17 : 26;
-            auto Vertex = [&](int Side, double T)
+            const float Phase=Time+J*1.73f;
+            const V Origin=Base+V(J ? 10 : 0,0,1).RotateAngleAxis(360*J/7.,V::UpVector);
+            const double Height=(J ? 37+9*(J%4) : 86)*Strength*(1+Flutter(Phase)*2.1);
+            const double Width=J ? 7.2 : 13.1;
+            const int Start=Fire.Points.Num();
+            for (int L=0;L<=7;++L)
             {
-                const V Wind(13+17*FMath::Sin(Phase*5+T),11*FMath::Sin(Phase*6.1+2*T),0);
-                const V Radius = V::ForwardVector.RotateAngleAxis(Side*60,V::UpVector);
-                return Origin + Wind*T*T + Radius*Width*(1-T*T) + V(0,0,Height*T);
-            };
-            for (int K=0; K<6; ++K)
-            {
-                const V A = Vertex(K,.43), B = Vertex(K+1,.43);
-                Fire.Quad(Vertex(K,0),Vertex(K+1,0),B,A,Dye(0xffbf3d));
-                Fire.Face(A,B,Vertex(K,1),Dye(J ? 0xff4813 : 0xff7420));
+                double T=L/7.;
+                const V Sway(9*FMath::Sin(Phase*6-5*T),6*FMath::Sin(Phase*8.1-5*T),0);
+                const V P=Origin+(V(16,6,0)*Wind+Sway)*T*T+V(0,0,Height*T);
+                const double R=Width*(.83+.36*FMath::Sin(4.8*T))*(1-T*T*.99);
+                const C Ember=FMath::Lerp(Dye(0xffdc68),Dye(0xff3c09),float(T));
+                for(int K=0;K<7;++K)
+                {
+                    const V N=V::ForwardVector.RotateAngleAxis(K*360./7,V::UpVector);
+                    Fire.Vertex(P+N*R,N,Ember*float(1-.78*T*T));
+                    if (!L) continue;
+                    const int A=Start+7*L+K,B=Start+7*L+(K+1)%7;
+                    Fire.Indices.Append({A-7,B,A,B-7,B,A-7});
+                }
             }
-            const double Age = FMath::Frac(FireTime*(.7+.055*J)+J*.371);
-            const V Drift(29*FMath::Sin(Phase*3)+Age*24,15*FMath::Cos(Phase*4),Age*155*Strength);
-            Fire.Gem(Origin+Drift,V(2.7,2.7,6)*(1-Age),Dye(0xffac37),4);
+            const double Age=FMath::Frac(FireTime*(.62+.066*J)+J*.371);
+            const V Drift=(V(39,18,0)*Wind+V(13*FMath::Cos(Phase*4),10*FMath::Sin(Phase*3),132))*Age;
+            Fire.Gem(Origin+Drift,V(1.25,1.25,3.2)*(1-Age),Dye(0xffad37),4);
         }
     }
     if (!Flames)

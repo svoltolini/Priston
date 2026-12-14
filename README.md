@@ -16,14 +16,17 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | Hold Shift | Walk instead of running |
 | Hold the right mouse button and drag | Rotate and tilt the view |
 | Scroll the mouse wheel or trackpad | Zoom |
-| N | Preview the next time of day in the development build |
+| N | Advance through sunset, dark night, dawn and noon |
+| R | Start or stop a rain shower at the current time of day |
 | Click Mira or her name | Approach her and open the conversation |
 | Close or Escape | Dismiss dialogue or cancel a route |
 | Command + Q | Quit |
 
 Only the mouse sets a destination. For a close look at the new buildings, zoom in on the red shutters beside the pottery shop, then tilt toward an overhead view with W to see how the slate and clay tiles overlap. To visit the pottery shop, look to the right of the fountain from the starting view and find the sign with three jugs. Click the ground by the door and the roof lifts as you approach. Walk through the opening to see the shelves. The shop is for exploration. Trading comes later.
 
-The market starts at 3 PM. A full day takes 24 minutes of play. At dusk the lanterns, windows and braziers light up as the square falls into moonlight. Press **N** once for sunset and again for night, then try dawn and noon. Allow three seconds for each transition. The clock keeps moving after each preview.
+The market starts at 3 PM. A full day takes 24 minutes of play. At dusk the lanterns, windows and torches light up as the square falls into moonlight. Press **N** once for sunset and again for night, then try dawn and noon. Allow three seconds for each transition. The clock keeps moving after each preview.
+
+Press **R** to bring in rain. Watch the ripples in the fountain, the wind picking up in the trees and the warm reflections along the canal. Press **R** again to clear the sky. Wet stones take about twenty seconds to dry. Left alone, the town gets its first shower after 2 minutes and 20 seconds. Follow the pairs of lamps along the marked road between Sun Gate and the cathedral.
 
 ## Build from source
 
@@ -40,7 +43,7 @@ git lfs fsck
 open Builds/Mac/Priston.app
 ```
 
-Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the sixteen assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, houses, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
+Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the twenty-five assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, five house designs, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
 
 Run `./Scripts/mac.sh tour` to test the standalone build and print frame times at 2560 × 1440. See [development notes](Docs/DEVELOPMENT.md) for instructions on editing the market and testing changes.
 

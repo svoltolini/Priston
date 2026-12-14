@@ -9,6 +9,7 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | 0.1.2 | Walk the outer streets of Old Town and discover Sun Gate and the clock tower |
 | 0.1.3 | Cross the canal to the cathedral, visit the pottery shop and look around with WASD |
 | 0.1.4 | Walk past timber galleries and tiled roofs along the tree-lined market streets |
+| 0.1.5 | Follow the torchlit roads, watch the fountain and experience wind, showers and clear skies |
 | 0.2.0 | Connect two local clients to a host, replicate movement and validate interaction range on the server |
 | 0.3.0 | Replace the prototype figures with original characters and animation |
 | 0.4.0 | Leave the town gate for a wilderness encounter |
@@ -17,6 +18,8 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | 0.7.0 | Complete errands and trade with merchants |
 | 0.8.0 | Test persistence, accounts and a dedicated server |
 | 0.9.0 | Play together across Windows and macOS |
-| 1.0.0 | Release a public playable build after performance, licensing, branding and distribution reviews |
+| 1.0.0 | Final public release after performance, licensing, branding and distribution reviews |
 
-Before a multiplayer test, check sightlines and camera clearance around the fountain, bridge mouths and shop entrance. After networking works, test two players crossing in opposite directions and measure frame times with a crowd. Continue the art pass with more shopfronts, worn cobbles, plants along the canal and individual details for each street.
+Use 0.1.x for further town iterations. Reserve 1.0.0 for the final release.
+
+Before a multiplayer test, check sightlines and camera clearance around the fountain, bridge mouths and shop entrance. After networking works, test two players crossing in opposite directions and measure frame times with a crowd. Continue with more enterable shops and street-specific props.

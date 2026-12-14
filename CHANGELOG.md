@@ -1,5 +1,13 @@
 # Changes
 
+## 0.1.5 · Wind and water
+
+- Rebuilt the fountain with eight falling streams, spray, foam and spreading rings. Added surface waves, reflections and a flowing current under the bridges.
+- Aligned the road borders and pairs of lamps. Replaced the fire bowls with iron-bound torches that flicker and lean in the wind.
+- Added passing showers, wet cobbles, rain sounds, drifting clouds, changing mist and a darker night. R toggles rain independently of the N time preview.
+- Added two Blender house designs, an alpine skyline, forested foothills and new planting. Wind now moves tree canopies, garden foliage and market pennants.
+- Extended the automated tour with a rain and drying sequence, torch and wind measurements, street clearance checks and five more camera angles.
+
 ## 0.1.4 · Market crafts
 
 - Replaced the houses across 69 lots with three original Blender designs. Look for oak galleries, paired dormers and a projecting malt hoist.

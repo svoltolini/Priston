@@ -212,12 +212,69 @@ def balcony():
     group("Cantilevered oak gallery",WOOD,.7)
 
 
+def counting_house(h):
+    # A brick merchant's stepped gable. Stone copings sit above the tile pitch.
+    for sign in (-1,1):
+        for k in range(5):
+            x = sign*(74*k+37)
+            top = h+450-79*k
+            box(x,-366,(h+top)/2,74,39,top-h,0x98543d)
+            box(x,-368,top,80,57,13,chalk)
+            if level<2:
+                for row in range((top-h)//19):
+                    box(x,-387,h+row*19+9,73,5,17,rng.choice([0x874732,0x995340,0x914e35]))
+        box(323*sign,-336,538,39,77,529,sandstone)
+        for z in (309,535,791):
+            box(323*sign,-339,z,56,92,23,chalk)
+    box(0,-366,h+467,66,67,51,sandstone)
+    lathe(0,-366,h+491,34,4,62,8,slate)
+    lathe(0,-366,h+554,8,5,18,8,gold)
+    for height in (h,530):
+        box(0,-356,height,722,79,21,chalk)
+        box(0,-350,height-18,702,55,15,sandstone)
+    for sign in (-1,1):
+        for x in (107,211):
+            box(x*sign,-391,h+89,24,7,93,soot)
+            box(x*sign,-397,h+43,36,16,12,chalk)
+    group("Stepped copper guild gable",STONE,.8)
+    for j in range(12):
+        def at(t):
+            return (56*cos(t*pi/6),-400,h+289+56*sin(t*pi/6))
+        rod(at(j),at(j+1),8,gold,6)
+        rod((0,-401,h+289),at(j),3,walnut,5)
+    box(0,-392,h+290,97,7,97,0x285155)
+    group("Merchant wheel",WOOD)
+    casement(0,-398,h+110,0x385865,False)
+
+
+def dyers():
+    # An oriel of dark oak projects over the lintel, with a flared copper hood.
+    for side in (-1,1):
+        brace((side*82,-313,266),(side*82,-427,334),16)
+        box(side*98,-384,422,13,123,166,walnut)
+        for k in range(5):
+            box(side*105,-337-k*21,422,14,19,159,endgrain)
+    box(0,-381,333,231,143,19,walnut)
+    box(0,-380,348,220,148,10,trim)
+    box(0,-381,502,238,158,19,walnut)
+    group("Oriel brackets",WOOD,.9)
+    casement(0,-438,422,0x3b6659)
+    loft([(i*134,-367+j*114,511) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))],
+         [(i*74,-339+j*46,594) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))],0x3e645a)
+    box(0,-481,513,269,9,9,gold)
+    for sign in (-1,1):
+        box(sign*134,-367,513,9,230,9,gold)
+        for z in (296,544):
+            box(sign*214,-328,z,177,34,13,trim)
+    group("Verdigris oriel canopy",CLAY)
+
+
 def house(style):
-    h=(578,554,794)[style]
-    pitch=(379,338,406)[style]
-    paint=(0x406352,0x874436,0x3e5358)[style]
-    tint=(0x944730,0x47505a,0x703c32)[style]
-    stucco=(0xe1d0a7,0xd9c39f,0xdbc6ad)[style]
+    h=(578,554,794,794,578)[style]
+    pitch=(379,338,406,370,289)[style]
+    paint=(0x406352,0x874436,0x3e5358,0x37585e,0x374d38)[style]
+    tint=(0x944730,0x47505a,0x703c32,0x434953,0x426652)[style]
+    stucco=(0xe1d0a7,0xd9c39f,0xdbc6ad,0xb5785d,0xd5a064)[style]
     masonry()
     doorcase()
     box(0,-21,144+h/2,656,574,h-278,stucco)
@@ -230,7 +287,7 @@ def house(style):
     for j in range(-6,7):
         box(j*52,-301,271,20,97,24,walnut)
         box(j*52,-345,271,16,8,15,trim)
-    for height in ([284,532,h] if style==2 else [284,h]):
+    for height in ([284,532,h] if style in (2,3) else [284,h]):
         box(0,-20,height,684,605,19,walnut)
         box(0,-22,height+12,684,606,6,trim)
     for s in (-1,1):
@@ -256,8 +313,8 @@ def house(style):
         for y in (-315,275):
             box(0,y,h+pitch/2,17,27,pitch,walnut)
             box(0,y,h+pitch*.46,361,23,16,walnut)
-        casement(0,-332,h+83,paint,False)
-    if style!=1:
+        if style!=3:
+            casement(0,-332,h+83,paint,False)
         group("Attic window",WOOD)
     for s in (-1,1):
         casement(s*207,-282,148,paint)
@@ -267,9 +324,10 @@ def house(style):
         for i in range(start,len(verts)):
             x,y,z=verts[i]
             verts[i]=(-s*y,s*x-.10,z)
-    for level in ([420,659] if style==2 else [420]):
+    for level in ([420,659] if style in (2,3) else [420]):
         for x in (-214,0,214):
-            casement(x,-326,level,paint)
+            if style!=4 or x:
+                casement(x,-326,level,paint)
             start=len(verts)
             casement(x,-282,level,paint,False)
             for i in range(start,len(verts)):
@@ -281,6 +339,10 @@ def house(style):
     elif style==1:
         for x in (-154,154):
             dormer(x,-306,h-15,tint,paint)
+    elif style==3:
+        counting_house(h)
+    elif style==4:
+        dyers()
     if style==2:
         # A hoist over the attic door, with a sprung timber strut.
         box(0,-424,h+191,22,236,24,walnut)
@@ -310,13 +372,13 @@ def kiln():
     chimney(-261,82,413)
 
 
-for index, base in enumerate(("Guildhall","Weaver","Malthouse","KilnRoof")):
+for index, base in enumerate(("Guildhall","Weaver","Malthouse","KilnRoof","CountingHouse","Dyers")):
     for level in range(3):
         rng.seed(5271+index)
         if index==3:
             kiln()
         else:
-            house(index)
+            house(index if index<3 else index-1)
         name = base if not level else base+"_LOD"+str(level)
         export_model(name, unwrap, editable=level==0)
         for obj in parts:

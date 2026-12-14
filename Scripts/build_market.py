@@ -1,6 +1,10 @@
 """Bootstrap the original art and the single, non-partitioned Sunwell map in UE 5.9."""
 from pathlib import Path
 import unreal as ue
+import sys
+
+sys.path.insert(0, str(Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())) / "Scripts"))
+from weather_art import weather_materials
 
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
@@ -91,7 +95,9 @@ def craft_material(leaves=False):
     mat = create("/Game/Art", "M_Leaves" if leaves else "M_Craft", ue.Material, ue.MaterialFactoryNew())
     edit = ue.MaterialEditingLibrary
     if edit.get_num_material_expressions(mat):
-        return mat
+        if "-RefreshWeather" not in ue.SystemLibrary.get_command_line():
+            return mat
+        edit.delete_all_material_expressions(mat)
 
     def node(kind, x, y, **settings):
         instance = edit.create_material_expression(mat, getattr(ue, "MaterialExpression"+kind), x, y)
@@ -194,12 +200,17 @@ def landmark_mesh(name, width_cm, height_cm, lods=False):
 
 
 def landmarks():
-    return dict(sun_gate=landmark_mesh("SM_SunGate", 1312, 1357),
+    timber = craft_material()
+    leaves = craft_material(True)
+    weather = weather_materials(create, craft_texture, timber, leaves)
+    return dict(**weather, sun_gate=landmark_mesh("SM_SunGate", 1312, 1357),
                 cathedral=landmark_mesh("SM_Cathedral", 1916, 2182),
-                craft_paint=craft_material(), leaf_paint=craft_material(True),
+                craft_paint=timber, leaf_paint=leaves,
                 guildhall=landmark_mesh("SM_Guildhall", 788, 1051, True),
                 weaver=landmark_mesh("SM_Weaver", 768, 1012, True),
                 malthouse=landmark_mesh("SM_Malthouse", 880, 1276, True),
+                counting_house=landmark_mesh("SM_CountingHouse", 770, 1366, True),
+                dyers=landmark_mesh("SM_Dyers", 823.5, 1019, True),
                 kiln_roof=landmark_mesh("SM_KilnRoof", 954, 533, True))
 
 

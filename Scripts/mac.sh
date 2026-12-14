@@ -49,6 +49,8 @@ generate_market() {
         [[ ! -s Content/Art/SM_SunGate.uasset || ! -s Content/Art/SM_Cathedral.uasset ||
            ! -s Content/Art/SM_Guildhall.uasset || ! -s Content/Art/SM_Weaver.uasset ||
            ! -s Content/Art/SM_Malthouse.uasset || ! -s Content/Art/SM_KilnRoof.uasset ||
+           ! -s Content/Art/SM_CountingHouse.uasset || ! -s Content/Art/SM_Dyers.uasset ||
+           ! -s Content/Art/T_Sett.uasset || ! -s Content/Art/T_Current.uasset ||
            ! -s Content/Art/T_CraftDetail.uasset || ! -s Content/Art/T_LeafSpray.uasset ]]; then
         model_landmarks
     fi
@@ -72,10 +74,19 @@ check_content() {
         Content/Art/SM_Weaver.uasset
         Content/Art/SM_Malthouse.uasset
         Content/Art/SM_KilnRoof.uasset
+        Content/Art/SM_CountingHouse.uasset
+        Content/Art/SM_Dyers.uasset
         Content/Art/M_Craft.uasset
         Content/Art/M_Leaves.uasset
         Content/Art/T_CraftDetail.uasset
         Content/Art/T_LeafSpray.uasset
+        Content/Art/M_River.uasset
+        Content/Art/M_Spray.uasset
+        Content/Art/M_Cobbles.uasset
+        Content/Art/M_Sky.uasset
+        Content/Art/M_Rain.uasset
+        Content/Art/T_Sett.uasset
+        Content/Art/T_Current.uasset
         Content/Blueprints/BP_MarketMode.uasset
         Content/Blueprints/BP_Mira.uasset
         Content/Blueprints/BP_Traveler.uasset
@@ -107,6 +118,7 @@ case "${1:-}" in
   generate) generate_market ;;
   model) model_landmarks ;;
   lighting) generate_market -MarketMaterialOnly ;;
+  weather) build_editor; generate_market -MarketTownUpgrade -RefreshWeather; check_content ;;
   town) build_editor; generate_market -MarketTownUpgrade; check_content ;;
   package)
     if [[ ! -f Content/Maps/MarketSquare.umap ]]; then "$PWD/Scripts/mac.sh" build; fi
@@ -124,5 +136,5 @@ case "${1:-}" in
     "$APP/Contents/MacOS/Priston" -windowed -ResX=2560 -ResY=1440 -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep 'PristonTour PASS 2560x1440' "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|model|lighting|town|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|lighting|town|weather|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac
