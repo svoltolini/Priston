@@ -27,12 +27,12 @@ void AMarketController::AdvanceTour(float Dt)
     const auto Device = FInputDeviceId::CreateFromInternalId(0);
     auto Key = [&](FKey K, EInputEvent Event)
     {
-        InputKey(FInputKeyEventArgs(Viewport,Device,K,Event,Event==IE_Released ? 0.f : 1.f,
+        Super::InputKey(FInputKeyEventArgs(Viewport,Device,K,Event,Event==IE_Released ? 0.f : 1.f,
             false,FPlatformTime::Cycles64()));
     };
     auto MoveMouse = [&](FKey K, float Value)
     {
-        InputKey(FInputKeyEventArgs(Viewport,Device,K,Value,Dt,1,FPlatformTime::Cycles64()));
+        Super::InputKey(FInputKeyEventArgs(Viewport,Device,K,Value,Dt,1,FPlatformTime::Cycles64()));
     };
     auto ClickWorld = [&](FVector WorldPoint)
     {
@@ -72,7 +72,11 @@ void AMarketController::AdvanceTour(float Dt)
             break;
         case 2:
             if (Here.Size2D()<210) { Fail(TEXT("intersected fountain")); return; }
-            if (FVector::Dist2D(Here,FVector(670,40,0))>50) break;
+            if (FVector::Dist2D(Here,FVector(670,40,0))>50)
+            {
+                if (Path.IsEmpty()) { Fail(TEXT("route interrupted")); return; }
+                break;
+            }
             Key(EKeys::RightMouseButton,IE_Pressed);
             MoveMouse(EKeys::MouseX,155.f/.32f);
             MoveMouse(EKeys::MouseWheelAxis,8);

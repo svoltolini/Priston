@@ -38,6 +38,13 @@ void AMarketController::BeginPlay()
 #endif
 }
 
+bool AMarketController::InputKey(const FInputKeyEventArgs& Params)
+{
+    // Only the optional benchmark owns its input stream. Normal play always uses the viewport.
+    if (bTour && Params.Key != EKeys::Escape) return true;
+    return Super::InputKey(Params);
+}
+
 void AMarketController::SetupInputComponent()
 {
     Super::SetupInputComponent();

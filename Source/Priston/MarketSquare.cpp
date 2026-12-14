@@ -404,4 +404,3 @@ void AMarketSquare::Tick(float Dt)
     if (Air && Air->GetAvailableAudioByteCount()<48000)
         Air->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Samples.Num()*sizeof(int16));
 }
-

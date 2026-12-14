@@ -27,6 +27,7 @@ public:
     virtual void SetupInputComponent() override;
     virtual void BeginPlay() override;
     virtual void PlayerTick(float DeltaSeconds) override;
+    virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     ATownGuide* Guide() const { return LocalGuide.Get(); }
     bool InDialogue() const { return bTalking && LocalGuide.IsValid(); }
     const TArray<FVector>& Route() const { return Path; }
