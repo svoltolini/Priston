@@ -1,5 +1,13 @@
 # Changes
 
+## 0.1.3 · Cathedral Quays
+
+- Expanded the walls from roughly 71 m to 117 m across. Opened up the market, curved the main streets and connected two banks of a canal with three stone bridges.
+- Added the Cathedral of the Tides, an original Blender landmark, and moved Sun Gate to the south. Added an explorable pottery shop with a roof that lifts near the doorway.
+- Added directional wood grain, soft tree crowns, distance haze and new lighting along the river and in the shop.
+- Changed movement to click only. A and D orbit, W and S tilt, and the camera can turn without interrupting a route. Right-drag and scroll still work.
+- Extended the game tour to verify the new routes, controls, landmarks and pottery cutaway.
+
 ## 0.1.2 · Old Town
 
 - Expanded the playable streets into a walled district with a cart road, 47 timber buildings, a clock tower and the twin spires of the Sun Gate.

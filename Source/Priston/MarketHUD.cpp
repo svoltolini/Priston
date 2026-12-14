@@ -77,7 +77,7 @@ void AMarketHUD::DrawHUD()
         }
         if (GetWorld()->GetTimeSeconds()<18)
         {
-            const FString Hint=TEXT("Click or WASD to move     /     Shift to walk     /     Right-drag to orbit     /     Scroll to zoom");
+            const FString Hint=TEXT("Click to move     /     A D to orbit     /     W S to tilt     /     Scroll to zoom");
             float Bar=Width(Hint,1.f)+44*S;
             DrawRect(Ink,(W-Bar)/2,H-60*S,Bar,36*S);
             Label(Hint,W*.5f,H-51*S,1.f,Ivory);

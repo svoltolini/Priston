@@ -134,15 +134,16 @@ void FMarketBuilder::Brazier(V P)
 }
 
 // Separate street sections so distant houses can be culled as the camera turns.
-void FMarketBuilder::Flush()
+UProceduralMeshComponent* FMarketBuilder::Flush()
 {
-    if (Town.Points.IsEmpty()) return;
+    if (Town.Points.IsEmpty()) return nullptr;
     auto* Mesh = NewObject<UProceduralMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
     Mesh->SetupAttachment(Owner.GetRootComponent());
     Mesh->SetMobility(EComponentMobility::Static);
     Town.Upload(Mesh,Owner.Paint,true,true);
     Mesh->RegisterComponent();
     Town = FFacets();
+    return Mesh;
 }
 
 AMarketSquare::AMarketSquare()
@@ -201,7 +202,16 @@ void AMarketSquare::Tick(float Dt)
 #if WITH_EDITOR
     if (!GetWorld()->IsGameWorld() && !Ripples && Paint && !IsTemplate()) Assemble(false);
 #endif
-    if (HasActorBegunPlay()) AdvanceLighting(Dt);
+    if (HasActorBegunPlay())
+    {
+        AdvanceLighting(Dt);
+        if (ShopRoof)
+        {
+            const auto* PC=GetWorld()->GetFirstPlayerController();
+            const bool bCutaway=PC && PC->GetPawn() && InsidePottery(PC->GetPawn()->GetActorLocation());
+            if (ShopRoof->IsVisible()==bCutaway) ShopRoof->SetVisibility(!bCutaway);
+        }
+    }
     if (Ripples) Ripples->AddLocalRotation(FRotator(0,12*Dt,0));
     if (Air && Air->GetAvailableAudioByteCount()<48000)
         Air->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Samples.Num()*sizeof(int16));

@@ -34,15 +34,21 @@ copy_bundle() {
     echo "Ready to play at $APP"
 }
 
-model_gate() {
+model_landmarks() {
     local blender="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
-    "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 \
-        --python "$PWD/Scripts/sun_gate.py" -- "$PWD/Saved/Blender"
+    local model
+    for model in sun_gate cathedral; do
+        "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 \
+            --python "$PWD/Scripts/$model.py" -- "$PWD/Saved/Blender"
+    done
 }
 
 generate_market() {
     mkdir -p Saved/Logs
-    if [[ ! -s Content/Art/SM_SunGate.uasset && "${1:-}" != -MarketMaterialOnly ]]; then model_gate; fi
+    if [[ "${1:-}" != -MarketMaterialOnly ]] &&
+        [[ ! -s Content/Art/SM_SunGate.uasset || ! -s Content/Art/SM_Cathedral.uasset ]]; then
+        model_landmarks
+    fi
     local report="$PWD/Saved/Logs/GenerateMarket.log"
     "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/build_market.py" \
         -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput "$@" >"$report" 2>&1 || {
@@ -58,6 +64,7 @@ check_content() {
         Content/Maps/MarketSquare.umap
         Content/Art/M_Sunwell.uasset
         Content/Art/SM_SunGate.uasset
+        Content/Art/SM_Cathedral.uasset
         Content/Blueprints/BP_MarketMode.uasset
         Content/Blueprints/BP_Mira.uasset
         Content/Blueprints/BP_Traveler.uasset
@@ -87,7 +94,7 @@ case "${1:-}" in
   build) build_editor; check_content ;;
   editor) shift; exec "$EDITOR" "$PROJECT" -ModelContextProtocolStartServer "$@" ;;
   generate) generate_market ;;
-  model) model_gate ;;
+  model) model_landmarks ;;
   lighting) generate_market -MarketMaterialOnly ;;
   town) build_editor; generate_market -MarketTownUpgrade; check_content ;;
   package)

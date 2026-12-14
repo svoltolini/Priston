@@ -4,24 +4,33 @@ using namespace MarketArt;
 
 void FMarketBuilder::Paving()
 {
-    Solid(V(0,0,-40),V(7200,7200,80),true,true);
-    Town.Box(V(0,0,-8),V(7200,7200,12),Dye(0x64594d));
+    for (const V Bank : {V(-1950,0,8000),V(4400,0,3100)})
+    {
+        Solid(V(Bank.X,0,-80),V(Bank.Z,11900,160),true,true);
+        Town.Box(V(Bank.X,0,-81),V(Bank.Z,11900,158),Dye(0x64594d));
+    }
     FRandomStream Stonework(Owner.Seed);
     // Courses of unequal length with clipped corners. Vertical colour variation
     // and darker edges keep the stones legible as the camera pulls back.
-    for(int Row=-104;Row<=104;++Row)
+    for(int Row=-174;Row<=174;++Row)
     {
         const double X=Row*34;
-        double Y=-3570-Stonework.FRandRange(0,38);
-        while (Y<3540)
+        if (X>2050 && X<2850) continue;
+        double Y=-5940-Stonework.FRandRange(0,38);
+        while (Y<5920)
         {
             const double Len=Stonework.FRandRange(36,63);
             V P(X,Y+Len/2,-.64);
             Y+=Len;
-            const double R=P.Size2D(), Axis=FMath::Min(FMath::Abs(P.X),FMath::Abs(P.Y));
-            C Tint=R<514 ? Dye(0xb8a58b) : Axis<268 ? Dye(0xb8a992) : Dye(0x958978);
+            // An offset high street meanders from the gate to the bridge.
+            const double Bend=FMath::Sin(P.X*.00113)*FMath::Sin(P.X*.00056)*316;
+            const double Cross=P.X-328*FMath::Sin(P.Y*.00157);
+            const double R=P.Size2D(), Axis=FMath::Min(FMath::Abs(Cross),FMath::Abs(P.Y-Bend));
+            const double Lane=FMath::Min(FMath::Abs(FMath::Abs(P.Y)-3600.-175*FMath::Sin(P.X*.002)),
+                FMath::Abs(FMath::Abs(P.X+557.)-2380.+182*FMath::Cos(P.Y*.0017)));
+            C Tint=R<514 ? Dye(0xb8a58b) : Axis<391 ? Dye(0xb8a992) : Lane<258 ? Dye(0xb2a18b) : Dye(0x928879);
             if (R>510 && R<563) Tint=Dye(0x736150);
-            if (R>560 && Axis>258 && Axis<306) Tint=Dye(0x786b5f);
+            if (R>560 && ((Axis>391 && Axis<436) || (Axis>436 && Lane>258 && Lane<298))) Tint=Dye(0x786b5f);
             if (R>1240 && Stonework.FRand()<.085f) Tint=Dye(0x817a5c);
             Tint*=Stonework.FRandRange(.72f,1.14f);
             const double A=16.3,B=Len*.5-.8,D=Stonework.FRandRange(2.1,6.3);
@@ -60,8 +69,8 @@ void FMarketBuilder::Paving()
 
 void FMarketBuilder::Planter(V P, int Count, C Bloom)
 {
-    Town.Box(P,V(34,Count*18,23),Bronze);
-    Town.Box(P+V(0,0,11),V(38,Count*18+4,6),Oak);
+    Town.Plank(P,V(34,Count*18,23),Bronze);
+    Town.Plank(P+V(0,0,11),V(38,Count*18+4,6),Oak);
     for (int I=0;I<Count;++I)
     {
         V Sprig=P+V(Dice.FRandRange(-15,5),(I-(Count-1)*.5)*18,21);
@@ -97,27 +106,35 @@ void FMarketBuilder::Tree(V P, float Size)
         Town.Gem(D*63+V(0,0,43),V(33,27,23),J%2 ? Leaf:Moss,5);
         Town.Gem(D*72+V(0,0,63),V(8),J%2?Linen:Gold,4);
     }
-    // Crown clusters branch twice, with finer leaves on the sunlit edges.
+    // A softly shaded inner crown with individual sprays on its silhouette.
+    const float Season=Dice.FRand();
     for(int I=0; I<14; ++I)
     {
         V D=V::ForwardVector.RotateAngleAxis(I*137.5,V::UpVector);
         V Fork=(D*68+V(0,0,220+I*12))*Size;
         V Tip=(D*(154-I*7)+V(0,0,285+I*19+Dice.FRandRange(-20,27)))*Size;
-        Town.Beam(V(0,0,(130+I*7)*Size),Fork,18,Oak);
-        Town.Beam(Fork,Tip,11,Bronze);
+        Town.Rafter(V(0,0,(130+I*7)*Size),Fork,18,Oak);
+        Town.Rafter(Fork,Tip,11,Bronze);
         for (int K=0; K<8; ++K)
         {
             const V Offset=Dice.VRand()*Dice.FRandRange(24,82);
             const V Cluster=Tip+Offset*Size;
-            const C Tint=Dye(Offset.Z>22 ? 0x859244 : Offset.Z<0 ? 0x465c31 : 0x667f3d)*Dice.FRandRange(.72f,1.21f);
-            Town.Gem(Cluster,V(70,63,50)*Size,Tint,5);
-            for(int J=0;J<9;++J)
+            const C Green=FMath::Lerp(Dye(0x31523b),Dye(0x829749),float(.56+Offset.Z/202));
+            const C Tint=FMath::Lerp(Green,Dye(0xcb813d),Season>.87f?.67f:.04f)*Dice.FRandRange(.73f,1.07f);
+            Town.Crown(Cluster,V(66,63,54)*Size,Tint);
+            for(int J=0;J<26;++J)
             {
-                V Q=Cluster+Dice.VRand()*62*Size;
-                V R=Dice.VRand()*18;
-                V End=Q+V(5,4,23);
-                Town.Face(Q-R,Q+R,End,Tint*1.27f);
-                Town.Face(Q+R,Q-R,End,Tint*.79f);
+                const V Radial=Dice.VRand();
+                const V Q=Cluster+Radial*(62*Size);
+                const V R=(Radial^V::UpVector)*Dice.FRandRange(7,13)*Size;
+                const V End=Q+Radial*(17*Size)+V(0,0,10);
+                // Both faces share the canopy normal to avoid black backs in silhouette.
+                const V N=(Radial+V(0,0,.48)).GetSafeNormal();
+                const int Base=Town.Points.Num();
+                Town.Vertex(Q-R,N,Tint);
+                Town.Vertex(Q+R,N,Tint);
+                Town.Vertex(End,N,Tint*1.51f);
+                Town.Indices.Append({Base,Base+1,Base+2,Base+2,Base+1,Base});
             }
         }
     }
@@ -145,15 +162,15 @@ void FMarketBuilder::Barrel(V P,double Scale)
         Town.Ring(P+V(0,0,Z*Scale),R,R,5*Scale,N,Iron);
     }
     Town.Ring(P+V(0,0,94*Scale),36*Scale,36*Scale,3*Scale,N,Dye(0x956a44));
-    for(int I=-2;I<=2;++I) Town.Box(P+V(0,I*12,97)*Scale,V(2*FMath::Sqrt(1225.-144*I*I),1,1)*Scale,Oak);
+    for(int I=-2;I<=2;++I) Town.Plank(P+V(0,I*12,97)*Scale,V(2*FMath::Sqrt(1225.-144*I*I),1,1)*Scale,Oak);
 }
 
 void FMarketBuilder::Crate(V P)
 {
-    Town.Box(P+V(0,0,32),V(72,72,64),Bronze);
+    Town.Plank(P+V(0,0,32),V(72,72,64),Bronze);
     for(int S : {-1,1})
     {
-        for(int J : {-1,1}) Town.Box(P+V(36*S,36*J,33),V(8,8,70),Oak);
+        for(int J : {-1,1}) Town.Plank(P+V(36*S,36*J,33),V(8,8,70),Oak);
         for (int H : {7,56}) Town.Box(P+V(0,0,H),V(79,79,8),Dye(0xb28252));
         Town.Beam(P+V(40*S,-30,6),P+V(40*S,30,57),8,Sand*.64f);
     }
@@ -164,21 +181,21 @@ void FMarketBuilder::Cart(V P, double Yaw)
 {
     Frame(P,Yaw);
     Solid(V(0,0,66),V(221,173,132),false);
-    Town.Box(V(0,0,59),V(215,142,15),Oak);
+    Town.Plank(V(0,0,59),V(215,142,15),Oak);
     for(int S : {-1,1})
     {
-        Town.Box(V(89,S*51,51),V(342,11,12),Bronze,FRotator(-5,0,0));
+        Town.Plank(V(89,S*51,51),V(342,11,12),Bronze,FRotator(-5,0,0));
         for(int J=0;J<3;++J)
         {
             Town.Box(V(0,S*70,77+J*18),V(214,9,16),J%2 ? Bronze:Oak);
-            Town.Box(V(103*S,0,77+J*18),V(8,141,16),Bronze);
+            Town.Plank(V(103*S,0,77+J*18),V(8,141,16),Bronze);
         }
         V Hub(-16,S*84,53);
         for(int K=0;K<16;++K)
         {
             const V A=V::UpVector.RotateAngleAxis(K*22.5,V::RightVector);
             const V B=V::UpVector.RotateAngleAxis((K+1)*22.5,V::RightVector);
-            Town.Beam(Hub+A*47,Hub+B*47,10,Bronze);
+            Town.Rafter(Hub+A*47,Hub+B*47,10,Bronze);
             Town.Beam(Hub+A*53,Hub+B*53,4,Iron);
             if (K%2) Town.Beam(Hub,Hub+A*46,6,Sand*.65f);
         }
@@ -195,15 +212,15 @@ void FMarketBuilder::Stall(V P, double Yaw, C Canvas, int Ware)
     Solid(V(0,0,117),V(222,395,234));
     for(int S : {-1,1})
     {
-        Town.Box(V(-122,S*183,114),V(13,13,228),Oak);
-        Town.Box(V(88,S*183,143),V(13,13,286),Oak);
-        Town.Beam(V(-122,S*183,217),V(89,S*183,281),12,Oak);
-        Town.Beam(V(-122,S*183,168),V(-48,S*183,239),9,Bronze);
+        Town.Plank(V(-122,S*183,114),V(13,13,228),Oak);
+        Town.Plank(V(88,S*183,143),V(13,13,286),Oak);
+        Town.Rafter(V(-122,S*183,217),V(89,S*183,281),12,Oak);
+        Town.Rafter(V(-122,S*183,168),V(-48,S*183,239),9,Bronze);
     }
-    Town.Beam(V(-125,-191,218),V(-125,191,218),11,Oak);
+    Town.Rafter(V(-125,-191,218),V(-125,191,218),11,Oak);
     Town.Beam(V(-123,-183,200),V(-150,-183,187),6,Iron);
     Lantern(V(-150,-183,151),.42,362,24200);
-    Town.Box(V(-64,0,46),V(94,372,92),Bronze);
+    Town.Plank(V(-64,0,46),V(94,372,92),Bronze);
     for (int I=-9;I<=9;++I) Town.Box(V(-114,I*19,46),V(6,17,84),Sand*.68f);
     Town.Box(V(-57,0,94),V(134,388,12),Sand*.73f);
     // A suspended canvas between the two rails, with a scalloped valance.
@@ -225,7 +242,7 @@ void FMarketBuilder::Stall(V P, double Yaw, C Canvas, int Ware)
     for(int K=-1;K<=1;++K)
     {
         const V B(-68,K*118,101);
-        Town.Box(B,V(88,106,15),Bronze);
+        Town.Plank(B,V(88,106,15),Bronze);
         if(Ware%3==0)
         {
             for(int I=-2; I<=2; ++I)
@@ -257,78 +274,111 @@ void FMarketBuilder::Build()
     Fountain();
     Flush();
     Ramparts();
-    Gate();
-    // Keep both sides of each block accessible. The cross lanes lead to a
-    // continuous cart road between the shops and the outer row of homes.
+    Landmarks();
+    Canal();
+    Pottery();
+    // The quays and inn yards break up the paving with planted islands.
+    for (int S : {-1,1})
+    {
+        Garden(V(1808,1050*S,0),S*90,7);
+        Garden(V(3652,1107*S,0),S*75,5);
+        Garden(V(-2309,2546*S,0),S*29,6);
+        Garden(V(-4266,970*S,0),S*92,7);
+        Garden(V(-1548,4230*S,0),S*13,6);
+        Garden(V(4276,4263*S,0),S*24,8);
+        Garden(V(-922,2061*S,0),S*13,5);
+    }
+    // Separate neighbourhoods leave a processional route through the square,
+    // smaller tradesmen's yards and a continuous path around both banks.
     for(int S : {-1,1})
     {
-        House(V(1840,955*S,0),S*3,S>0?6:5,661);
-        House(V(-1840,944*S,0),180-S*4,S>0?7:3,700);
         const double Yaw=S*90.;
-        House(V(1190,S*1840,0),Yaw+S*3,S>0?9:0,630);
-        House(V(506,S*1890,0),Yaw,S>0?2:7,661);
-        House(V(-679,S*1820,0),Yaw-S*4,S>0?3:1,642);
-        House(V(-1350,S*1860,0),Yaw,S>0?4:6,616);
-    }
-    for(int Side=0; Side<4; ++Side)
-    {
-        const double Angle=90.*Side;
-        for(int K=-4;K<=4;++K)
+        House(V(1260,2680*S,0),Yaw+S*15, S>0?7:6,712);
+        House(V(-812,2550*S,0),Yaw-S*9,S>0?3:1,767);
+        House(V(-1630,2770*S,0),Yaw-S*14,S>0?1:8,681);
+        House(V(-2460,1760*S,0),180-S*26,S>0?6:0,752);
+        House(V(-2840,948*S,0),180-S*15,S>0?7:9,613);
+        House(V(-4020,1690*S,0),156+S*23,S>0?0:7,658);
+        House(V(-4070,2590*S,0),179+S*13,S>0?8:4,675);
+        House(V(4080,2150*S,0),-S*23,S>0?2:9,688);
+        House(V(4440,2880*S,0),-S*16,S>0?4:7,647);
+        for(int J : {-4,-3,-1,0,1,4})
         {
-            if(Side==2 && K==0) continue;
-            const V P(Dice.FRandRange(3115,3190),K*657,0);
-            House(P.RotateAngleAxis(Angle,V::UpVector),Angle,(K+4+Side*5)%12,614,false);
+            const V P(J*861+128,(4350+143*FMath::Sin(J*1.1))*S,0);
+            House(P,Yaw-S*9*FMath::Cos(J*1.1),J+5+(S>0?3:0),692,false);
+        }
+        for(int K=-6;K<=6;++K)
+        {
+            const V P(788*K,S*Dice.FRandRange(5320,5410),0);
+            if(K!=3 && K!=-2) House(P,Yaw+Dice.FRandRange(-6,6),(K+6+S*3+12)%12,653,false);
+            if(FMath::Abs(K)<2 || FMath::Abs(K)==3) continue;
+            House(V(S*5370,K*794,0),S==1?0.:180.,(K+10)%12,667,false);
         }
     }
-    Tower(V(-3200,0,0),233,1055,true);
-    Stall(V(743,-1080,0),-83,Poppy,1);
-    Stall(V(186,-1130,0),-90,Jade,2);
-    Stall(V(830,1126,0),81,Dye(0xb97b32),3);
-    Stall(V(251,1110,0),90,Dye(0x80404b),1);
-    Stall(V(-1166,912,0),158,Dye(0x966332),2);
-    Cart(V(-1143,-822,0),62);
+    House(V(109,-2630,0),-96,2,816);
+    Tower(V(-3780,-615,0),249,1290,true);
+    Stall(V(913,-1610,0),-70,Poppy,1);
+    Stall(V(250,-1770,0),-90,Jade,2);
+    Stall(V(-460,-1730,0),-104,Dye(0x9b603b),3);
+    Stall(V(1080,1640,0),73,Dye(0xb57e34),3);
+    Stall(V(-704,1610,0),106,Dye(0x8b4351),1);
+    Cart(V(-1620,1020,0),48);
+    Cart(V(3490,-1334,0),-73);
     for(int S : {-1,1})
     {
-        Tree(V(1160,S*681,0),.86f);
-        Tree(V(-568,S*1122,0),1.02f);
-        Bench(V(856,S*504,0), S*28.);
-        Bench(V(-594,S*804,0), S*113.);
-        Lamp(V(562,S*608,0));
-        Lamp(V(-394,S*733,0));
-        Brazier(V(1388,S*207,0));
-        Brazier(V(-630,S*370,0));
-        Frame(V(1281,S*1126,0));
+        Tree(V(1368,S*987,0),1.21f);
+        Tree(V(-1038,S*1283,0),1.39f);
+        Tree(V(-2140,S*810,0),.97f);
+        Tree(V(3374,S*856,0),1.13f);
+        Bench(V(1172,S*803,0), S*26.);
+        Bench(V(-838,S*1128,0), S*128.);
+        Lamp(V(692,S*921,0));
+        Lamp(V(-534,S*849,0));
+        Brazier(V(1533,S*408,0));
+        Brazier(V(-833,S*421,0));
+        Brazier(V(3618,S*394,0));
+        Brazier(V(-5040,S*386,0));
+        Frame(V(1428,S*1718,0));
         Solid(V(0,0,52),V(139,163,104),false);
         Barrel(V(14,32,0));
         Barrel(V(-51,-16,0),.74);
         Crate(V(32,-51,0));
-    }
-    Frame();
-    auto Cord=[](double T){return V(1124,681*T,328+87*T*T);};
-    for(int I=-9; I<9; ++I)
-    {
-        V A=Cord(I/9.),B=Cord((I+1)/9.);
-        Town.Beam(A,B,3,Oak);
-        const C Cloth=I%3==0?Sand:(I%2?Jade:Poppy);
-        V Tip=(A+B)*.5 - V(0,0,I%3 ? 64:83);
-        Town.Face(A,B,Tip,Cloth);
-        Town.Face(B,A,Tip,Cloth);
-    }
-    Flush();
-    for(int Side=0; Side<4; ++Side)
-    {
-        const double Angle=Side*90.;
-        auto Street=[Angle](double X,double Y){return V(X,Y,0).RotateAngleAxis(Angle,V::UpVector);};
-        Lamp(Street(2300,510));
-        Lamp(Street(2380,-1510));
-        Tree(Street(2520,2290),1.18f);
-        Tree(Street(1640,1570),.88f);
-        Bench(Street(2260,2130),Angle+127);
-        Cart(Street(2670,-1035),Angle+86);
-        if (Side==0 || Side==3)
-            Stall(Street(2650,1360),Angle,Side==0 ? Jade:Poppy,Side+2);
-        else
-            Brazier(Street(2380,1570));
+        Flush();
+        for (int Bank : {1703,3187})
+        {
+            Tree(V(Bank,S*2780,0),1.24f);
+            Tree(V(Bank,S*4650,0),1.57f);
+            Lamp(V(Bank,S*1980,0));
+            Lamp(V(Bank,S*4150,0));
+            Bench(V(Bank,S*2440,0),Bank==1703 ? 180.:0.);
+        }
+        Tree(V(-3082,S*2469,0),1.42f);
+        Tree(V(-1293,S*3706,0),1.56f);
+        Tree(V(-4341,S*3990,0),1.33f);
+        Tree(V(4616,S*4060,0),1.33f);
+        Lamp(V(-4826,S*1560,0));
+        Lamp(V(-2958,S*3468,0));
+        Lamp(V(-2866,S*527,0));
+        Lamp(V(-1208,S*3192,0));
+        Lamp(V(473,S*3907,0));
+        Lamp(V(4530,S*3560,0));
+        Lamp(V(3602,S*1672,0));
+        Stall(V(-2270,4070*S,0),S*85,Jade,S==1?1:3);
+        Cart(V(-3376,1690*S,0),S*88);
+        // Bunting on each side frames the view along the water.
+        Frame();
+        auto Cord=[S](double T){return V(1236+182*T,S*(1036+1180*T),429-82*FMath::Sin(T*UE_DOUBLE_PI));};
+        Town.Plank(Cord(1.)-V(0,0,214.5),V(15,15,429),Oak);
+        Solid(Cord(1.)-V(0,0,214.5),V(18,18,429),false);
+        for(int I=0; I<14; ++I)
+        {
+            V A=Cord(I/14.),B=Cord((I+1)/14.);
+            Town.Rafter(A,B,3,Oak);
+            const C Cloth=I%3==0?Sand:(I%2?Jade:Poppy);
+            V Tip=(A+B)*.5-V(0,0,I%3 ? 64:83);
+            Town.Face(A,B,Tip,Cloth);
+            Town.Face(B,A,Tip,Cloth);
+        }
         Flush();
     }
 }

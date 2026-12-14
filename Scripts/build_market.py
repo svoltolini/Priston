@@ -67,10 +67,10 @@ def material():
     return mat
 
 
-def gate_mesh():
-    path = "/Game/Art/SM_SunGate"
+def landmark_mesh(name, width_cm, height_cm):
+    path = "/Game/Art/" + name
     if not ASSETS.does_asset_exist(path):
-        fbx = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Blender/SM_SunGate.fbx"
+        fbx = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Blender" / (name+".fbx")
         assert fbx.is_file(), fbx
         options = ue.FbxImportUI()
         options.set_editor_property("automated_import_should_detect_type", False)
@@ -86,7 +86,7 @@ def gate_mesh():
         task.set_editor_property("automated", True)
         task.set_editor_property("filename", str(fbx))
         task.set_editor_property("destination_path", "/Game/Art")
-        task.set_editor_property("destination_name", "SM_SunGate")
+        task.set_editor_property("destination_name", name)
         task.set_editor_property("options", options)
         task.set_editor_property("factory", ue.FbxFactory())
         TOOLS.import_asset_tasks([task])
@@ -96,9 +96,14 @@ def gate_mesh():
     mesh = ASSETS.load_asset(path)
     assert mesh
     extent = mesh.get_bounds().box_extent * 2.0
-    ue.log("Sun Gate dimensions " + str(extent))
-    assert 1200 < max(extent.x, extent.y) < 1450 and 1300 < extent.z < 1400, extent
+    ue.log(name + " dimensions " + str(extent))
+    assert abs(max(extent.x, extent.y) - width_cm) < 8 and abs(extent.z - height_cm) < 8, extent
     return mesh
+
+
+def landmarks():
+    return dict(sun_gate=landmark_mesh("SM_SunGate", 1312, 1357),
+                cathedral=landmark_mesh("SM_Cathedral", 1916, 2182))
 
 
 def blueprint(name, parent, **values):
@@ -131,7 +136,7 @@ def resize_navigation(bounds):
     _, extent = bounds.get_actor_bounds(False)
     if min(extent.x, extent.y, extent.z) <= 0:
         raise RuntimeError("The navigation volume needs a brush")
-    bounds.set_actor_scale3d(V(3740/extent.x, 3740/extent.y, 360/extent.z))
+    bounds.set_actor_scale3d(V(6100/extent.x, 6100/extent.y, 360/extent.z))
     ue.log("Market bounds " + str(bounds.get_actor_bounds(False)))
 
 
@@ -139,7 +144,7 @@ def build():
     paint = material()
     traveler = blueprint("BP_Traveler", ue.Traveler, paint=paint)
     guide = blueprint("BP_Mira", ue.TownGuide, paint=paint)
-    town = blueprint("BP_Sunwell", ue.MarketSquare, paint=paint, sun_gate=gate_mesh())
+    town = blueprint("BP_Sunwell", ue.MarketSquare, paint=paint, **landmarks())
     blueprint("BP_MarketMode", ue.MarketMode, default_pawn_class=traveler)
     if not ASSETS.does_asset_exist(MAP):
         assert LEVEL.new_level(MAP)
@@ -173,7 +178,7 @@ def build():
 
 if "-MarketTownUpgrade" in ue.SystemLibrary.get_command_line():
     material()
-    blueprint("BP_Sunwell", ue.MarketSquare, sun_gate=gate_mesh())
+    blueprint("BP_Sunwell", ue.MarketSquare, **landmarks())
     assert LEVEL.load_level(MAP)
     resize_navigation(next(a for a in ACTORS.get_all_level_actors() if a.get_actor_label() == "Market navigation"))
     assert LEVEL.save_current_level()

@@ -7,6 +7,7 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | 0.1.0 | Explore Sunwell Market, steer the camera and speak with Mira |
 | 0.1.1 | Explore the market from daylight to firelight and preview each time of day |
 | 0.1.2 | Walk the outer streets of Old Town and discover Sun Gate and the clock tower |
+| 0.1.3 | Cross the canal to the cathedral, visit the pottery shop and look around with WASD |
 | 0.2.0 | Connect two local clients to a host, replicate movement and validate interaction range on the server |
 | 0.3.0 | Replace the prototype figures with original characters and animation |
 | 0.4.0 | Leave the town gate for a wilderness encounter |
@@ -17,4 +18,4 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | 0.9.0 | Play together across Windows and macOS |
 | 1.0.0 | Release a public playable build after performance, licensing, branding and distribution reviews |
 
-Before expanding the map, check that players can find Mira, discover both movement modes and follow the route to the gate. Record feedback on camera distance, movement speed and the town's visual identity.
+Before a multiplayer test, check sightlines and camera clearance around the fountain, bridge mouths and shop entrance. After networking works, test two players crossing in opposite directions and measure frame times with a crowd. Continue the art pass with modular shopfronts, richer stone and timber materials and more varied planting.

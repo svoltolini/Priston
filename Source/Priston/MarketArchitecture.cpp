@@ -26,7 +26,7 @@ void FMarketBuilder::Arch(V P, double Radius, double Thickness, C Tint, int Ston
 
 void FMarketBuilder::Window(V P, C Shutter, bool Flowers)
 {
-    Town.Box(P,V(16,106,143),Dark);
+    Town.Plank(P,V(16,106,143),Dark);
     const int Room=Candle.RandRange(0,3);
     auto& Pane=Room==3 ? Town : Glass(EMarketGlow(Room));
     Pane.Box(P+V(-9,0,0),V(6,88,122),Dye(0x375359)*Candle.FRandRange(.65f,1.2f));
@@ -34,24 +34,24 @@ void FMarketBuilder::Window(V P, C Shutter, bool Flowers)
     {
         for(int I=-1;I<=1;++I)
             Town.Box(P+V(-6,S*74+I*12,0),V(10,11,123),Shutter*Dice.FRandRange(.8f,1.22f));
-        for(int H : {-44,44}) Town.Box(P+V(-13,S*74,H),V(6,37,7),Oak);
-        Town.Beam(P+V(-13,S*60,-40),P+V(-13,S*87,40),5,Oak);
-        Town.Box(P+V(-15,S*45,0),V(9,7,132),Bronze);
+        for(int H : {-44,44}) Town.Plank(P+V(-13,S*74,H),V(6,37,7),Oak);
+        Town.Rafter(P+V(-13,S*60,-40),P+V(-13,S*87,40),5,Oak);
+        Town.Plank(P+V(-15,S*45,0),V(9,7,132),Bronze);
         // Leaded diamond panes, clipped to the rectangular frame.
         for(int I=-1; I<=1; ++I)
             Town.Beam(P+V(-13,-43,I*39-S*20),P+V(-13,43,I*39+S*20),2.7,Iron);
     }
-    Town.Box(P+V(-16,0,0),V(8,6,127),Bronze);
-    Town.Box(P+V(-16,0,21),V(7,91,6),Bronze);
+    Town.Plank(P+V(-16,0,0),V(8,6,127),Bronze);
+    Town.Plank(P+V(-16,0,21),V(7,91,6),Bronze);
     Town.Box(P+V(-18,0,-72),V(40,126,12),Stone);
-    Town.Box(P+V(-11,0,72),V(26,127,10),Oak);
+    Town.Plank(P+V(-11,0,72),V(26,127,10),Oak);
     if (Flowers) Planter(P+V(-25,0,-62),6,Dice.FRand()<.5 ? Poppy : Linen);
 }
 
 void FMarketBuilder::Entry(V P, C Wood, int Style)
 {
     // Recessed round-headed door, hand-set boards and hammered iron straps.
-    Town.Box(P+V(-5,0,90),V(12,155,178),Dark);
+    Town.Plank(P+V(-5,0,90),V(12,155,178),Dark);
     for(int K=-4; K<=4; ++K)
     {
         double H=158+FMath::Sqrt(70.*70-K*K*225.);
@@ -92,7 +92,7 @@ void FMarketBuilder::Entry(V P, C Wood, int Style)
         else
             for(int K=-1; K<=1; ++K) Town.Gem(Center+V(K*14,0,K?0:7),V(8,4,11),Sand,6);
     }
-    Town.Box(Sign,V(81,10,56),Oak);
+    Town.Plank(Sign,V(81,10,56),Oak);
     Town.Beam(P+V(0,119,220),P+V(-68,119,220),7,Iron);
     Lantern(P+V(-68,119,179),.47,375,27600);
 }
@@ -100,19 +100,19 @@ void FMarketBuilder::Entry(V P, C Wood, int Style)
 void FMarketBuilder::Gallery(double X, double Level, double Width)
 {
     const V Front(X-99,0,Level);
-    Town.Box(Front+V(43,0,0),V(115,Width*2+32,16),Bronze);
-    for(int Z : {18,88}) Town.Box(Front+V(0,0,Z),V(12,Width*2+20,10),Oak);
+    Town.Plank(Front+V(43,0,0),V(115,Width*2+32,16),Bronze);
+    for(int Z : {18,88}) Town.Plank(Front+V(0,0,Z),V(12,Width*2+20,10),Oak);
     for(int I=-6; I<=6; ++I)
     {
         const V P=Front+V(0,I*Width/6,0);
-        Town.Box(P+V(0,0,48),V(9,9,84),Bronze);
+        Town.Plank(P+V(0,0,48),V(9,9,84),Bronze);
         if(I%3==0)
         {
-            Town.Beam(P,P+V(135,0,-73),14,Oak);
+            Town.Rafter(P,P+V(135,0,-73),14,Oak);
             Town.Gem(P+V(0,0,96),V(9,9,13),Brass,5);
         }
     }
-    for(int S : {-1,1}) Town.Box(Front+V(50,S*Width,88),V(105,10,10),Oak);
+    for(int S : {-1,1}) Town.Plank(Front+V(50,S*Width,88),V(105,10,10),Oak);
     Planter(Front+V(-14,0,68),8,Poppy);
 }
 
@@ -142,8 +142,8 @@ void FMarketBuilder::Roof(V Origin, double HalfWidth, double HalfDepth, double R
             }
         }
         for(int End : {-1,1})
-            Town.Beam(Ridge+Across*End+V(0,0,3),Ridge+Down+Across*End,19,Oak);
-        Town.Beam(Ridge+Down-Across,Ridge+Down+Across,17,Oak);
+            Town.Rafter(Ridge+Across*End+V(0,0,3),Ridge+Down+Across*End,19,Oak);
+        Town.Rafter(Ridge+Down-Across,Ridge+Down+Across,17,Oak);
     }
     for(int I=0;I<12;++I)
         Town.Box(Ridge+V(HalfDepth*(I-5.5)/6,0,7),V(HalfDepth/6+1,33,18),Tile*Dice.FRandRange(.7f,1.f));
@@ -172,25 +172,25 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
             Town.Box(V(-D-7,-W+(J+.5)*Width/Count,Z),V(23,Width/Count-1,41),Stone*Dice.FRandRange(.68f,1.06f));
     }
     for(double Z : {Floor-12,Floor+10,H-8})
-        Town.Box(V(-25,0,Z),V(2*D+92,Width+39,17),Oak);
+        Town.Plank(V(-25,0,Z),V(2*D+92,Width+39,17),Oak);
     for(int K=-5; K<=5; ++K)
-        Town.Box(V(-D-18,K*(W-21)/5,Floor-31),V(103,16,22),Bronze);
-    if (Tall) Town.Box(V(-22,0,Floor+222),V(2*D+73,Width+28,23),Oak);
+        Town.Plank(V(-D-18,K*(W-21)/5,Floor-31),V(103,16,22),Bronze);
+    if (Tall) Town.Plank(V(-22,0,Floor+222),V(2*D+73,Width+28,23),Oak);
     for(int S : {-1,1})
     {
         for (double Y : {W-10,109.})
         {
-            Town.Box(V(-D-5,S*Y,138),V(22,19,276),Oak);
-            Town.Box(V(Front-7,S*Y,(Floor+H)/2),V(24,19,H-Floor),Oak);
+            Town.Plank(V(-D-5,S*Y,138),V(22,19,276),Oak);
+            Town.Plank(V(Front-7,S*Y,(Floor+H)/2),V(24,19,H-Floor),Oak);
         }
         for(double X : {-D+4,0.,D-6})
-            Town.Box(V(X,S*W,H*.5),V(23,23,H),Oak);
+            Town.Plank(V(X,S*W,H*.5),V(23,23,H),Oak);
         for(int J : {-1,1})
         {
-            Town.Beam(V(J*D,S*W,Floor+7),V(0,S*W,Floor+211),18,Oak);
+            Town.Rafter(V(J*D,S*W,Floor+7),V(0,S*W,Floor+211),18,Oak);
             Town.Box(V(J*D*.5,S*W,57),V(D,22,114),Stone);
         }
-        Town.Beam(V(Front-9,S*112,Floor+8),V(Front-9,S*(W-15),Floor+182),14,Oak);
+        Town.Rafter(V(Front-9,S*112,Floor+8),V(Front-9,S*(W-15),Floor+182),14,Oak);
         Window(V(-D-9,S*(W-98),167),Paint,Inner && S<0);
         Window(V(Front-17,S*(W-99),Floor+117),Paint,Inner && !Balcony);
         if (Tall) Window(V(Front-6,S*(W-97),H-111),Paint,false);
@@ -202,14 +202,14 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
         const double X=CrossRoof ? S*W : (S==1 ? D : Front);
         const V Peak(X,0,H+Rise);
         Town.Face(V(X,-S*Span,H),V(X,S*Span,H),Peak,Plaster);
-        Town.Beam(V(X,0,H),Peak,17,Oak);
+        Town.Rafter(V(X,0,H),Peak,17,Oak);
         for(int Sign : {-1,1})
         {
-            Town.Beam(Peak,V(X,Sign*Span,H),19,Oak);
-            Town.Beam(V(X,Sign*Span*.68,H),V(X,0,H+Rise*.65),14,Oak);
-            Town.Box(V(X,Sign*Span*.37,H+Rise*.29),V(14,13,Rise*.57),Oak);
+            Town.Rafter(Peak,V(X,Sign*Span,H),19,Oak);
+            Town.Rafter(V(X,Sign*Span*.68,H),V(X,0,H+Rise*.65),14,Oak);
+            Town.Plank(V(X,Sign*Span*.37,H+Rise*.29),V(14,13,Rise*.57),Oak);
         }
-        Town.Box(V(X,0,H+Rise*.41),V(18,Span*1.21,13),Oak);
+        Town.Plank(V(X,0,H+Rise*.41),V(18,Span*1.21,13),Oak);
         Town.Frame=Block;
         // Alternate the direction of the side casements on the winding lanes.
         const FTransform Previous=Town.Frame;
@@ -227,12 +227,12 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
         for(int S : {-1,1})
         {
             Window(V(-D-10,158*S,Floor+115),Paint,S<0);
-            Town.Box(V(-D-5,55*S,Floor*.5),V(17,17,Floor),Oak);
-            Town.Beam(V(-D-8,68*S,93),V(-D-8,(W-15)*S,Floor-15),16,Oak);
+            Town.Plank(V(-D-5,55*S,Floor*.5),V(17,17,Floor),Oak);
+            Town.Rafter(V(-D-8,68*S,93),V(-D-8,(W-15)*S,Floor-15),16,Oak);
             if (Tall) Window(V(-D-6,S*160,H-109),Paint,false);
         }
         for(int I=-2; I<=2; ++I)
-            Town.Box(V(-D-11,I*19,101),V(14,18,202),Bronze);
+            Town.Plank(V(-D-11,I*19,101),V(14,18,202),Bronze);
         for(int Z : {35,159}) Town.Box(V(-D-19,0,Z),V(7,98,10),Iron);
         Ivy(V(-D-31,W-22,Floor-25),9);
         Frame(Pos,Yaw);
@@ -248,21 +248,21 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
             Solid(Foot+V(0,0,141),V(39,39,282),false);
             Town.Ring(Foot,28,25,53,8,Stone);
             Town.Ring(Foot+V(0,0,53),15,13,231,8,Oak);
-            Town.Beam(Foot+V(0,0,196),Foot+V(0,-96*S,283),13,Oak);
-            Town.Beam(Foot+V(0,0,196),Foot+V(114,0,283),13,Oak);
+            Town.Rafter(Foot+V(0,0,196),Foot+V(0,-96*S,283),13,Oak);
+            Town.Rafter(Foot+V(0,0,196),Foot+V(114,0,283),13,Oak);
         }
         const V Cask(Front-28,-W*.58,0);
         Barrel(Cask);
         Solid(Cask+V(0,0,49),V(80,80,98),false);
-        Town.Box(V(Front-46,W*.58,54),V(102,118,15),Bronze);
+        Town.Plank(V(Front-46,W*.58,54),V(102,118,15),Bronze);
         Solid(V(Front-46,W*.58,29),V(102,118,58),false);
-        for (int S : {-1,1}) Town.Box(V(Front-46,W*.58+S*44,25),V(84,12,50),Oak);
+        for (int S : {-1,1}) Town.Plank(V(Front-46,W*.58+S*44,25),V(84,12,50),Oak);
     }
     else if (Balcony) Gallery(Front,Floor+9,W*.71);
     else
     {
         for (int S : {-1,1})
-            Town.Beam(V(-D-10,S*97,234),V(-D-144,S*97,254),9,Oak);
+            Town.Rafter(V(-D-10,S*97,234),V(-D-144,S*97,254),9,Oak);
         for (int I=-4; I<=4; ++I)
             Town.Box(V(-D-78,I*28,264),V(151,27,10),Tile*Dice.FRandRange(.73f,1.04f),FRotator(10,0,0));
     }
@@ -279,7 +279,7 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
         const V Eave(-D+15,Y,H+63);
         Town.Box(Eave+V(67,0,10),V(152,147,180),Plaster);
         Window(Eave-V(12,0,-18),Paint,false);
-        for (int S : {-1,1}) Town.Box(Eave+V(-17,75*S,0),V(14,13,196),Oak);
+        for (int S : {-1,1}) Town.Plank(Eave+V(-17,75*S,0),V(14,13,196),Oak);
         Town.Face(Eave+V(-10,74,99),Eave+V(-10,-74,99),Eave+V(-10,0,178),Plaster);
         Roof(Eave+V(72,0,91),96,115,93,Tile,false);
     }
@@ -288,7 +288,7 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
     const V Chimney(119,(Style%2 ? 1 : -1)*W*.51,H+Rise*.34);
     Town.Box(Chimney+V(0,0,132),V(104,76,264),Stone);
     for(int J=0;J<7;++J)
-        Town.Box(Chimney+V(-53,J%2?21:-17,115+21*J),V(5,32,13),Bronze);
+        Town.Plank(Chimney+V(-53,J%2?21:-17,115+21*J),V(5,32,13),Bronze);
     Town.Box(Chimney+V(0,0,266),V(125,94,25),Light);
     for(int X : {-27,27})
     {
@@ -331,7 +331,7 @@ void FMarketBuilder::Tower(V P, double Radius, double Height, bool Belfry)
             Town.Box(V(-Radius+6,0,718),V(69,58,31),Light);
             Frame(P,45.*J);
             const V Lancet(-Radius,0,450);
-            Town.Box(Lancet,V(11,85,212),Dark);
+            Town.Plank(Lancet,V(11,85,212),Dark);
             Glass(EMarketGlow::Evening).Box(Lancet-V(7,0,0),V(8,74,193),Dye(0x385563));
             Town.Box(Lancet-V(13,0,0),V(9,7,201),Brass);
             Town.Box(Lancet-V(11,0,106),V(40,130,15),Light);
@@ -377,61 +377,112 @@ void FMarketBuilder::Ramparts()
     for (int Side=0; Side<4; ++Side)
     {
         Frame(V::ZeroVector,Side*90.);
-        Solid(V(3540,0,271),V(120,7150,542));
-        Town.Box(V(3540,0,270),V(120,7150,540),Stone);
-        Town.Box(V(3540,0,531),V(172,7160,33),Sand);
-        for (int J=-23; J<=23; ++J)
+        Solid(V(5850,0,271),V(120,11780,542));
+        Town.Box(V(5850,0,270),V(120,11780,540),Stone);
+        Town.Box(V(5850,0,531),V(172,11780,33),Sand);
+        // Mortar lines and the occasional buttress break up the long curtain walls.
+        FRandomStream Quarry(391+Side);
+        for (int Course=0;Course<11;++Course)
         {
-            Town.Box(V(3540,J*151,585),V(154,87,80),Stone);
-            Town.Box(V(3540,J*151,632),V(166,95,15),Light);
+            for(int I=-57;I<=57;++I)
+            {
+                const int Y=I*101+50*(Course%2);
+                const C Tint=Stone*Quarry.FRandRange(.77f,1.04f);
+                Town.Box(V(5790,Y,Course*47+21),V(9,99,45),Tint);
+            }
+        }
+        for (int J=-5;J<=5;++J)
+        {
+            if (Side==2 && J==0) continue;
+            Town.Box(V(5774,J*1055,267),V(67,86,511),Stone);
+            Town.Box(V(5771,J*1055,504),V(88,117,37),Light);
+        }
+        for (int J=-38; J<=38; ++J)
+        {
+            Town.Box(V(5850,J*151,585),V(154,87,80),Stone);
+            Town.Box(V(5850,J*151,632),V(166,95,15),Light);
         }
         // Layered ridges with a continuous ground plane behind the parapets.
-        Town.Box(V(7700,0,-127),V(8500,24200,135),Dye(0x455e43));
+        Town.Box(V(10000,0,-127),V(8800,30000,135),Dye(0x455e43));
         FRandomStream Hills(226+Side);
         for (int Layer=0; Layer<3; ++Layer)
         {
             const C Tint=Dye(Layer==0 ? 0x4b6458 : Layer==1 ? 0x617b80 : 0x94a1ac);
-            V Last;
-            for(int I=-52; I<=52; ++I)
+            // Rounded ridgelines, with normals shared by neighbouring slopes.
+            auto Peak=[Layer,Side](int I)
             {
-                const double Wave=FMath::Sin(I*.63+Side*13.+Layer*5.)*184+FMath::Sin(I*.27)*213;
-                const V Peak(5910+Layer*3250,I*330,1050+Layer*850+Wave+Hills.FRandRange(-145,145));
-                if(I>-52)
-                {
-                    const V Start(3790+Layer*3000,Last.Y,-110),End(Start.X,Peak.Y,-110);
-                    Town.Face(Start,Last,Peak,Tint);
-                    Town.Face(Start,Peak,End,Tint*.94f);
-                }
-                Last=Peak;
+                const double Wave=FMath::Sin(I*.34+Side*13.+Layer*5.)*193+
+                    FMath::Sin(I*.17)*217+FMath::Sin(I*.8+Side*3.)*67;
+                return V(9000+Layer*3250+Wave*.5,I*263,996+Layer*661+Wave);
+            };
+            for(int I=-70; I<=70; ++I)
+            {
+                const V Ridge=Peak(I);
+                const V Foot(6145+Layer*2710,Ridge.Y,-143);
+                const V N=((Ridge-Foot)^(Peak(I+1)-Peak(I-1))).GetSafeNormal();
+                const int Base=Town.Points.Num();
+                Town.Vertex(Foot,V::UpVector,Tint*.47f);
+                Town.Vertex(Ridge,N,Tint);
+                if (I>-70) Town.Indices.Append({Base-2,Base+1,Base-1,Base-2,Base,Base+1});
             }
         }
-        for(int I=-65; I<=65; ++I)
+        for(int I=-99; I<=99; ++I)
         {
             const double Ht=Hills.FRandRange(550,1190);
-            const V Trunk(Hills.FRandRange(4000,5130),I*88,0);
+            const V Trunk(Hills.FRandRange(6280,8010),I*88,0);
             for(int K=0; K<3; ++K)
                 Town.Ring(Trunk+V(0,0,Ht*(.32+.16*K)),Ht*(.18-K*.03),0,Ht*.39,7,Dye(0x34574e)*Hills.FRandRange(.72f,1.25f));
         }
         Flush();
-        Tower(V(3350,3350,0).RotateAngleAxis(Side*90.,V::UpVector),211,838,false);
+        Tower(V(5650,5650,0).RotateAngleAxis(Side*90.,V::UpVector),211,838,false);
     }
 }
 
-void FMarketBuilder::Gate()
+void FMarketBuilder::Landmarks()
 {
-    Frame(V(1820,0,0));
-    for (int S : {-1,1}) Solid(V(0,S*405,410),V(354,365,820));
-    Solid(V(0,0,320),V(174,476,640));
-    if (Owner.SunGate)
+    // Both Blender fronts face -Y. Collision remains independent of ornament.
+    auto Place = [&](UStaticMesh* Asset, V Origin, double Yaw)
     {
+        Frame(Origin,Yaw);
+        if (!Asset) return;
         auto* Mesh=NewObject<UStaticMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
         Mesh->SetupAttachment(Owner.GetRootComponent());
         Mesh->SetMobility(EComponentMobility::Static);
-        Mesh->SetStaticMesh(Owner.SunGate);
-        Mesh->SetRelativeLocationAndRotation(V(1820,0,0),FRotator(0,90,0));
+        Mesh->SetStaticMesh(Asset);
+        Mesh->SetRelativeLocationAndRotation(Origin,FRotator(0,Yaw+90,0));
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Mesh->SetCanEverAffectNavigation(false);
         for(int I=0; I<Mesh->GetNumMaterials(); ++I) Mesh->SetMaterial(I,Owner.Paint);
         Mesh->RegisterComponent();
+    };
+    Place(Owner.SunGate,V(-5550,0,0),180);
+    for (int S : {-1,1}) Solid(V(0,S*405,410),V(354,365,820));
+    Solid(V(0,0,320),V(174,476,640));
+    for (int S : {-1,1})
+    {
+        for(int J=0; J<8; ++J)
+        {
+            Town.Box(V(219,S*(704+J*112),234),V(45,107,460),Stone);
+            Town.Box(V(189,S*(704+J*112),471),V(71,113,33),Light);
+        }
+        Town.Beam(V(146,S*852,441),V(146,S*1058,441),13,Brass);
+        Town.Box(V(141,S*955,300),V(12,163,281),Jade);
+        Town.Face(V(135,S*955-82,160),V(135,S*955+82,160),V(135,S*955,91),Jade);
+        for(int K : {-1,1})
+        {
+            Town.Beam(V(128,S*955,226),V(128,S*955+45*K,304),11,Gold);
+            Town.Beam(V(128,S*955,382),V(128,S*955+45*K,304),11,Gold);
+        }
     }
+    Place(Owner.Cathedral,V(3940,0,0),0);
+    Solid(V(813,0,731),V(1720,903,1462));
+    for (int S : {-1,1})
+    {
+        Solid(V(129,S*663,734),V(526,479,1468));
+        Solid(V(1005,S*677,322),V(1304,557,644));
+        LightAt(V(-365,S*635,528),Dye(0xffbe79),858,77700,EMarketGlow::Lantern);
+        Lantern(V(-109,S*268,214),.85,546,39000);
+    }
+    LightAt(V(-258,0,926),Dye(0x78cfff),650,80400,EMarketGlow::Lantern);
+    Flush();
 }

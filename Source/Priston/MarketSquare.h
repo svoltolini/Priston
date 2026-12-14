@@ -11,9 +11,10 @@ class UDirectionalLightComponent;
 class USkyLightComponent;
 class UMaterialInstanceDynamic;
 class UPostProcessComponent;
+class UExponentialHeightFogComponent;
 
 // Each group shares one material instance, regardless of the number of panes.
-enum class EMarketGlow : uint8 { Supper, Evening, Late, Lantern, Fountain, Fire, Count };
+enum class EMarketGlow : uint8 { Supper, Evening, Late, Lantern, Fountain, Fire, Interior, Count };
 
 struct FMarketLight
 {
@@ -47,6 +48,16 @@ public:
     TObjectPtr<UMaterialInterface> Paint;
     UPROPERTY(EditDefaultsOnly, Category="Town")
     TObjectPtr<UStaticMesh> SunGate;
+    UPROPERTY(EditDefaultsOnly, Category="Town")
+    TObjectPtr<UStaticMesh> Cathedral;
+    UPROPERTY(Transient, DuplicateTransient)
+    TObjectPtr<UProceduralMeshComponent> ShopRoof;
+    static FVector PotteryOrigin() { return FVector(300,2470,0); }
+    bool InsidePottery(FVector WorldPoint) const
+    {
+        const FVector P = GetActorTransform().InverseTransformPosition(WorldPoint)-PotteryOrigin();
+        return FMath::Abs(P.X)<476 && P.Y>-642 && P.Y<348;
+    }
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town", meta=(ClampMin="0",ClampMax="1"))
     float AmbienceVolume = .38f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0",ClampMax="24"))
@@ -70,6 +81,7 @@ private:
     TWeakObjectPtr<UDirectionalLightComponent> Sun, Moon;
     TWeakObjectPtr<USkyLightComponent> Sky;
     TWeakObjectPtr<UPostProcessComponent> Bloom;
+    TWeakObjectPtr<UExponentialHeightFogComponent> Haze;
     TArray<FMarketLight> Lights;
     UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Glow;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Flames;

@@ -2,6 +2,7 @@
 #include "MarketSquare.h"
 #include "Components/PointLightComponent.h"
 #include "Camera/CameraActor.h"
+#include "ProceduralMeshComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
@@ -19,7 +20,7 @@ void AMarketController::AdvanceTour(float Dt)
     if (!Player) return;
     const FVector Here = Player->GetActorLocation();
     const double Now = FPlatformTime::Seconds();
-    if (Stage>0 && Stage<6 && LastFrame>0) FrameTimes.Add((Now-LastFrame)*1000);
+    if (Stage>0 && Stage<7 && LastFrame>0) FrameTimes.Add((Now-LastFrame)*1000);
     LastFrame = Now;
     Elapsed += Dt;
     auto Next = [&]() { ++Stage; Elapsed=0; };
@@ -63,7 +64,7 @@ void AMarketController::AdvanceTour(float Dt)
         TInlineComponentArray<UPointLightComponent*> Points(*Square);
         int32 Lit = 0;
         for (const auto* Point : Points) if (Point->Intensity > 0) ++Lit;
-        if (Points.IsEmpty() || Lit != ((LightingStage==0 || LightingStage==4) ? 0 : Points.Num()))
+        if (Points.IsEmpty() || Lit != ((LightingStage==0 || LightingStage==4) ? 1 : Points.Num()))
             { Fail(TEXT("lamp fade")); return; }
         UE_LOG(LogTemp,Display,TEXT("PristonTour %s hour=%.3f lit=%d/%d"),Views[LightingStage],Hour,Lit,Points.Num());
         if (bCapture) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%s.png"),Views[LightingStage]),true,false);
@@ -77,11 +78,14 @@ void AMarketController::AdvanceTour(float Dt)
         // Let exposure, TAA and shadow cascades settle at each inspection point.
         struct FView { const TCHAR* Name; FVector Eye, Focus; float FOV; };
         const FView Views[] = {
-            {TEXT("District"),{-4070,-2310,4700},{0,0,240},74},
-            {TEXT("SunGate"),{35,-95,481},{1770,0,622},72},
-            {TEXT("Shops"),{-195,340,303},{655,1520,343},78},
-            {TEXT("Belfry"),{-375,63,554},{-3180,0,822},69},
-            {TEXT("CartLane"),{-2550,1203,344},{-2650,-914,244},75}
+            {TEXT("District"),{-7010,-3730,8550},{200,0,190},80},
+            {TEXT("SunGate"),{-3550,150,484},{-5550,0,622},72},
+            {TEXT("Shops"),{270,1320,272},{300,2460,236},77},
+            {TEXT("Belfry"),{-1337,262,457},{-3780,-615,822},69},
+            {TEXT("CartLane"),{-1387,2065,407},{-2790,1060,265},79},
+            {TEXT("Cathedral"),{976,-408,437},{3950,0,834},76},
+            {TEXT("Canal"),{2261,-2314,312},{2540,0,162},75},
+            {TEXT("Pottery"),{270,2031,167},{331,2675,135},92}
         };
         if (TownView > 0 && Elapsed < 1.2f) return;
         if (TownView > 0 && Elapsed-Dt < 1.2f)
@@ -116,21 +120,30 @@ void AMarketController::AdvanceTour(float Dt)
             TActorIterator<AMarketSquare> Square(GetWorld());
             if (!Square || !Square->SunGate || Square->SunGate->GetBounds().BoxExtent.Z < 600)
                 { Fail(TEXT("Sun Gate mesh or scale")); return; }
-            for (const FVector& Goal : {FVector(-80,2450,0),FVector(-80,-2450,0),
-                FVector(-2500,60,0),FVector(2500,0,0)})
+            if (!Square->Cathedral || Square->Cathedral->GetBounds().BoxExtent.Z < 1000 || !Square->ShopRoof)
+                { Fail(TEXT("cathedral or shop")); return; }
+            for (int Y : {-3600,0,3600})
+            {
+                const auto* Crossing = UNavigationSystemV1::FindPathToLocationSynchronously(
+                    GetWorld(),FVector(1660,Y,0),FVector(3380,Y,0),Player);
+                if (!Crossing || Crossing->IsPartial() || Crossing->PathPoints.Num()<2 || Crossing->GetPathLength()>1790)
+                    { Fail(TEXT("bridge crossing")); return; }
+            }
+            for (const FVector& Goal : {AMarketSquare::PotteryOrigin(),FVector(0,-3550,0),
+                FVector(-5030,0,0),FVector(3500,0,0),FVector(3250,-3600,0),FVector(3250,3600,0)})
             {
                 const auto* LanePath = UNavigationSystemV1::FindPathToLocationSynchronously(
                     GetWorld(),Player->GetNavAgentLocation(),Goal,Player);
                 if (!LanePath || LanePath->IsPartial() || LanePath->PathPoints.Num()<2)
                     { Fail(TEXT("outer lane navigation")); return; }
             }
-            UE_LOG(LogTemp,Display,TEXT("PristonTour Sun Gate and four outer lanes passed"));
+            UE_LOG(LogTemp,Display,TEXT("PristonTour cathedral, shop, three bridges and outer lanes passed"));
             // The east stall divides two walkable lanes. The house beyond blocks both movement and camera.
             const auto* Detour = UNavigationSystemV1::FindPathToLocationSynchronously(
-                GetWorld(),FVector(250,752,0),FVector(250,1300,0),Player);
+                GetWorld(),FVector(250,-1420,0),FVector(250,-2130,0),Player);
             if (!Detour || Detour->IsPartial() || Detour->PathPoints.Num()<3)
                 { Fail(TEXT("market stall navigation")); return; }
-            const FVector Lane(1050,900,130), Wall(1740,900,130);
+            const FVector Lane(150,-2130,130), Wall(150,-2630,130);
             if (!GetWorld()->LineTraceTestByChannel(Lane,Wall,ECC_Camera) ||
                 !GetWorld()->LineTraceTestByChannel(Lane,Wall,ECC_Pawn))
                 { Fail(TEXT("building collision")); return; }
@@ -154,6 +167,7 @@ void AMarketController::AdvanceTour(float Dt)
                 if (Path.IsEmpty()) { Fail(TEXT("route interrupted")); return; }
                 break;
             }
+            if (!Path.IsEmpty() || Player->GetVelocity().Size2D()>2) break;
             Key(EKeys::RightMouseButton,IE_Pressed);
             MoveMouse(EKeys::MouseX,155.f/.32f);
             MoveMouse(EKeys::MouseWheelAxis,8);
@@ -168,41 +182,90 @@ void AMarketController::AdvanceTour(float Dt)
                 break;
             }
             UE_LOG(LogTemp,Display,TEXT("PristonTour heading=%.1f distance=%.1f"),Player->Heading(),Player->Distance());
-            if (!FMath::IsNearlyEqual(Player->Distance(),1090.f) ||
-                !FMath::IsNearlyEqual(Player->Heading(),167.f,.3f))
+            if (!FMath::IsNearlyEqual(Player->Distance(),1420.f) ||
+                !FMath::IsNearlyEqual(Player->Heading(),161.f,.3f))
                 { Fail(TEXT("orbit or zoom")); return; }
-            GoTo(Origin,false);
-            if (Path.IsEmpty()) { Fail(TEXT("return path")); return; }
             Key(EKeys::D,IE_Pressed);
+            Key(EKeys::W,IE_Pressed);
+            Origin = Here;
             Next();
             break;
         case 4:
-            if (Elapsed<.65f) break;
+            if (Elapsed<.44f) break;
             Key(EKeys::D,IE_Released);
-            if (!Path.IsEmpty() || Here.Y > -65) { Fail(TEXT("manual takeover")); return; }
-            ClickWorld(Guide()->GetActorLocation());
+            Key(EKeys::W,IE_Released);
+            if (FVector::Dist2D(Here,Origin)>12 || Player->Tilt()>-46 ||
+                FRotator::NormalizeAxis(Player->Heading()-161.f)<23)
+                { Fail(TEXT("W/D orbit while stationary")); return; }
+            // New click. A and S must not interrupt a long route.
+            ClickWorld(FVector(-120,-750,0));
+            Key(EKeys::A,IE_Pressed);
+            Key(EKeys::S,IE_Pressed);
             Next();
             break;
         case 5:
+            if (IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if (Elapsed<.5f) break;
+            Key(EKeys::A,IE_Released);
+            Key(EKeys::S,IE_Released);
+            if (Path.IsEmpty() || FVector::Dist2D(Here,Origin)<90 || Player->Tilt()<-43 ||
+                FMath::Abs(FRotator::NormalizeAxis(Player->Heading()-161.f))>12)
+                { Fail(TEXT("A/S camera or interrupted click")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour WASD camera and uninterrupted click passed"));
+            ClickWorld(Guide()->GetActorLocation());
+            Next();
+            break;
+        case 6:
             if (IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
             if (!InDialogue()) break;
             if (!Guide()->CanTalkTo(Player) || FrameTimes.IsEmpty()) { Fail(TEXT("interaction range")); return; }
             Next();
             break;
-        case 6:
+        case 7:
             if (Elapsed<.5f) break;
             if (bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketGuide.png"),true,false);
             Next();
             break;
-        case 7:
+        case 8:
             if (Elapsed<.6f) break;
             TestCursor=CastChecked<AMarketHUD>(GetHUD())->CloseCenter();
             Key(EKeys::LeftMouseButton,IE_Pressed);
             Next();
             break;
-        case 8:
+        case 9:
             Key(EKeys::LeftMouseButton,IE_Released);
             if (InDialogue()) { Fail(TEXT("closing dialogue")); return; }
+            if (bCapture && FParse::Param(FCommandLine::Get(),TEXT("TownViews")))
+            {
+                Player->Orbit(90-Player->Heading(),-52-Player->Tilt());
+                Player->Zoom(4);
+                Next();
+                break;
+            }
+            Stage=13;
+            break;
+        case 10:
+            if (Elapsed<.35f) break;
+            ClickWorld(AMarketSquare::PotteryOrigin());
+            Next();
+            break;
+        case 11:
+        {
+            if (IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if (!Path.IsEmpty() || Elapsed<.5f) break;
+            TActorIterator<AMarketSquare> Square(GetWorld());
+            if (!Square || Square->ShopRoof->IsVisible() || FVector::Dist2D(Here,AMarketSquare::PotteryOrigin())>65)
+                { Fail(TEXT("enter pottery and uncover roof")); return; }
+            FScreenshotRequest::RequestScreenshot(TEXT("MarketInside.png"),true,false);
+            Next();
+            break;
+        }
+        case 12:
+            if(Elapsed<.8f) break;
+            UE_LOG(LogTemp,Display,TEXT("PristonTour entered pottery via click and uncovered roof"));
+            Next();
+            break;
+        case 13:
             FrameTimes.Sort();
             double Total=0;
             for (float Ms:FrameTimes) Total+=Ms;

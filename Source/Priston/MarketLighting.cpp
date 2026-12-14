@@ -2,6 +2,7 @@
 #include "Facets.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
@@ -47,6 +48,15 @@ void AMarketSquare::StartLighting()
     Moonlight->SetIntensity(0.f);
     Moonlight->RegisterComponent();
     Moon = Moonlight;
+
+    auto* Airlight = NewObject<UExponentialHeightFogComponent>(this,NAME_None,RF_Transient);
+    Airlight->SetupAttachment(GetRootComponent());
+    Airlight->SetMobility(EComponentMobility::Movable);
+    Airlight->SetStartDistance(1920);
+    Airlight->SetFogDensity(.024f);
+    Airlight->SetFogHeightFalloff(.05f);
+    Airlight->RegisterComponent();
+    Haze=Airlight;
 
     auto* Halo = NewObject<UPostProcessComponent>(this,NAME_None,RF_Transient);
     Halo->SetupAttachment(GetRootComponent());
@@ -145,6 +155,12 @@ void AMarketSquare::AdvanceLighting(float Dt)
         Sky->SetIntensity(FMath::Lerp(1.18f,1.45f,Day) + Twilight*(Morning ? 1.1f : 2.1f));
         Sky->SetLightColor(FMath::Lerp(Ambient,Horizon,Twilight));
     }
+    if (Haze.IsValid())
+    {
+        const float Sunset=Fade(-.18f,.08f,Altitude)*(1-Fade(.14f,.45f,Altitude));
+        const C Airlight=FMath::Lerp(C(114,240,530),C(5810,7230,8250),Day);
+        Haze->SetFogInscatteringColor(FMath::Lerp(Airlight,C(4050,2010,1260),Sunset));
+    }
     if (Bloom.IsValid()) Bloom->BlendWeight = Dusk;
 
     // Fixed exposure in the market. Radiance multiplies the linear vertex tint.
@@ -167,7 +183,8 @@ void AMarketSquare::AdvanceLighting(float Dt)
     {
         if (!Site.Component.IsValid()) continue;
         const float Flicker = Site.Group == EMarketGlow::Fire ? Flutter(FireTime+Site.Location.Y*.043f) : 0;
-        Site.Component->SetIntensity(Site.Brightness*Dusk*(1+Flicker));
+        const float FadeIn=Site.Group==EMarketGlow::Interior ? 1.f : Dusk;
+        Site.Component->SetIntensity(Site.Brightness*FadeIn*(1+Flicker));
     }
     FireInterval += Dt;
     if (Dusk > .001f && FireInterval >= 1.f/30.f)

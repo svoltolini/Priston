@@ -38,10 +38,11 @@ private:
     int32 Waypoint = 0;
     bool bApproaching = false;
     bool bTalking = false;
-    FVector2D Manual = FVector2D::ZeroVector;
+    FVector2D CameraKeys = FVector2D::ZeroVector;
+    FVector2D OrbitSpeed = FVector2D::ZeroVector;
 
     void Click();
-    void Walk(FVector2D Axis);
+    void OrbitKey(FVector2D Axis);
     void Look(const FInputActionValue& Value, FVector2D Axis);
     FVector2D OrbitDelta = FVector2D::ZeroVector;
     bool bOrbit = false;
@@ -50,7 +51,7 @@ private:
     void Cancel();
     void PreviewLighting();
     void GoTo(FVector Target, bool bMeet);
-    void UpdateTravel();
+    void UpdateTravel(float Dt);
     void AdvanceTour(float Dt);
     bool bTour = false;
     bool bCapture = false;

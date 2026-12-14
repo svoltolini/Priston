@@ -19,6 +19,8 @@ struct FFacets
     TArray<V> Points, Normals;
     TArray<int32> Indices;
     TArray<C> Colors;
+    struct FGrain { int32 Start; V Axis; };
+    TArray<FGrain> Grains;
     FTransform Frame = FTransform::Identity;
 
     void Vertex(V Point, V Normal, C Color)
@@ -58,6 +60,20 @@ struct FFacets
         Quad(P+X+Y-Z, P-X+Y-Z, P-X+Y+Z, P+X+Y+Z, Color);
         Quad(P+X-Y-Z, P+X+Y-Z, P+X+Y+Z, P+X-Y+Z, Color);
         Quad(P-X+Y-Z, P-X-Y-Z, P-X-Y+Z, P-X+Y+Z, Color);
+    }
+
+    // Hold the long grain parallel to the plank even on sloping rafters.
+    void Plank(V P, V Size, C Color, FRotator Rotation = FRotator::ZeroRotator)
+    {
+        const V Axis = Size.Z >= FMath::Max(Size.X,Size.Y) ? V::UpVector :
+            Size.X >= Size.Y ? V::ForwardVector : V::RightVector;
+        Grains.Add({Points.Num(),Frame.TransformVectorNoScale(Rotation.RotateVector(Axis))});
+        Box(P,Size,Color,Rotation);
+    }
+
+    void Rafter(V A, V B, double Width, C Color)
+    {
+        Plank((A+B)*.5,V((B-A).Size(),Width,Width),Color,(B-A).Rotation());
     }
 
     void Beam(V A, V B, double Width, C Color)
@@ -105,6 +121,19 @@ struct FFacets
         }
     }
 
+    void Crown(V P, V Radius, C Color)
+    {
+        const int32 Start=Points.Num();
+        Gem(P,Radius,Color,8);
+        const V Center=Frame.TransformPosition(P);
+        for (int32 I=Start;I<Points.Num();++I)
+        {
+            V Direction=(Points[I]-Center).GetSafeNormal();
+            Normals[I]=(Direction+V(0,0,.3)).GetSafeNormal();
+            Colors[I]*=float(.94+.35*Direction.Z);
+        }
+    }
+
     void Upload(UProceduralMeshComponent* Mesh, UMaterialInterface* Paint, bool Shadow = true, bool Weathered = false) const
     {
         Mesh->SetCanEverAffectNavigation(false);
@@ -119,6 +148,16 @@ struct FFacets
                 const V N=Normals[I].GetAbs(), P=Points[I];
                 if (N.Z >= FMath::Max(N.X,N.Y)) UV.Emplace(P.X,P.Y);
                 else UV.Emplace(N.X>N.Y ? P.Y : P.X,P.Z);
+            }
+            for (const auto& Grain : Grains)
+            {
+                // A box has six quads. Leave end grain in the stone projection.
+                for (int32 I=Grain.Start; I<Grain.Start+24; ++I)
+                {
+                    const V Cross=Normals[I]^Grain.Axis;
+                    if (Cross.SizeSquared()>.5)
+                        UV[I]=FVector2D((Points[I]|Grain.Axis)*.32,(Points[I]|Cross)*5.8);
+                }
             }
         }
         Mesh->CreateMeshSection_LinearColor(0, Points, Indices, Normals, UV, Colors, {}, false, false);

@@ -45,7 +45,7 @@ struct FMarketBuilder
     // Local -X faces the street. Distances in centimetres.
     void Solid(V P, V Size, bool bCamera=true, bool bWalkable=false);
     void Build();
-    void Flush();
+    UProceduralMeshComponent* Flush();
     void Paving();
     void Fountain();
     void Lantern(V P, double Scale, float Radius, float Peak);
@@ -67,7 +67,10 @@ struct FMarketBuilder
     void House(V Pos, double Yaw, int Style, double Width=620, bool Inner=true);
     void Spire(V P, double Radius, double Height, C Slate);
     void Tower(V P, double Radius, double Height, bool Belfry);
-    void Gate();
+    void Landmarks();
+    void Canal();
+    void Pottery();
+    void Garden(V P, double Yaw, int Count);
     void Ramparts();
 };
 }
