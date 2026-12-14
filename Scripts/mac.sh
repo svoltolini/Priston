@@ -46,8 +46,15 @@ generate_market() {
 }
 
 check_content() {
-    local files=(Content/Maps/MarketSquare.umap Content/Art/M_Sunwell.uasset
-        Content/Blueprints/{BP_MarketMode,BP_Mira,BP_Traveler,BP_Sunwell}.uasset)
+    local -a files
+    files=(
+        Content/Maps/MarketSquare.umap
+        Content/Art/M_Sunwell.uasset
+        Content/Blueprints/BP_MarketMode.uasset
+        Content/Blueprints/BP_Mira.uasset
+        Content/Blueprints/BP_Traveler.uasset
+        Content/Blueprints/BP_Sunwell.uasset
+    )
     local count=0
     for file in "${files[@]}"; do
         if [[ -e "$file" ]]; then count=$((count+1)); fi
