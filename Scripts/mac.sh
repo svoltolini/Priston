@@ -34,11 +34,44 @@ copy_bundle() {
     echo "Ready to play at $APP"
 }
 
+generate_market() {
+    mkdir -p Saved/Logs
+    local report="$PWD/Saved/Logs/GenerateMarket.log"
+    "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/build_market.py" \
+        -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput >"$report" 2>&1 || {
+        tail -30 "$report" >&2
+        return 1
+    }
+    grep -q PRISTON_MARKET_SAVED "$report" || { tail -30 "$report" >&2; return 1; }
+}
+
+check_content() {
+    local files=(Content/Maps/MarketSquare.umap Content/Art/M_Sunwell.uasset
+        Content/Blueprints/{BP_MarketMode,BP_Mira,BP_Traveler,BP_Sunwell}.uasset)
+    local count=0
+    for file in "${files[@]}"; do
+        if [[ -e "$file" ]]; then count=$((count+1)); fi
+    done
+    if [[ $count == 0 ]] && ! git ls-files --error-unmatch -- "${files[0]}" >/dev/null 2>&1; then
+        echo "Generating Sunwell Market from the project source..."
+        generate_market
+    fi
+    for file in "${files[@]}"; do
+        if [[ ! -s "$file" ]] || head -c 64 "$file" | grep -aq '^version https://git-lfs'; then
+            echo "Missing asset or Git LFS pointer at $file. Restore the file or run git lfs pull." >&2
+            return 1
+        fi
+    done
+}
+
 case "${1:-}" in
-  build) "$BATCH/Mac/Build.sh" PristonEditor Mac Development -Project="$PROJECT" -Architecture=arm64 -WaitMutex ;;
+  build) "$BATCH/Mac/Build.sh" PristonEditor Mac Development -Project="$PROJECT" -Architecture=arm64 -WaitMutex
+    check_content ;;
   editor) shift; exec "$EDITOR" "$PROJECT" -ModelContextProtocolStartServer "$@" ;;
-  generate) exec "$EDITOR" "$PROJECT" -ExecutePythonScript="$PWD/Scripts/build_market.py" -unattended -nosplash -NoSound ;;
+  generate) generate_market ;;
   package)
+    if [[ ! -f Content/Maps/MarketSquare.umap ]]; then "$PWD/Scripts/mac.sh" build; fi
+    check_content
     "$BATCH/RunUAT.sh" BuildCookRun -project="$PROJECT" -nop4 -platform=Mac -gamearchitecture=arm64 \
       -clientconfig=Development -build -cook -stage -pak -iostore -unattended -utf8output
     copy_bundle ;;

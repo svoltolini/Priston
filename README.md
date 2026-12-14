@@ -34,7 +34,7 @@ git lfs fsck
 open Builds/Mac/Priston.app
 ```
 
-Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. All six Unreal assets are included. No asset generation is needed after a successful clone.
+Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. On a source-only checkout, the build creates the map, material and four Blueprints from the included script. If the six assets are present in Git LFS, the build uses them directly. It leaves existing assets untouched.
 
 Run `./Scripts/mac.sh tour` to test the standalone build and print frame times at 2560 × 1440. See [development notes](Docs/DEVELOPMENT.md) for instructions on editing the market and testing changes.
 
