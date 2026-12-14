@@ -67,34 +67,126 @@ def material():
     return mat
 
 
-def landmark_mesh(name, width_cm, height_cm):
+def craft_texture(name):
     path = "/Game/Art/" + name
     if not ASSETS.does_asset_exist(path):
-        fbx = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Blender" / (name+".fbx")
-        assert fbx.is_file(), fbx
-        options = ue.FbxImportUI()
-        options.set_editor_property("automated_import_should_detect_type", False)
-        options.set_editor_property("mesh_type_to_import", ue.FBXImportType.FBXIT_STATIC_MESH)
-        options.set_editor_property("import_materials", False)
-        options.set_editor_property("import_textures", False)
-        data = options.get_editor_property("static_mesh_import_data")
-        data.set_editor_property("combine_meshes", True)
-        data.set_editor_property("auto_generate_collision", False)
-        data.set_editor_property("generate_lightmap_u_vs", False)
-        data.set_editor_property("vertex_color_import_option", ue.VertexColorImportOption.REPLACE)
+        folder = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Blender"
         task = ue.AssetImportTask()
         task.set_editor_property("automated", True)
-        task.set_editor_property("filename", str(fbx))
+        task.set_editor_property("filename", str(folder / (name + ".tga")))
         task.set_editor_property("destination_path", "/Game/Art")
         task.set_editor_property("destination_name", name)
-        task.set_editor_property("options", options)
-        task.set_editor_property("factory", ue.FbxFactory())
+        task.set_editor_property("factory", ue.TextureFactory())
         TOOLS.import_asset_tasks([task])
-        meshes = [o for o in task.get_objects() if isinstance(o, ue.StaticMesh)]
-        assert len(meshes) == 1, meshes
-        assert ASSETS.save_loaded_asset(meshes[0], False)
-    mesh = ASSETS.load_asset(path)
+        texture = ASSETS.load_asset(path)
+        assert isinstance(texture, ue.Texture2D), name
+        texture.set_editor_property("compression_settings", ue.TextureCompressionSettings.TC_MASKS)
+        texture.set_editor_property("srgb", False)
+        assert ASSETS.save_loaded_asset(texture, False)
+    return ASSETS.load_asset(path)
+
+
+def craft_material(leaves=False):
+    tex = craft_texture("T_LeafSpray" if leaves else "T_CraftDetail")
+    mat = create("/Game/Art", "M_Leaves" if leaves else "M_Craft", ue.Material, ue.MaterialFactoryNew())
+    edit = ue.MaterialEditingLibrary
+    if edit.get_num_material_expressions(mat):
+        return mat
+
+    def node(kind, x, y, **settings):
+        instance = edit.create_material_expression(mat, getattr(ue, "MaterialExpression"+kind), x, y)
+        for key, value in settings.items():
+            instance.set_editor_property(key, value)
+        return instance
+
+    def wire(source, output, dest, socket):
+        assert edit.connect_material_expressions(source, output, dest, socket), (output, socket)
+
+    def connect(source, output, prop):
+        assert edit.connect_material_property(source, output, getattr(ue.MaterialProperty, "MP_"+prop)), prop
+
+    sample = node("TextureSample",-1280,90,texture=tex,sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    tint = node("VertexColor",-680,-280)
+    color = node("Multiply",-330,-135)
+    wire(tint,"",color,"A")
+    if leaves:
+        mat.set_editor_property("blend_mode",ue.BlendMode.BLEND_MASKED)
+        mat.set_editor_property("two_sided",True)
+        # Keep an outward canopy normal on the backs of the leaves too.
+        sign = node("TwoSidedSign",-810,440)
+        direction = node("Constant3Vector",-810,595,constant=ue.LinearColor(0,0,1,1))
+        normal = node("Multiply",-390,502)
+        wire(direction,"",normal,"A")
+        wire(sign,"",normal,"B")
+        connect(normal,"","NORMAL")
+        wire(sample,"RGB",color,"B")
+        connect(sample,"A","OPACITY_MASK")
+        connect(node("Constant",-340,270,r=.83),"","ROUGHNESS")
+    else:
+        # Blue modulates the pigment. Alpha is perceptual roughness. Red and
+        # green hold tangent-space relief, remapped from [0,1] into [-1,1].
+        gain = node("Multiply",-740,-10,const_b=1.6)
+        wire(sample,"B",gain,"A")
+        wire(gain,"",color,"B")
+        connect(sample,"A","ROUGHNESS")
+        mask = node("ComponentMask",-990,390,r=True,g=True,b=False,a=False)
+        wire(sample,"RGB",mask,"")
+        scale = node("Multiply",-790,390,const_b=2.0)
+        bias = node("Subtract",-580,390,const_b=1.0)
+        normal = node("DeriveNormalZ",-370,390)
+        wire(mask,"",scale,"A")
+        wire(scale,"",bias,"A")
+        wire(bias,"",normal,"")
+        connect(normal,"","NORMAL")
+    connect(color,"","BASE_COLOR")
+    errors = edit.recompile_material(mat)
+    assert not errors, errors
+    assert ASSETS.save_loaded_asset(mat, False)
+    return mat
+
+
+def import_model(name, folder):
+    fbx = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Blender" / (name+".fbx")
+    assert fbx.is_file(), fbx
+    options = ue.FbxImportUI()
+    options.set_editor_property("automated_import_should_detect_type", False)
+    options.set_editor_property("mesh_type_to_import", ue.FBXImportType.FBXIT_STATIC_MESH)
+    options.set_editor_property("import_materials", False)
+    options.set_editor_property("import_textures", False)
+    data = options.get_editor_property("static_mesh_import_data")
+    data.set_editor_property("combine_meshes", True)
+    data.set_editor_property("auto_generate_collision", False)
+    data.set_editor_property("generate_lightmap_u_vs", False)
+    data.set_editor_property("vertex_color_import_option", ue.VertexColorImportOption.REPLACE)
+    task = ue.AssetImportTask()
+    task.set_editor_property("automated", True)
+    task.set_editor_property("filename", str(fbx))
+    task.set_editor_property("destination_path", folder)
+    task.set_editor_property("destination_name", name)
+    task.set_editor_property("options", options)
+    task.set_editor_property("factory", ue.FbxFactory())
+    TOOLS.import_asset_tasks([task])
+    meshes = [o for o in task.get_objects() if isinstance(o, ue.StaticMesh)]
+    assert len(meshes) == 1, meshes
+    return meshes[0]
+
+
+def landmark_mesh(name, width_cm, height_cm, lods=False):
+    path = "/Game/Art/" + name
+    mesh = ASSETS.load_asset(path) if ASSETS.does_asset_exist(path) else import_model(name, "/Game/Art")
     assert mesh
+    if lods:
+        editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+        if editor.get_lod_count(mesh) == 1:
+            # Import each handmade level into an unsaved package, then copy
+            # its geometry and vertex colours into the one runtime asset.
+            for index in (1,2):
+                source = import_model(name+"_LOD"+str(index), "/Game/Art/Working")
+                assert editor.set_lod_from_static_mesh(mesh,index,source,0,True) == index
+            assert editor.set_lod_screen_sizes(mesh,[1.,.40,.16])
+        ue.log(name + " LOD count " + str(editor.get_lod_count(mesh)))
+        assert editor.get_lod_count(mesh)==3
+    assert ASSETS.save_loaded_asset(mesh, True)
     extent = mesh.get_bounds().box_extent * 2.0
     ue.log(name + " dimensions " + str(extent))
     assert abs(max(extent.x, extent.y) - width_cm) < 8 and abs(extent.z - height_cm) < 8, extent
@@ -103,7 +195,12 @@ def landmark_mesh(name, width_cm, height_cm):
 
 def landmarks():
     return dict(sun_gate=landmark_mesh("SM_SunGate", 1312, 1357),
-                cathedral=landmark_mesh("SM_Cathedral", 1916, 2182))
+                cathedral=landmark_mesh("SM_Cathedral", 1916, 2182),
+                craft_paint=craft_material(), leaf_paint=craft_material(True),
+                guildhall=landmark_mesh("SM_Guildhall", 788, 1051, True),
+                weaver=landmark_mesh("SM_Weaver", 768, 1012, True),
+                malthouse=landmark_mesh("SM_Malthouse", 880, 1276, True),
+                kiln_roof=landmark_mesh("SM_KilnRoof", 954, 533, True))
 
 
 def blueprint(name, parent, **values):

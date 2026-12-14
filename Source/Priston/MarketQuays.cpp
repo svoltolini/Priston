@@ -164,19 +164,10 @@ void FMarketBuilder::Pottery()
     Flush();
 
     Frame(Origin,90);
-    Town.Plank(V(0,0,309),V(734,903,24),Oak);
-    for(int S : {-1,1})
-    {
-        const V Ridge(355*S,0,588);
-        Town.Face(V(355*S,-432*S,316),V(355*S,432*S,316),Ridge,Light);
-        Town.Rafter(Ridge,V(355*S,0,316),24,Oak);
-        for(int K : {-1,1}) Town.Rafter(Ridge,V(355*S,K*434,316),26,Oak);
-        Town.Rafter(V(-344,S*164,221),V(-344,S*66,313),26,Oak);
-    }
-    Roof(V(0,0,316),479,400,282,Dye(0x41635e),true);
     Town.Plank(V(-386,0,305),V(39,242,77),Oak);
     for(int J : {-1,0,1}) Jug(V(-418,68*J,269),J==0?Gold:Celadon,1.53);
     Owner.ShopRoof=Flush();
+    PlaceModel(Owner.KilnRoof,Origin,90,V::OneVector,Owner.CraftPaint,Owner.ShopRoof);
 }
 
 void FMarketBuilder::Garden(V P, double Yaw, int Count)
@@ -185,7 +176,7 @@ void FMarketBuilder::Garden(V P, double Yaw, int Count)
     Frame(P,Yaw);
     const double Length=68*Count;
     Solid(V(0,0,32),V(Length,148,64),false);
-    Town.Box(V(0,0,16),V(Length,142,32),Moss);
+    Town.Box(V(0,0,16),V(Length-8,124,32),Moss);
     for (int S : {-1,1})
     {
         for(int K=0;K<Count;++K)

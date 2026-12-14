@@ -21,7 +21,7 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | Close or Escape | Dismiss dialogue or cancel a route |
 | Command + Q | Quit |
 
-Only the mouse sets a destination. To visit the pottery shop, look to the right of the fountain from the starting view and find the sign with three jugs. Click the ground by the door and the roof lifts as you approach. Walk through the opening to see the shelves. The shop is for exploration. Trading comes later.
+Only the mouse sets a destination. For a close look at the new buildings, zoom in on the red shutters beside the pottery shop, then tilt toward an overhead view with W to see how the slate and clay tiles overlap. To visit the pottery shop, look to the right of the fountain from the starting view and find the sign with three jugs. Click the ground by the door and the roof lifts as you approach. Walk through the opening to see the shelves. The shop is for exploration. Trading comes later.
 
 The market starts at 3 PM. A full day takes 24 minutes of play. At dusk the lanterns, windows and braziers light up as the square falls into moonlight. Press **N** once for sunset and again for night, then try dawn and noon. Allow three seconds for each transition. The clock keeps moving after each preview.
 
@@ -40,7 +40,7 @@ git lfs fsck
 open Builds/Mac/Priston.app
 ```
 
-Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. If the eight assets are present in Git LFS, the build uses them directly. A source-only checkout uses Blender to model Sun Gate and the cathedral and Unreal to create their static meshes, the map, a material and four Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
+Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the sixteen assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, houses, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
 
 Run `./Scripts/mac.sh tour` to test the standalone build and print frame times at 2560 × 1440. See [development notes](Docs/DEVELOPMENT.md) for instructions on editing the market and testing changes.
 

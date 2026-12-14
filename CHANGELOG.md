@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.4 · Market crafts
+
+- Replaced the houses across 69 lots with three original Blender designs. Look for oak galleries, paired dormers and a projecting malt hoist.
+- Added individual overlapping roof tiles, dressed stone, timber grain, lime plaster, leaded windows and a new green roof over the pottery shop.
+- Gave street trees tapered branches, smaller twigs and clusters of leaves in green and amber.
+- Added two lighter versions of each new model for distant views. The packaged tour now checks all four models, adds four views and tests the pottery roof on entry and exit.
+
 ## 0.1.3 · Cathedral Quays
 
 - Expanded the walls from roughly 71 m to 117 m across. Opened up the market, curved the main streets and connected two banks of a canal with three stone bridges.

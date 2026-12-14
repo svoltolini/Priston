@@ -102,30 +102,35 @@ mat.node_tree.links.new(tint.outputs['Color'],nodes.get("Principled BSDF").input
 nodes.get("Principled BSDF").inputs['Roughness'].default_value=.84
 
 
-def export_model(name):
+def export_model(name, unwrap=None, editable=True):
     # Keep the grouped, editable parts and modifiers in the source file.
     bpy.context.view_layer.objects.active=parts[0]
     for part in parts:
         part.select_set(True)
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/(name+".blend")))
+    if editable:
+        bpy.ops.wm.save_as_mainfile(filepath=str(out/(name+".blend")))
     # Export evaluated bevels with planar UVs in the same units as the town.
     for part in parts:
         bpy.context.view_layer.objects.active=part
         for mod in list(part.modifiers):
-            if name=="Cathedral":
+            if name=="Cathedral" or unwrap:
                 mod.harden_normals=False
             bpy.ops.object.modifier_apply(modifier=mod.name)
         mesh=part.data
         # Bevels on tapered details can leave zero-area slivers. Collapse
         # short edges on the export copy before projecting each triangle.
-        if name=="Cathedral":
+        if name=="Cathedral" or unwrap:
             bm=bmesh.new()
             bm.from_mesh(mesh)
             bmesh.ops.dissolve_degenerate(bm,dist=.0015,edges=list(bm.edges))
-            bmesh.ops.triangulate(bm,faces=list(bm.faces))
+            if not unwrap:
+                bmesh.ops.triangulate(bm,faces=list(bm.faces))
             bm.to_mesh(mesh)
             bm.free()
             mesh.update()
+        if unwrap:
+            unwrap(part)
+            continue
         layer=mesh.uv_layers.new(name="Stone")
         mesh.update()
         for poly in mesh.polygons:

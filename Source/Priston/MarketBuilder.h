@@ -62,8 +62,9 @@ struct FMarketBuilder
     void Window(V P, C Shutter, bool Flowers);
     void Arch(V P, double Radius, double Thickness, C Tint, int Stones);
     void Entry(V P, C Wood, int Style);
-    void Gallery(double X, double Level, double Width);
-    void Roof(V Origin, double HalfWidth, double HalfDepth, double Rise, C Tile, bool Detailed);
+    void TradeSign(V P, int Style);
+    void PlaceModel(UStaticMesh* Asset, V P, double Yaw, V Scale, UMaterialInterface* Surface,
+        USceneComponent* Parent=nullptr);
     void House(V Pos, double Yaw, int Style, double Width=620, bool Inner=true);
     void Spire(V P, double Radius, double Height, C Slate);
     void Tower(V P, double Radius, double Height, bool Belfry);

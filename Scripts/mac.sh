@@ -37,7 +37,7 @@ copy_bundle() {
 model_landmarks() {
     local blender="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
     local model
-    for model in sun_gate cathedral; do
+    for model in sun_gate cathedral craft_models craft_maps; do
         "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 \
             --python "$PWD/Scripts/$model.py" -- "$PWD/Saved/Blender"
     done
@@ -46,7 +46,10 @@ model_landmarks() {
 generate_market() {
     mkdir -p Saved/Logs
     if [[ "${1:-}" != -MarketMaterialOnly ]] &&
-        [[ ! -s Content/Art/SM_SunGate.uasset || ! -s Content/Art/SM_Cathedral.uasset ]]; then
+        [[ ! -s Content/Art/SM_SunGate.uasset || ! -s Content/Art/SM_Cathedral.uasset ||
+           ! -s Content/Art/SM_Guildhall.uasset || ! -s Content/Art/SM_Weaver.uasset ||
+           ! -s Content/Art/SM_Malthouse.uasset || ! -s Content/Art/SM_KilnRoof.uasset ||
+           ! -s Content/Art/T_CraftDetail.uasset || ! -s Content/Art/T_LeafSpray.uasset ]]; then
         model_landmarks
     fi
     local report="$PWD/Saved/Logs/GenerateMarket.log"
@@ -65,6 +68,14 @@ check_content() {
         Content/Art/M_Sunwell.uasset
         Content/Art/SM_SunGate.uasset
         Content/Art/SM_Cathedral.uasset
+        Content/Art/SM_Guildhall.uasset
+        Content/Art/SM_Weaver.uasset
+        Content/Art/SM_Malthouse.uasset
+        Content/Art/SM_KilnRoof.uasset
+        Content/Art/M_Craft.uasset
+        Content/Art/M_Leaves.uasset
+        Content/Art/T_CraftDetail.uasset
+        Content/Art/T_LeafSpray.uasset
         Content/Blueprints/BP_MarketMode.uasset
         Content/Blueprints/BP_Mira.uasset
         Content/Blueprints/BP_Traveler.uasset

@@ -1,6 +1,7 @@
 #include "MarketPlay.h"
 #include "MarketSquare.h"
 #include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Camera/CameraActor.h"
 #include "ProceduralMeshComponent.h"
 #include "Camera/CameraComponent.h"
@@ -85,7 +86,11 @@ void AMarketController::AdvanceTour(float Dt)
             {TEXT("CartLane"),{-1387,2065,407},{-2790,1060,265},79},
             {TEXT("Cathedral"),{976,-408,437},{3950,0,834},76},
             {TEXT("Canal"),{2261,-2314,312},{2540,0,162},75},
-            {TEXT("Pottery"),{270,2031,167},{331,2675,135},92}
+            {TEXT("Pottery"),{270,2031,167},{331,2675,135},92},
+            {TEXT("Guildhall"),{-1044,479,462},{-2460,1760,467},72},
+            {TEXT("Timber"),{1350,2020,242},{1332,2408,199},79},
+            {TEXT("Workshop"),{367,-423,929},{367,2590,452},70},
+            {TEXT("Roofline"),{2735,-3538,1280},{4330,-2552,651},77}
         };
         if (TownView > 0 && Elapsed < 1.2f) return;
         if (TownView > 0 && Elapsed-Dt < 1.2f)
@@ -122,6 +127,24 @@ void AMarketController::AdvanceTour(float Dt)
                 { Fail(TEXT("Sun Gate mesh or scale")); return; }
             if (!Square->Cathedral || Square->Cathedral->GetBounds().BoxExtent.Z < 1000 || !Square->ShopRoof)
                 { Fail(TEXT("cathedral or shop")); return; }
+            if (!Square->CraftPaint || !Square->LeafPaint || !Square->KilnRoof)
+                { Fail(TEXT("missing workshop art")); return; }
+            TInlineComponentArray<UStaticMeshComponent*> Buildings(*Square);
+            int32 Homes=0;
+            for (UStaticMesh* Model : {Square->Guildhall.Get(),Square->Weaver.Get(),Square->Malthouse.Get(),Square->KilnRoof.Get()})
+            {
+                if (!Model || Model->GetNumLODs()!=3) { Fail(TEXT("market model LODs")); return; }
+                int32 Count=0;
+                for (const auto* Mesh : Buildings)
+                {
+                    if (Mesh->GetStaticMesh()!=Model) continue;
+                    if (Mesh->GetMaterial(0)!=Square->CraftPaint) { Fail(TEXT("building material")); return; }
+                    ++Count;
+                }
+                if (!Count) { Fail(TEXT("unused building model")); return; }
+                if (Model!=Square->KilnRoof) Homes+=Count;
+            }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour %d craft houses and pottery roof, three LODs each"),Homes);
             for (int Y : {-3600,0,3600})
             {
                 const auto* Crossing = UNavigationSystemV1::FindPathToLocationSynchronously(
@@ -242,7 +265,7 @@ void AMarketController::AdvanceTour(float Dt)
                 Next();
                 break;
             }
-            Stage=13;
+            Stage=15;
             break;
         case 10:
             if (Elapsed<.35f) break;
@@ -256,16 +279,36 @@ void AMarketController::AdvanceTour(float Dt)
             TActorIterator<AMarketSquare> Square(GetWorld());
             if (!Square || Square->ShopRoof->IsVisible() || FVector::Dist2D(Here,AMarketSquare::PotteryOrigin())>65)
                 { Fail(TEXT("enter pottery and uncover roof")); return; }
+            const auto& RoofParts=Square->ShopRoof->GetAttachChildren();
+            if (RoofParts.Num()!=1 || RoofParts[0]->IsVisible())
+                { Fail(TEXT("pottery tiles must lift with sign")); return; }
             FScreenshotRequest::RequestScreenshot(TEXT("MarketInside.png"),true,false);
             Next();
             break;
         }
         case 12:
             if(Elapsed<.8f) break;
-            UE_LOG(LogTemp,Display,TEXT("PristonTour entered pottery via click and uncovered roof"));
+            Player->Orbit(180,0);
             Next();
             break;
         case 13:
+            if (Elapsed<.4f) break;
+            ClickWorld(FVector(300,1530,0));
+            Next();
+            break;
+        case 14:
+        {
+            if (IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if (!Path.IsEmpty() || Elapsed<.5f) break;
+            TActorIterator<AMarketSquare> Square(GetWorld());
+            if (!Square || !Square->ShopRoof->IsVisible() || Square->ShopRoof->GetAttachChildren().Num()!=1 ||
+                !Square->ShopRoof->GetAttachChildren()[0]->IsVisible())
+                { Fail(TEXT("pottery roof did not return")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour entered and exited pottery, both roof checks passed"));
+            Next();
+            break;
+        }
+        case 15:
             FrameTimes.Sort();
             double Total=0;
             for (float Ms:FrameTimes) Total+=Ms;

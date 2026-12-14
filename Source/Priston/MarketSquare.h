@@ -50,6 +50,18 @@ public:
     TObjectPtr<UStaticMesh> SunGate;
     UPROPERTY(EditDefaultsOnly, Category="Town")
     TObjectPtr<UStaticMesh> Cathedral;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
+    TObjectPtr<UStaticMesh> Guildhall;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
+    TObjectPtr<UStaticMesh> Weaver;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
+    TObjectPtr<UStaticMesh> Malthouse;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
+    TObjectPtr<UStaticMesh> KilnRoof;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
+    TObjectPtr<UMaterialInterface> CraftPaint;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
+    TObjectPtr<UMaterialInterface> LeafPaint;
     UPROPERTY(Transient, DuplicateTransient)
     TObjectPtr<UProceduralMeshComponent> ShopRoof;
     static FVector PotteryOrigin() { return FVector(300,2470,0); }

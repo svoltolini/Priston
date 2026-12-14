@@ -96,49 +96,92 @@ void FMarketBuilder::Tree(V P, float Size)
 {
     Frame(P);
     Solid(V(0,0,125),V(144,144,250),false);
-    Town.Ring(V(0,0,0),105,100,20,12,Stone);
-    Town.Ring(V(0,0,19),91,90,7,12,Moss);
-    Town.Ring(V(0,0,26),35,16,284*Size,9,Oak);
-    for(int J=0;J<12;++J)
+    Town.Ring(V(0,0,0),105,100,20,16,Stone);
+    Town.Ring(V(0,0,19),91,90,7,16,Moss);
+    FRandomStream Growth(Owner.Seed+int(P.X*13+P.Y*7));
+    for(int J=0;J<16;++J)
     {
-        const V D=V::ForwardVector.RotateAngleAxis(30*J,V::UpVector);
-        Town.Box(D*95+V(0,0,23),V(26,47,17),Stone*Dice.FRandRange(.79f,1.15f),FRotator(0,J*30,0));
-        Town.Gem(D*63+V(0,0,43),V(33,27,23),J%2 ? Leaf:Moss,5);
-        Town.Gem(D*72+V(0,0,63),V(8),J%2?Linen:Gold,4);
+        const V D=V::ForwardVector.RotateAngleAxis(22.5*J,V::UpVector);
+        Town.Box(D*95+V(0,0,23),V(24,36,17),Stone*Growth.FRandRange(.79f,1.15f),FRotator(0,J*22.5,0));
+        Town.Crown(D*64+V(0,0,37),V(25,25,17),J%2 ? Leaf:Moss);
+        Town.Gem(D*72+V(0,0,54),V(6),J%2?Linen:Gold,4);
     }
-    // A softly shaded inner crown with individual sprays on its silhouette.
-    const float Season=Dice.FRand();
-    for(int I=0; I<14; ++I)
+    // Taper each section into its successor. Extend the ends just enough to
+    // conceal the joint where a branch changes direction.
+    const C Bark=Dye(0x554133);
+    auto Limb=[&](V A,V B,double R,double Tip,int Sides)
     {
-        V D=V::ForwardVector.RotateAngleAxis(I*137.5,V::UpVector);
-        V Fork=(D*68+V(0,0,220+I*12))*Size;
-        V Tip=(D*(154-I*7)+V(0,0,285+I*19+Dice.FRandRange(-20,27)))*Size;
-        Town.Rafter(V(0,0,(130+I*7)*Size),Fork,18,Oak);
-        Town.Rafter(Fork,Tip,11,Bronze);
-        for (int K=0; K<8; ++K)
+        const V Axis=(B-A).GetSafeNormal();
+        V U,W;
+        Axis.FindBestAxisVectors(U,W);
+        if (((U^W)|Axis)<0) W=-W;
+        auto Radial=[&](int J) {const double T=2*UE_DOUBLE_PI*J/Sides;
+            return U*FMath::Cos(T)+W*FMath::Sin(T);};
+        for(int J=0;J<Sides;++J)
         {
-            const V Offset=Dice.VRand()*Dice.FRandRange(24,82);
-            const V Cluster=Tip+Offset*Size;
-            const C Green=FMath::Lerp(Dye(0x31523b),Dye(0x829749),float(.56+Offset.Z/202));
-            const C Tint=FMath::Lerp(Green,Dye(0xcb813d),Season>.87f?.67f:.04f)*Dice.FRandRange(.73f,1.07f);
-            Town.Crown(Cluster,V(66,63,54)*Size,Tint);
-            for(int J=0;J<26;++J)
+            const V E=Radial(J),F=Radial(J+1);
+            Town.Quad(A-Axis*R*.33+E*R,A-Axis*R*.33+F*R,B+F*Tip,B+E*Tip,
+                Bark*Growth.FRandRange(.77f,1.21f));
+        }
+    };
+    const V Foot(0,0,26);
+    const V Lean(Growth.FRandRange(-17,17),Growth.FRandRange(-19,19),122*Size);
+    const V Fork=Lean+V(13,-12,87*Size);
+    const V Leader=Fork+V(-18,17,146*Size);
+    const V Crown=Leader+V(21,6,98*Size);
+    Limb(Foot,Lean,33,22,12);
+    Limb(Lean,Fork,23,18,10);
+    Limb(Fork,Leader,19,13,8);
+    Limb(Leader,Crown,13,4,7);
+    FFacets Leaves;
+    Leaves.Frame=Town.Frame;
+    TArray<FVector2D> UV;
+    const float Season=Growth.FRand();
+    const C TipColor=Dye(Season>.84f ? 0xe4a04e : Season>.44f ? 0x9eaf62:0x81aa66);
+    const C Interior=Dye(Season>.84f ? 0x995727:0x456339);
+    for(int I=0; I<15; ++I)
+    {
+        const double T=I/14.;
+        const V D=V::ForwardVector.RotateAngleAxis(I*137.51+Season*360,V::UpVector);
+        const V Root=T<.67 ? FMath::Lerp(Lean,Fork,.36+.64*T/.67) :
+            FMath::Lerp(Fork,Leader,(T-.67)/.33);
+        const V Elbow=Root+(D*Growth.FRandRange(45,90)+V(0,0,82))*Size;
+        const V Tip=Elbow+(D*((1-T)*104)+V(0,0,Growth.FRandRange(44,106)))*Size;
+        Limb(Root,Elbow,12*Size,8*Size,7);
+        Limb(Elbow,Tip,8*Size,4*Size,6);
+        for(int J=0;J<8;++J)
+        {
+            const V Reach=V::ForwardVector.RotateAngleAxis(J*137.51+I*38,V::UpVector);
+            const V Start=FMath::Lerp(Elbow,Tip,Growth.FRandRange(.22,1.));
+            const V Twig=Start+(Reach*Growth.FRandRange(31,83)+V(0,0,Growth.FRandRange(5,85)))*Size;
+            Limb(Start,Twig,4.7*Size,1.2*Size,4);
+            for(int K=0;K<5;++K)
             {
-                const V Radial=Dice.VRand();
-                const V Q=Cluster+Radial*(62*Size);
-                const V R=(Radial^V::UpVector)*Dice.FRandRange(7,13)*Size;
-                const V End=Q+Radial*(17*Size)+V(0,0,10);
-                // Both faces share the canopy normal to avoid black backs in silhouette.
-                const V N=(Radial+V(0,0,.48)).GetSafeNormal();
-                const int Base=Town.Points.Num();
-                Town.Vertex(Q-R,N,Tint);
-                Town.Vertex(Q+R,N,Tint);
-                Town.Vertex(End,N,Tint*1.51f);
-                Town.Indices.Append({Base,Base+1,Base+2,Base+2,Base+1,Base});
+                const V Out=Reach.RotateAngleAxis(72.*K,V::UpVector);
+                const V Shoot=(Out+V(0,0,Growth.FRandRange(-.82,1.28))).GetSafeNormal();
+                const double Span=Growth.FRandRange(75,132)*Size;
+                const V Side=(Shoot^V::UpVector).GetSafeNormal().RotateAngleAxis(
+                    Growth.FRandRange(-72,72),Shoot)*Span*.46;
+                const V Base=Twig-Shoot*(Span*.24);
+                const V End=Base+Shoot*Span;
+                const V N=(Out*.61+V(0,0,.81)).GetSafeNormal();
+                const C Tint=FMath::Lerp(Interior,TipColor,Growth.FRandRange(.12f,.89f));
+                const int Index=Leaves.Points.Num();
+                Leaves.Vertex(Base-Side,N,Tint*.68f);
+                Leaves.Vertex(Base+Side,N,Tint*.68f);
+                Leaves.Vertex(End+Side,N,Tint*1.32f);
+                Leaves.Vertex(End-Side,N,Tint*1.32f);
+                Leaves.Indices.Append({Index,Index+1,Index+2,Index,Index+2,Index+3});
+                UV.Append({FVector2D(0,1),FVector2D(1,1),FVector2D(1,0),FVector2D(0,0)});
             }
         }
     }
     Flush();
+    auto* Mesh=NewObject<UProceduralMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
+    Mesh->SetupAttachment(Owner.GetRootComponent());
+    Mesh->SetMobility(EComponentMobility::Static);
+    Leaves.Upload(Mesh,Owner.LeafPaint,true,false,&UV);
+    Mesh->RegisterComponent();
 }
 
 void FMarketBuilder::Barrel(V P,double Scale)
@@ -367,7 +410,7 @@ void FMarketBuilder::Build()
         Cart(V(-3376,1690*S,0),S*88);
         // Bunting on each side frames the view along the water.
         Frame();
-        auto Cord=[S](double T){return V(1236+182*T,S*(1036+1180*T),429-82*FMath::Sin(T*UE_DOUBLE_PI));};
+        auto Cord=[S](double T){return V(1236+420*T,S*(1036+1090*T),429-82*FMath::Sin(T*UE_DOUBLE_PI));};
         Town.Plank(Cord(1.)-V(0,0,214.5),V(15,15,429),Oak);
         Solid(Cord(1.)-V(0,0,214.5),V(18,18,429),false);
         for(int I=0; I<14; ++I)

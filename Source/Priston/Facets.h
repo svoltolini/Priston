@@ -134,7 +134,8 @@ struct FFacets
         }
     }
 
-    void Upload(UProceduralMeshComponent* Mesh, UMaterialInterface* Paint, bool Shadow = true, bool Weathered = false) const
+    void Upload(UProceduralMeshComponent* Mesh, UMaterialInterface* Paint, bool Shadow = true, bool Weathered = false,
+        const TArray<FVector2D>* ExplicitUV = nullptr) const
     {
         Mesh->SetCanEverAffectNavigation(false);
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -160,7 +161,8 @@ struct FFacets
                 }
             }
         }
-        Mesh->CreateMeshSection_LinearColor(0, Points, Indices, Normals, UV, Colors, {}, false, false);
+        check(!ExplicitUV || ExplicitUV->Num()==Points.Num());
+        Mesh->CreateMeshSection_LinearColor(0, Points, Indices, Normals, ExplicitUV ? *ExplicitUV : UV, Colors, {}, false, false);
         Mesh->SetMaterial(0, Paint);
     }
 };

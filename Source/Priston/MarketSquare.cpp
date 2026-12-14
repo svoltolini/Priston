@@ -209,7 +209,7 @@ void AMarketSquare::Tick(float Dt)
         {
             const auto* PC=GetWorld()->GetFirstPlayerController();
             const bool bCutaway=PC && PC->GetPawn() && InsidePottery(PC->GetPawn()->GetActorLocation());
-            if (ShopRoof->IsVisible()==bCutaway) ShopRoof->SetVisibility(!bCutaway);
+            if (ShopRoof->IsVisible()==bCutaway) ShopRoof->SetVisibility(!bCutaway,true);
         }
     }
     if (Ripples) Ripples->AddLocalRotation(FRotator(0,12*Dt,0));

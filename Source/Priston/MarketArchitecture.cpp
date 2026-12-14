@@ -71,6 +71,11 @@ void FMarketBuilder::Entry(V P, C Wood, int Style)
     Town.Gem(P+V(-26,14,107),V(7,6,8),Gold,6);
     Town.Box(P+V(-25,0,6),V(85,219,12),Stone);
     Town.Box(P+V(-24,0,15),V(49,184,8),Light);
+    TradeSign(P,Style);
+}
+
+void FMarketBuilder::TradeSign(V P, int Style)
+{
     // A hanging trade sign, with relief on both sides for the two directions of travel.
     Town.Beam(P+V(-8,-111,256),P+V(-150,-111,256),8,Iron);
     Town.Beam(P+V(-8,-111,213),P+V(-73,-111,256),7,Iron);
@@ -97,203 +102,68 @@ void FMarketBuilder::Entry(V P, C Wood, int Style)
     Lantern(P+V(-68,119,179),.47,375,27600);
 }
 
-void FMarketBuilder::Gallery(double X, double Level, double Width)
+// FBX fronts point along Blender -Y. Rotate them onto our local -X street
+// axis. Collision stays separate from the bevels, projecting bays and tiles.
+void FMarketBuilder::PlaceModel(UStaticMesh* Asset, V P, double Yaw, V Scale,
+    UMaterialInterface* Surface, USceneComponent* Parent)
 {
-    const V Front(X-99,0,Level);
-    Town.Plank(Front+V(43,0,0),V(115,Width*2+32,16),Bronze);
-    for(int Z : {18,88}) Town.Plank(Front+V(0,0,Z),V(12,Width*2+20,10),Oak);
-    for(int I=-6; I<=6; ++I)
-    {
-        const V P=Front+V(0,I*Width/6,0);
-        Town.Plank(P+V(0,0,48),V(9,9,84),Bronze);
-        if(I%3==0)
-        {
-            Town.Rafter(P,P+V(135,0,-73),14,Oak);
-            Town.Gem(P+V(0,0,96),V(9,9,13),Brass,5);
-        }
-    }
-    for(int S : {-1,1}) Town.Plank(Front+V(50,S*Width,88),V(105,10,10),Oak);
-    Planter(Front+V(-14,0,68),8,Poppy);
-}
-
-// Ridge runs along local X. Each tile overlaps the course below it.
-void FMarketBuilder::Roof(V Origin, double HalfWidth, double HalfDepth, double Rise, C Tile, bool Detailed)
-{
-    const int Rows=Detailed ? 14 : 9, Columns=Detailed ? 20 : 12;
-    const V Ridge=Origin+V(0,0,Rise);
-    for(int S : {-1,1})
-    {
-        const V Down(0,S*HalfWidth,-Rise), Across(S*HalfDepth,0,0);
-        Town.Quad(Ridge-Across,Ridge+Across,Ridge+Across+Down,Ridge-Across+Down,Tile*.5f);
-        Town.Quad(Ridge-Across+Down,Ridge+Across+Down,Ridge+Across,Ridge-Across,Oak);
-        const V N = (Across^Down).GetSafeNormal();
-        for (int I=0; I<Rows; ++I)
-        {
-            const V Start = Ridge-Across+Down*(double(I)/Rows);
-            for(int K=0; K<Columns+(I%2); ++K)
-            {
-                const double X0=FMath::Max(0.,K-.5*(I%2)), X1=FMath::Min(double(Columns),K+1-.5*(I%2));
-                const V A=Start+Across*((2*X0+.018)/Columns)+N*1.4;
-                const V B=Start+Across*((2*X1-.018)/Columns)+N*1.4;
-                const V Lap=Down*(1.04/Rows)+N*Dice.FRandRange(2.3f,5.5f);
-                const C Glaze=Tile*Dice.FRandRange(.69f,1.23f);
-                Town.Quad(A,B,B+Lap,A+Lap,Glaze);
-                Town.Quad(A+Lap,B+Lap,B+Lap-N*6,A+Lap-N*6,Glaze*.58f);
-            }
-        }
-        for(int End : {-1,1})
-            Town.Rafter(Ridge+Across*End+V(0,0,3),Ridge+Down+Across*End,19,Oak);
-        Town.Rafter(Ridge+Down-Across,Ridge+Down+Across,17,Oak);
-    }
-    for(int I=0;I<12;++I)
-        Town.Box(Ridge+V(HalfDepth*(I-5.5)/6,0,7),V(HalfDepth/6+1,33,18),Tile*Dice.FRandRange(.7f,1.f));
+    if (!Asset) return;
+    auto* Mesh=NewObject<UStaticMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
+    Mesh->SetupAttachment(Parent ? Parent : Owner.GetRootComponent());
+    Mesh->SetMobility(EComponentMobility::Static);
+    Mesh->SetStaticMesh(Asset);
+    Mesh->SetRelativeTransform(FTransform(FRotator(0,Yaw+90,0),P,Scale));
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetCanEverAffectNavigation(false);
+    for (int I=0; I<Mesh->GetNumMaterials(); ++I) Mesh->SetMaterial(I,Surface);
+    Mesh->RegisterComponent();
 }
 
 void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inner)
 {
+    const int Type=Style%3;
+    UStaticMesh* Homes[]={Owner.Guildhall,Owner.Weaver,Owner.Malthouse};
+    const double H=Dice.FRandRange(.93f,1.08f);
+    const double W=Width/660.;
     Frame(Pos,Yaw);
-    const C Tiles[]={Dye(0x763b2d),Dye(0x45505c),Dye(0x984c32),Dye(0x4c5650),Dye(0x633938)};
-    const C Wash[]={Dye(0xd8bd91),Dye(0xcba270),Dye(0xe0ceb2),Dye(0xb07855),Dye(0xb3aea0)};
-    const C Shutters[]={Dye(0x3b5850),Dye(0x80402c),Dye(0x605241),Dye(0x425459)};
-    const C Tile=Tiles[Style%5], Plaster=Wash[(Style*3+1)%5], Paint=Shutters[Style%4];
-    const double W=Width*.5, D=272, Front=-D-40;
-    const bool Tall=Style%4==1, Balcony=Style%3==0;
-    const double Floor=287, H=Floor+(Tall?466:246)+Dice.RandRange(-10,20);
-    const bool CrossRoof=Style%4==2 || Style%4==3;
-    const double Rise=(CrossRoof ? D+20 : W)*(Style%2 ? 1.11 : .85);
-    Solid(V(0,0,H/2),V(2*D+10,Width,H));
-    // The upper storeys project over the shop on exposed floor joists.
-    Town.Box(V(0,0,Floor*.5),V(2*D,Width,Floor),Plaster*.8f);
-    Town.Box(V(-20,0,(H+Floor)/2),V(2*D+40,Width,H-Floor),Plaster);
-    for(int Z : {22,65})
+    const double Height=H*(Type==2 ? 794. : 571.);
+    Solid(V(0,0,Height*.5),V(556,Width,Height));
+    PlaceModel(Homes[Type],Pos,Yaw,V(W,1,H),Owner.CraftPaint);
+
+    // The panes sit between the inset backing and the leadwork in the FBX.
+    // Animate them with the existing staggered evening lights.
+    Town.Frame.SetScale3D(V(1,W,H));
+    auto Pane=[&](V Center, bool Side=false)
     {
-        const int Count=FMath::CeilToInt(Width/76);
-        for(int J=0; J<Count; ++J)
-            Town.Box(V(-D-7,-W+(J+.5)*Width/Count,Z),V(23,Width/Count-1,41),Stone*Dice.FRandRange(.68f,1.06f));
-    }
-    for(double Z : {Floor-12,Floor+10,H-8})
-        Town.Plank(V(-25,0,Z),V(2*D+92,Width+39,17),Oak);
-    for(int K=-5; K<=5; ++K)
-        Town.Plank(V(-D-18,K*(W-21)/5,Floor-31),V(103,16,22),Bronze);
-    if (Tall) Town.Plank(V(-22,0,Floor+222),V(2*D+73,Width+28,23),Oak);
+        const int Room=Candle.RandRange(0,3);
+        auto& Parts=Room==3 ? Town : Glass(EMarketGlow(Room));
+        Parts.Box(Center,Side ? V(88,3,122) : V(3,88,122),
+            Dye(0x354b4e)*Candle.FRandRange(.72f,1.23f));
+    };
     for(int S : {-1,1})
     {
-        for (double Y : {W-10,109.})
-        {
-            Town.Plank(V(-D-5,S*Y,138),V(22,19,276),Oak);
-            Town.Plank(V(Front-7,S*Y,(Floor+H)/2),V(24,19,H-Floor),Oak);
-        }
-        for(double X : {-D+4,0.,D-6})
-            Town.Plank(V(X,S*W,H*.5),V(23,23,H),Oak);
-        for(int J : {-1,1})
-        {
-            Town.Rafter(V(J*D,S*W,Floor+7),V(0,S*W,Floor+211),18,Oak);
-            Town.Box(V(J*D*.5,S*W,57),V(D,22,114),Stone);
-        }
-        Town.Rafter(V(Front-9,S*112,Floor+8),V(Front-9,S*(W-15),Floor+182),14,Oak);
-        Window(V(-D-9,S*(W-98),167),Paint,Inner && S<0);
-        Window(V(Front-17,S*(W-99),Floor+117),Paint,Inner && !Balcony);
-        if (Tall) Window(V(Front-6,S*(W-97),H-111),Paint,false);
-
-        // Gable end infill and radiating braces.
-        const FTransform Block=Town.Frame;
-        if (CrossRoof) Frame(Block.TransformPosition(V(-20,0,0)),Yaw+90);
-        const double Span=CrossRoof ? D+20 : W;
-        const double X=CrossRoof ? S*W : (S==1 ? D : Front);
-        const V Peak(X,0,H+Rise);
-        Town.Face(V(X,-S*Span,H),V(X,S*Span,H),Peak,Plaster);
-        Town.Rafter(V(X,0,H),Peak,17,Oak);
-        for(int Sign : {-1,1})
-        {
-            Town.Rafter(Peak,V(X,Sign*Span,H),19,Oak);
-            Town.Rafter(V(X,Sign*Span*.68,H),V(X,0,H+Rise*.65),14,Oak);
-            Town.Plank(V(X,Sign*Span*.37,H+Rise*.29),V(14,13,Rise*.57),Oak);
-        }
-        Town.Plank(V(X,0,H+Rise*.41),V(18,Span*1.21,13),Oak);
-        Town.Frame=Block;
-        // Alternate the direction of the side casements on the winding lanes.
-        const FTransform Previous=Town.Frame;
-        Frame(Previous.TransformPosition(V(0,S*W,0)),Yaw-S*90);
-        Window(V(0,0,Floor+120),Paint,false);
-        if(Inner) Window(V(0,S*139,181),Paint,false);
-        Town.Frame=Previous;
+        Pane(V(-291,207*S,148));
+        Pane(V(-10,359*S,420),true);
     }
-    Window(V(Front-9,0,Floor+117),Paint,false);
-    if(Tall) Window(V(Front-6,0,H-111),Paint,false);
-    if (Inner)
+    for(int Row=0;Row<=(Type==2 ? 1 : 0);++Row)
     {
-        // Back alleys see a working facade too, with service doors, braces and vines.
-        Frame(Pos,Yaw+180);
-        for(int S : {-1,1})
+        const double Z=420+Row*239;
+        for(int X : {-214,0,214})
         {
-            Window(V(-D-10,158*S,Floor+115),Paint,S<0);
-            Town.Plank(V(-D-5,55*S,Floor*.5),V(17,17,Floor),Oak);
-            Town.Rafter(V(-D-8,68*S,93),V(-D-8,(W-15)*S,Floor-15),16,Oak);
-            if (Tall) Window(V(-D-6,S*160,H-109),Paint,false);
+            Pane(V(-335,X,Z));
+            Pane(V(291,X,Z));
         }
-        for(int I=-2; I<=2; ++I)
-            Town.Plank(V(-D-11,I*19,101),V(14,18,202),Bronze);
-        for(int Z : {35,159}) Town.Box(V(-D-19,0,Z),V(7,98,10),Iron);
-        Ivy(V(-D-31,W-22,Floor-25),9);
-        Frame(Pos,Yaw);
     }
-    Entry(V(-D,0,0),Paint,Style);
-    if (Inner && Style==6)
-    {
-        // The Sun & Bell inn has a supported gallery and a sheltered tap bench.
-        Gallery(Front,Floor+9,W*.9);
-        for(int S : {-1,1})
-        {
-            const V Foot(Front-95,S*W*.87,0);
-            Solid(Foot+V(0,0,141),V(39,39,282),false);
-            Town.Ring(Foot,28,25,53,8,Stone);
-            Town.Ring(Foot+V(0,0,53),15,13,231,8,Oak);
-            Town.Rafter(Foot+V(0,0,196),Foot+V(0,-96*S,283),13,Oak);
-            Town.Rafter(Foot+V(0,0,196),Foot+V(114,0,283),13,Oak);
-        }
-        const V Cask(Front-28,-W*.58,0);
-        Barrel(Cask);
-        Solid(Cask+V(0,0,49),V(80,80,98),false);
-        Town.Plank(V(Front-46,W*.58,54),V(102,118,15),Bronze);
-        Solid(V(Front-46,W*.58,29),V(102,118,58),false);
-        for (int S : {-1,1}) Town.Plank(V(Front-46,W*.58+S*44,25),V(84,12,50),Oak);
-    }
-    else if (Balcony) Gallery(Front,Floor+9,W*.71);
+    if(Type==1)
+        for(int S : {-1,1}) Pane(V(-320,S*154,625));
     else
+        Pane(V(-341,0,Type==2 ? 877 : 661));
+    TradeSign(V(-287,0,0),Style);
+    if(Inner)
     {
-        for (int S : {-1,1})
-            Town.Rafter(V(-D-10,S*97,234),V(-D-144,S*97,254),9,Oak);
-        for (int I=-4; I<=4; ++I)
-            Town.Box(V(-D-78,I*28,264),V(151,27,10),Tile*Dice.FRandRange(.73f,1.04f),FRotator(10,0,0));
-    }
-    if(Inner && Style%2) Ivy(V(Front-31,W-37,H-31),14);
-    const double Over=46;
-    if (CrossRoof)
-    {
-        Frame(Town.Frame.TransformPosition(V(-20,0,0)),Yaw+90);
-        const double Span=D+20;
-        Roof(V(0,0,H-Over*Rise/Span),Span+Over,W+32,Rise*(1+Over/Span),Tile,Inner);
-        Frame(Pos,Yaw);
-        // Projecting dormer set into the long street-facing roof.
-        const double Y=Style%2 ? -82:62;
-        const V Eave(-D+15,Y,H+63);
-        Town.Box(Eave+V(67,0,10),V(152,147,180),Plaster);
-        Window(Eave-V(12,0,-18),Paint,false);
-        for (int S : {-1,1}) Town.Plank(Eave+V(-17,75*S,0),V(14,13,196),Oak);
-        Town.Face(Eave+V(-10,74,99),Eave+V(-10,-74,99),Eave+V(-10,0,178),Plaster);
-        Roof(Eave+V(72,0,91),96,115,93,Tile,false);
-    }
-    else Roof(V(-25,0,H-Over*Rise/W),W+Over,D+97,Rise*(1+Over/W),Tile,Inner);
-    // Twin chimney pots, capstones and alternating exposed brickwork.
-    const V Chimney(119,(Style%2 ? 1 : -1)*W*.51,H+Rise*.34);
-    Town.Box(Chimney+V(0,0,132),V(104,76,264),Stone);
-    for(int J=0;J<7;++J)
-        Town.Plank(Chimney+V(-53,J%2?21:-17,115+21*J),V(5,32,13),Bronze);
-    Town.Box(Chimney+V(0,0,266),V(125,94,25),Light);
-    for(int X : {-27,27})
-    {
-        Town.Ring(Chimney+V(X,0,277),21,17,42,8,Bronze);
-        Town.Ring(Chimney+V(X,0,319),22,22,10,8,Dark);
+        Planter(V(-313,207,84),6,Style%2?Linen:Poppy);
+        if (Type==0) Planter(V(-458,-132,370),8,Poppy);
+        if (Style%2==1) Ivy(V(-344,321,Type==2 ? 745:519),10);
     }
     Flush();
 }
@@ -440,22 +310,8 @@ void FMarketBuilder::Ramparts()
 
 void FMarketBuilder::Landmarks()
 {
-    // Both Blender fronts face -Y. Collision remains independent of ornament.
-    auto Place = [&](UStaticMesh* Asset, V Origin, double Yaw)
-    {
-        Frame(Origin,Yaw);
-        if (!Asset) return;
-        auto* Mesh=NewObject<UStaticMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
-        Mesh->SetupAttachment(Owner.GetRootComponent());
-        Mesh->SetMobility(EComponentMobility::Static);
-        Mesh->SetStaticMesh(Asset);
-        Mesh->SetRelativeLocationAndRotation(Origin,FRotator(0,Yaw+90,0));
-        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Mesh->SetCanEverAffectNavigation(false);
-        for(int I=0; I<Mesh->GetNumMaterials(); ++I) Mesh->SetMaterial(I,Owner.Paint);
-        Mesh->RegisterComponent();
-    };
-    Place(Owner.SunGate,V(-5550,0,0),180);
+    Frame(V(-5550,0,0),180);
+    PlaceModel(Owner.SunGate,V(-5550,0,0),180,V::OneVector,Owner.Paint);
     for (int S : {-1,1}) Solid(V(0,S*405,410),V(354,365,820));
     Solid(V(0,0,320),V(174,476,640));
     for (int S : {-1,1})
@@ -474,7 +330,8 @@ void FMarketBuilder::Landmarks()
             Town.Beam(V(128,S*955,382),V(128,S*955+45*K,304),11,Gold);
         }
     }
-    Place(Owner.Cathedral,V(3940,0,0),0);
+    Frame(V(3940,0,0));
+    PlaceModel(Owner.Cathedral,V(3940,0,0),0,V::OneVector,Owner.Paint);
     Solid(V(813,0,731),V(1720,903,1462));
     for (int S : {-1,1})
     {
