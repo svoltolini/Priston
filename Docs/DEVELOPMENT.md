@@ -49,7 +49,7 @@ To upgrade a previously generated source-only town from versions 0.1.0 through 0
 
 ## Lighting
 
-The editor viewport shows the daytime layout. Start play to run the clock. BP_Sunwell exposes **Starting Hour** and **Cycle Minutes** under Town → Lighting. The defaults start each session at 15:00 and advance an hour per real minute. The development build maps **N** to a three-second advance to the next preview time, including across midnight.
+The sky light captures the clear atmosphere once, before the visible cloud dome appears. Keep that dome out of reflection captures so the sky light can reach shaded walls in the packaged build. The editor viewport shows the daytime layout. Start play to run the clock. BP_Sunwell exposes **Starting Hour** and **Cycle Minutes** under Town → Lighting. The defaults start each session at 15:00 and advance an hour per real minute. The development build maps **N** to a three-second advance to the next preview time, including across midnight.
 
 `MarketLighting.cpp` drives the existing movable sun, a second directional light for the moon and the tint of the cached skylight. The directional lights cast shadows. Local lights have short ranges and no shadow maps. One warm light stays on inside the shop during daylight. The height fog starts beyond the immediate play area and takes its colour from the time of day. Torch flames share one dynamic section updated at 30 Hz while lit. Each light has its own phase. Passing showers also bring up the street lights at reduced intensity. The original vertex colors in `M_Sunwell` feed the base color and multiply the **Radiance** parameter for emissive sections. The brightness values assume the project's fixed exposure.
 
@@ -85,5 +85,10 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.3 | 22:00 | 10.03 ms | 10.35 ms | 99.7 |
 | 0.1.4 | 15:00 | 8.33 ms | 8.50 ms | 120.0 |
 | 0.1.4 | 22:00 | 8.44 ms | 8.58 ms | 118.5 |
+| 0.1.5 | 15:00 clear | 8.33 ms | 8.43 ms | 120.0 |
+| 0.1.5 | 15:00 rain | 8.33 ms | 8.43 ms | 120.0 |
+| 0.1.5 | 22:00 clear | 8.33 ms | 8.43 ms | 120.0 |
 
-Both 0.1.4 walks stayed within the 16.67 ms target at the 95th percentile. Repeat the tests for a populated square when multiplayer is available.
+All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
+
+The separate 0.1.5 capture run checked 52 lamp and torch posts, all three bridge crossings and all five house designs at three levels of detail. The sampled torch intensity ranged from 69,800 to 79,682 around a nominal 75,200. Rain stopped before the pavement dried, and all 27 images were 2560 × 1440.
