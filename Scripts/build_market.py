@@ -4,7 +4,7 @@ import unreal as ue
 import sys
 
 sys.path.insert(0, str(Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())) / "Scripts"))
-from weather_art import weather_materials
+from weather_art import weather_materials, winter_paint
 
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
@@ -27,6 +27,8 @@ def create(folder, name, cls, factory):
 def material():
     mat = create("/Game/Art", "M_Sunwell", ue.Material, ue.MaterialFactoryNew())
     edit = ue.MaterialEditingLibrary
+    if "-RefreshWeather" in ue.SystemLibrary.get_command_line():
+        edit.delete_all_material_expressions(mat)
     count = edit.get_num_material_expressions(mat)
     if count == 0:
         tint = edit.create_material_expression(mat, ue.MaterialExpressionVertexColor, -440, 0)
@@ -68,6 +70,7 @@ def material():
         assert not errors, errors
         assert ASSETS.save_loaded_asset(mat, False)
     assert "Radiance" in [str(key) for key in edit.get_vector_parameter_names(mat)]
+    winter_paint(mat, craft_texture("T_Current"))
     return mat
 
 
@@ -284,7 +287,13 @@ def build():
     ue.log("PRISTON_MARKET_SAVED")
 
 
-if "-MarketTownUpgrade" in ue.SystemLibrary.get_command_line():
+if "-MarketSeasons" in ue.SystemLibrary.get_command_line():
+    # Rebuild only weather materials and their references, preserving the level.
+    material()
+    shaders = weather_materials(create, craft_texture, craft_material(), craft_material(True))
+    blueprint("BP_Sunwell", ue.MarketSquare, **shaders)
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-MarketTownUpgrade" in ue.SystemLibrary.get_command_line():
     material()
     blueprint("BP_Sunwell", ue.MarketSquare, **landmarks())
     assert LEVEL.load_level(MAP)

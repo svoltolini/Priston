@@ -1,5 +1,7 @@
 #include "MarketPlay.h"
 #include "TownFigure.h"
+#include "PristonClimate.h"
+#include "Engine/GameInstance.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -18,7 +20,7 @@ void AMarketHUD::DrawHUD()
     const float W=Canvas->SizeX, H=Canvas->SizeY;
     const float Scale = FMath::Max(.45f,FMath::Min(W/1360,H/765));
     const FLinearColor Ink(.010f,.021f,.035f,.93f), Teal(.016f,.13f,.14f,.96f);
-    const FLinearColor Gold(1,.65f,.23f), Ivory(1,.94f,.78f), Pale(.70f,.81f,.78f);
+    const FLinearColor Gold(1,.65f,.23f), Ivory(1,.94f,.78f);
     auto* Font=GEngine->GetMediumFont();
     auto Width = [&](const FString& Text, float Size)
     {
@@ -42,10 +44,30 @@ void AMarketHUD::DrawHUD()
     const float Margin = 24*S;
     DrawRect(Ink,Margin,Margin,211*S,51*S);
     DrawRect(Gold,Margin,Margin,3*S,51*S);
-    Diamond(Margin+26*S,Margin+25*S,11*S);
-    Diamond(Margin+26*S,Margin+25*S,5*S);
-    Label(TEXT("SUNWELL MARKET"),Margin+119*S,Margin+9*S,1.03f,Gold);
-    Label(TEXT("P R I S T O N"),Margin+119*S,Margin+28*S,.75f,Pale);
+    const auto* Calendar=GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar();
+    const float Time=Calendar->Hour;
+    const int Minutes=FMath::FloorToInt(Calendar->Hour*60);
+    const TCHAR* Names[]={TEXT("Spring"),TEXT("Summer"),TEXT("Autumn"),TEXT("Winter")};
+    const FString Date=FString::Printf(TEXT("%s %d   /   %02d:%02d"),Names[int32(Calendar->Season())],
+        Calendar->DayOfSeason(),Minutes/60,Minutes%60);
+    // Match the gilded hands on the belfry, including fractional hours.
+    const FVector2D Pivot(Margin+27*S,Margin+25*S);
+    auto Dial=[&](double Turn,float R)
+    {
+        return Pivot+FVector2D(FMath::Sin(2*UE_DOUBLE_PI*Turn),-FMath::Cos(2*UE_DOUBLE_PI*Turn))*(R*S);
+    };
+    auto Stroke=[&](FVector2D A,FVector2D B,float Size,FLinearColor Color)
+    {
+        DrawLine(A.X,A.Y,B.X,B.Y,Color,S*Size);
+    };
+    for (int K=0;K<48;++K)
+        Stroke(Dial(K/48.,15),Dial((K+1)/48.,15),1.f,Gold);
+    for (int K=0;K<12;++K)
+        Stroke(Dial(K/12.,K%3?13:11),Dial(K/12.,15),1.4f,Gold);
+    Stroke(Pivot,Dial(Time/12.,8),2.2f,Gold);
+    Stroke(Pivot,Dial(Time,11),1.2f,Ivory);
+    Label(TEXT("SUNWELL MARKET"),Margin+123*S,Margin+7*S,1.01f,Gold);
+    Label(Date,Margin+123*S,Margin+26*S,.92f,Ivory);
 
     if (Controller->Route().Num())
     {
@@ -77,7 +99,7 @@ void AMarketHUD::DrawHUD()
         }
         if (GetWorld()->GetTimeSeconds()<18)
         {
-            const FString Hint=TEXT("Click to move     /     A D to orbit     /     W S to tilt     /     Scroll to zoom     /     N time     /     R rain");
+            const FString Hint=TEXT("Click to move     /     A D to orbit     /     W S to tilt     /     Scroll to zoom     /     N time     /     F season     /     R rain or snow");
             float Bar=Width(Hint,1.f)+44*S;
             DrawRect(Ink,(W-Bar)/2,H-60*S,Bar,36*S);
             Label(Hint,W*.5f,H-51*S,1.f,Ivory);

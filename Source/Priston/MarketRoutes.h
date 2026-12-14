@@ -10,6 +10,17 @@ inline FVector Bunting(int Side, double T)
     return FVector(1236+420*T,Side*(1036+1090*T),429-82*FMath::Sin(T*UE_DOUBLE_PI));
 }
 
+// The four projecting arms are fixed to the piers, clear of the bridge deck.
+inline FVector Standard(int Bank, int Side)
+{
+    return FVector(2450+Bank*200,Side*416,357);
+}
+
+inline FVector Crossbar(int Bank, int Side)
+{
+    return FVector(-Bank*.82,Side*.572,0);
+}
+
 inline double Bend(double X)
 {
     return 116.*FMath::Square(FMath::Sin(UE_DOUBLE_PI*FMath::Clamp((-X-1100.)/4120.,0.,1.)));

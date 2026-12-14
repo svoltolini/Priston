@@ -1,5 +1,13 @@
 # Changes
 
+## 0.1.6 · Four seasons on the river
+
+- A 60-minute day and an eight-day year now drive sunlight, clouds, wind, wetness and snowfall. A single local calendar survives map changes and restarts.
+- Spring blossom gives way to summer greenery, copper leaves and snowy winter branches. Snow collects on the highlands, roofs, parapets and paving, then thaws into wet stone.
+- Replaced the fixed shower timer with randomized fair spells and passing storms. Softened rain impacts and lowered the outdoor rain gain by about 7 dB.
+- Added a working four-faced tower clock, a matching HUD watch and blue and ivory standards on the main bridge. Press F to advance a season, N for time and R for rain or winter snow.
+- The packaged tour can simulate a year, verify save continuity and inspect seasonal transitions, accumulation and thaw.
+
 ## 0.1.5 · Wind and water
 
 - Rebuilt the fountain with eight falling streams, spray, foam and spreading rings. Added surface waves, reflections and a flowing current under the bridges.

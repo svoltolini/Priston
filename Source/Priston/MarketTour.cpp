@@ -1,5 +1,8 @@
 #include "MarketPlay.h"
 #include "MarketSquare.h"
+#include "PristonClimate.h"
+#include "Kismet/GameplayStatics.h"
+#include "Engine/GameInstance.h"
 #include "MarketRoutes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/PointLightComponent.h"
@@ -14,6 +17,60 @@
 #include "UnrealClient.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
+
+#if !UE_BUILD_SHIPPING
+namespace
+{
+// Simulate an entire eight-day year with the same runtime solver. Serialize
+// mid-year and compare every subsequent tick without touching the player save.
+bool CheckCalendar()
+{
+    auto* A=NewObject<UPristonCalendar>();
+    A->Start(0,4292,EPristonSeason::Spring,false);
+    UPristonCalendar* B=nullptr;
+    int RainSeconds=0, SnowSeconds=0, Storms=0, LastEnd=0;
+    bool bStorm=false;
+    for (int I=1;I<=28801;++I)
+    {
+        const float OldCloud=A->Cloud;
+        A->Advance(1.f,60.f,true);
+        if (FMath::Abs(A->Cloud-OldCloud)>.021f || A->Hour<0 || A->Hour>=24.) return false;
+        if (I%3600==1)
+        {
+            if (FMath::Abs(A->Hour-1./150.)>.001 || A->DayOfSeason()!=1+(I/3600)%2 ||
+                int32(A->Season())!=(I/7200)%4) return false;
+        }
+        if (A->Rain>0) ++RainSeconds;
+        if (A->Snow>0) ++SnowSeconds;
+        const bool bNow=A->Rain>0 || A->Snow>0;
+        if (bNow && !bStorm)
+        {
+            if (A->Cloud<.68f || I-LastEnd<705 || (A->Snow>0)!=(A->Season()==EPristonSeason::Winter))
+                return false;
+            ++Storms;
+        }
+        if (!bNow && bStorm) LastEnd=I;
+        bStorm=bNow;
+        if (B)
+        {
+            B->Advance(1.f,60.f,true);
+            if (A->Hour!=B->Hour || A->Rain!=B->Rain || A->Snow!=B->Snow ||
+                A->Cover!=B->Cover || A->Wind!=B->Wind || A->Weights!=B->Weights) return false;
+        }
+        if (I==7250)
+        {
+            TArray<uint8> Bytes;
+            if (!UGameplayStatics::SaveGameToMemory(A,Bytes)) return false;
+            B=Cast<UPristonCalendar>(UGameplayStatics::LoadGameFromMemory(Bytes));
+            if (!B) return false;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("PristonTour calendar 3600s/day 8 days, %d storms, rain %ds, snow %ds, save/load matched"),
+        Storms,RainSeconds,SnowSeconds);
+    return RainSeconds>0 && SnowSeconds>0 && RainSeconds+SnowSeconds<5760;
+}
+}
+#endif
 
 // Exercise the controller through real key events, without moving the user's OS cursor.
 void AMarketController::AdvanceTour(float Dt)
@@ -104,6 +161,46 @@ void AMarketController::AdvanceTour(float Dt)
         Elapsed = 0;
         return;
     }
+    if (SeasonStage != INDEX_NONE)
+    {
+        for (FKey K : {EKeys::F,EKeys::R,EKeys::N})
+            if (IsInputKeyDown(K)) Key(K,IE_Released);
+        auto* State=GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar();
+        TActorIterator<AMarketSquare> Town(GetWorld());
+        if (!Town) { Fail(TEXT("missing market")); return; }
+        if (SeasonStage==1 && Elapsed>=1.45f && Elapsed-Dt<1.45f &&
+            (State->Weights.G<.24f || State->Weights.G>.71f))
+            { Fail(TEXT("season did not blend")); return; }
+        if (Elapsed<4) return;
+        if (SeasonStage==0 && (!FMath::IsNearlyEqual(Town->CycleMinutes,60.f) || !CheckCalendar()))
+            { Fail(TEXT("60-minute day, natural year or save/load")); return; }
+        struct FSeasonView { const TCHAR* Name; int Index; bool bSnow; FKey NextKey; };
+        const FSeasonView Views[]={
+            {TEXT("Spring"),0,false,EKeys::F},
+            {TEXT("Summer"),1,false,EKeys::F},
+            {TEXT("Autumn"),2,false,EKeys::F},
+            {TEXT("Winter"),3,false,EKeys::R},
+            {TEXT("Snow"),3,true,EKeys::N},
+            {TEXT("SnowDusk"),3,true,EKeys::N},
+            {TEXT("SnowNight"),3,true,EKeys::R},
+            {TEXT("AfterSnow"),3,false,EKeys::F},
+            {TEXT("Thaw"),0,false,EKeys::Invalid}
+        };
+        const auto& View=Views[SeasonStage];
+        UE_LOG(LogTemp,Display,TEXT("PristonTour %s season=%d hour=%.3f snow=%.3f cover=%.3f wet=%.3f"),
+            View.Name,int32(State->Season()),State->Hour,State->Snow,State->Cover,State->Wet);
+        if (!Town->WeatherReady() || int32(State->Season())!=View.Index || State->Weights.Component(View.Index)<.999f ||
+            FMath::Abs(State->Snow-(View.bSnow?1.f:0.f))>.01f || State->Rain>.001f ||
+            (SeasonStage==3 && State->Cover<.4f) || (View.bSnow && State->Cover<.94f) ||
+            (SeasonStage==6 && State->Hour<22) || (SeasonStage==7 && State->Cover<.96f) ||
+            (SeasonStage==8 && (State->Cover>.01f || State->Wet<.35f)))
+            { Fail(TEXT("season, flurry, settling or thaw")); return; }
+        if (bCapture) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%s.png"),View.Name),true,false);
+        if (++SeasonStage==UE_ARRAY_COUNT(Views)) SeasonStage=INDEX_NONE;
+        else Key(View.NextKey,IE_Pressed);
+        Elapsed=0;
+        return;
+    }
     if (TownView != INDEX_NONE)
     {
         // Let exposure, TAA and shadow cascades settle at each inspection point.
@@ -117,7 +214,8 @@ void AMarketController::AdvanceTour(float Dt)
             {TEXT("District"),{-7010,-3730,8550},{200,0,190},80},
             {TEXT("SunGate"),{-3550,150,484},{-5550,0,622},72},
             {TEXT("Shops"),{270,1320,272},{300,2460,236},77},
-            {TEXT("Belfry"),{-1337,262,457},{-3780,-615,822},69},
+            {TEXT("Belfry"),{-1225,394,517},{-3780,-615,1042},74},
+            {TEXT("Dial"),{-2950,-460,1055},{-3780,-615,1127},52},
             {TEXT("CartLane"),{-1387,2065,407},{-2790,1060,265},79},
             {TEXT("Cathedral"),{976,-408,437},{3950,0,834},76},
             {TEXT("Canal"),{2261,-2314,312},{2540,0,162},75},
@@ -157,6 +255,28 @@ void AMarketController::AdvanceTour(float Dt)
         {
             if (Elapsed < 4) break;
             if (!Guide()) { Fail(TEXT("missing guide")); return; }
+            if (FParse::Param(FCommandLine::Get(),TEXT("ClimateTravel")))
+            {
+                // The standalone test visits the same map twice. Keep only a
+                // weak witness across the teardown of the entire first world.
+                static TWeakObjectPtr<UPristonCalendar> BeforeTravel;
+                static double Departure = 0;
+                auto* State = GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar();
+                if (BeforeTravel.IsExplicitlyNull())
+                {
+                    BeforeTravel = State;
+                    Departure = State->Hour;
+                    while (State->Season()!=EPristonSeason::Winter) State->NextSeason();
+                    State->ToggleShower();
+                    UGameplayStatics::OpenLevel(this,GetWorld()->GetOutermost()->GetFName());
+                    return;
+                }
+                if (BeforeTravel.Get()!=State || State->Season()!=EPristonSeason::Winter ||
+                    State->Snow<.99f || State->Hour<=Departure || State->Hour>Departure+.05)
+                    { Fail(TEXT("calendar reset or advanced twice on travel")); return; }
+                UE_LOG(LogTemp,Display,TEXT("PristonTour map travel retained the calendar %.3f to %.3f snow=%.2f"),
+                    Departure,State->Hour,State->Snow);
+            }
             TActorIterator<AMarketSquare> Square(GetWorld());
             if (!Square || !Square->SunGate || Square->SunGate->GetBounds().BoxExtent.Z < 600)
                 { Fail(TEXT("Sun Gate mesh or scale")); return; }

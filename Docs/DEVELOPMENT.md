@@ -21,7 +21,7 @@ If the compiler is missing, use `xcodebuild -downloadComponent MetalToolchain`. 
 
 MarketSquare.cpp assembles the town, lighting groups and collision. MarketStreets.cpp lays out the blocks and street furniture. MarketArchitecture.cpp places the Blender houses, fits the illuminated panes and trade signs, and builds the walls and towers. MarketQuays.cpp builds the canal, walkable bridges and pottery interior. The pottery roof is attached to the shop sign. Both hide when the local player approaches the doorway and return when the player leaves. Each building has a separate mesh for visibility culling. Facets.h projects centimetre-scale coordinates onto weathered surfaces. TownFigure.cpp animates the temporary cast. MarketPlay.cpp handles local Enhanced Input, navigation and interaction requests. MarketHUD.cpp draws the prompts and dialogue. The guide's range check belongs to the character. A future networked version will need server validation, replication and client testing.
 
-The level, eight static meshes, eight materials, four textures and four Blueprints use Git LFS when versioned. A clean source-only checkout generates them automatically on the first build. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
+The level, eight static meshes, nine materials, four textures and four Blueprints use Git LFS when versioned. A clean source-only checkout generates them automatically on the first build. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
 
 ### Blender buildings and vegetation
 
@@ -34,22 +34,29 @@ Run `./Scripts/mac.sh model` to regenerate the working files in `Saved/Blender`.
 
 BP_Sunwell references the models and materials. The first import embeds each model's distance levels in a single static mesh. To apply later changes, reimport the affected mesh, its two lower levels where applicable and any changed textures in Unreal. Check vertex colours, normals, scale and roof coverage at all distances. Collision uses separate shapes in C++ so individual tiles and timbers stay out of the navigation mesh.
 
-To upgrade a previously generated source-only town from versions 0.1.0 through 0.1.4, save the assets and close the editor before running `./Scripts/mac.sh town`. This compiles the editor target, imports missing art, updates M_Sunwell and BP_Sunwell and resizes the navigation bounds. It leaves existing mesh and texture files in place. LFS checkouts of 0.1.5 already contain these changes.
+To upgrade a previously generated source-only town from versions 0.1.0 through 0.1.4, save the assets and close the editor before running `./Scripts/mac.sh town`. This compiles the editor target, imports missing art, updates M_Sunwell and BP_Sunwell and resizes the navigation bounds. It leaves existing mesh and texture files in place. LFS checkouts of 0.1.5 and later already contain the navigation changes. For a source-only town from 0.1.5, run `./Scripts/mac.sh seasons` instead. It rebuilds the generated materials and updates BP_Sunwell without resaving the level.
 
 ## Streets and weather
 
 `MarketRoutes.h` holds the street plan in centimetres. The signed distance to the edge is negative on the road. Use this function for the edge stones, lamp placement and clearance tests. Keep the towpaths and the ends of the bridge decks free. `MarketHills.cpp` samples a continuous ring of ridges beyond the walls, with snow by height and slope.
 
-`MarketWeather.cpp` shares dynamic material instances between the town meshes. Its weather vector contains rain intensity, residual wetness and wind strength. The second vector holds daylight, twilight and solar altitude. The moving streams, impact rings and pennants update at 45 Hz. The material animates the canal, clouds, raindrops, puddles and foliage. Screen space reflections add highlights from visible objects and lights.
+### Shared calendar
 
-- `T_Current` stores slope in RG, refracted light patterns in B and the cloud field in A. `T_Sett` stores weathered cobble relief in RG, value in B and the pooled water mask in A. Both use 1024 × 1024 linear samples.
-- After backing up any manual material work, use `./Scripts/mac.sh weather` with the editor closed to rebuild the seven generated weather and craft graphs. The command also performs the town upgrade. Regenerate and reimport textures separately when editing the maps.
-- BP_Sunwell exposes **Automatic Showers**. The initial clear period lasts 140 seconds, then 84 seconds of rain alternate with 210 seconds of fair weather. R toggles the current target and starts a new interval. Automatic changes are suspended during tours. `-MarketRain` starts a development session in rain.
-- `MarketSound.cpp` crossfades the bird and shower layers. The local pottery cutaway masks raindrops in the shop and reduces the rain volume.
+`UPristonClimate` is a GameInstance subsystem. It advances once before actors tick in the active, unpaused game world. It holds one `UPristonCalendar` for the play session. Sunwell supplies the initial hour, day length and automatic weather option when it is the first map. Maps without a market actor use the same default 60-minute day. The first visit begins at 15:00 on spring day 1. Two calendar days make a season. Each natural change blends over an in-game hour. The F preview blends over three real seconds.
+
+In standalone play the local save slot `PristonSeasons1` records the calendar, seasonal blend, precipitation, snowpack, wetness, random stream and remaining forecast every minute and on normal shutdown. Play time stops between visits. Editor sessions, automated tours and command-line weather overrides leave this save alone. Multiplayer will need one authority for the clock and forecast.
+
+For new maps, get **Priston Climate** from the Game Instance, then use **Get Calendar**. Read its date, hour, solar altitude, wind and precipitation values. Bind **Apply to Material** to each shared dynamic material instance on the map, passing the sky flag for the sky dome. Place the local lights and precipitation geometry to match the map and set the shelter parameter for covered areas. Map-specific presentation lives in the level. Never create a separate clock or advance time from a level actor.
+
+- A forecast draws 5–12 game hours of fair weather, extended by 32% in summer. Precipitation lasts 36–78 game minutes, plus a gradual fade. Clouds build over the preceding 22 game minutes. Winter produces snow and the other three seasons produce rain. The R preview changes the local weather immediately with a short fade. The next interval is random.
+- `MarketWeather.cpp` shares material instances between meshes. The RGB channels in `Weather` are rain, wetness and wind. `WinterState` carries snowfall, snowpack and cloud cover. `Season` carries the spring, autumn and winter weights, with the balance representing summer. `LightState` holds daylight, twilight and solar altitude. GPU motion drives the flakes, rain, canal and leaves. The streams, rings, clock hands and cloth update at 45 Hz.
+- `T_Current` stores slope in RG, refracted light patterns in B and the cloud field in A. The cloud field breaks up snow cover on roof slopes. `T_Sett` stores cobble relief in RG, value in B and the pooled water mask in A. Both use 1024 × 1024 linear samples.
+- Save manual graph work before running `./Scripts/mac.sh seasons` with the editor closed. The command rebuilds nine generated materials including M_Sunwell. The larger `weather` upgrade also refreshes the town and navigation. Reimport textures separately after editing their generators.
+- BP_Sunwell exposes **Automatic Showers** and **Rain Volume**. The latter defaults to 0.54. The pottery cutaway suppresses precipitation in the shop and reduces rain to 30% of its outdoor level. Snowfall has no rain track. The ambient sound softens in winter.
 
 ## Lighting
 
-The sky light captures the clear atmosphere once, before the visible cloud dome appears. Keep that dome out of reflection captures so the sky light can reach shaded walls in the packaged build. The editor viewport shows the daytime layout. Start play to run the clock. BP_Sunwell exposes **Starting Hour** and **Cycle Minutes** under Town → Lighting. The defaults start each session at 15:00 and advance an hour per real minute. The development build maps **N** to a three-second advance to the next preview time, including across midnight.
+The sky light captures the clear atmosphere once, before the visible cloud dome appears. Keep that dome out of reflection captures so the sky light can reach shaded walls in the packaged build. The editor viewport shows the daytime layout. Start play to run the clock. BP_Sunwell exposes **Starting Hour** and **Cycle Minutes** under Town → Lighting. The defaults start a new calendar at 15:00 and advance one game hour per 150 seconds of play. The development build maps **N** to a three-second advance to the next preview time, including across midnight.
 
 `MarketLighting.cpp` drives the existing movable sun, a second directional light for the moon and the tint of the cached skylight. The directional lights cast shadows. Local lights have short ranges and no shadow maps. One warm light stays on inside the shop during daylight. The height fog starts beyond the immediate play area and takes its colour from the time of day. Torch flames share one dynamic section updated at 30 Hz while lit. Each light has its own phase. Passing showers also bring up the street lights at reduced intensity. The original vertex colors in `M_Sunwell` feed the base color and multiply the **Radiance** parameter for emissive sections. The brightness values assume the project's fixed exposure.
 
@@ -64,10 +71,20 @@ git lfs fsck
 ./Scripts/mac.sh tour
 ./Scripts/mac.sh tour -MarketHour=22
 ./Scripts/mac.sh tour -MarketRain
+./Scripts/mac.sh tour -MarketSnow
+./Scripts/mac.sh tour -MarketSnow -MarketHour=22
 ./Scripts/mac.sh screenshots -MarketCycle -TownViews
+./Scripts/mac.sh screenshots -SeasonCycle
+./Scripts/mac.sh tour -ClimateTravel
 ```
 
-The second tour starts at night and the third in daytime rain. The cycle test starts at 15:00 and presses R twice to check the shower and its drying period. It then presses N four times, checks lamp states and torch flicker, and samples the wind. Seven captures cover the sequence. The optional TownViews pass adds seventeen inspection angles and clicks into and out of the pottery shop to check the sign and roof. Every tour checks the street posts against the road edges and verifies that each new model is placed, uses the craft material and contains all three detail levels. It also validates the scale of the two landmarks, tests a direct crossing on each bridge and checks paths to six destinations. Use the three tours without screenshots for frame timings.
+Use `-MarketRain`, `-MarketSnow`, `-MarketHour=22` or `-MarketSeason=Autumn` for isolated tours. Use `-ClimateSeed=4292` in a normal development run to reproduce a forecast without using the local save.
+
+`-SeasonCycle` checks the real F, R and N inputs, intermediate season blending, winter snowpack, snow after dark, clearing and wet thaw. A separate in-memory test advances 28,801 one-second steps, checking daily rollovers, precipitation spacing, seasonal weather and a save/load midway through the first summer transition. These tests run independently of the player save.
+
+The separate `-ClimateTravel` tour requests a winter shower and reloads the market. It checks that the same calendar survives the world change, snowfall builds and the clock continues once. Run this test on its own with the standard starting conditions.
+
+The lighting cycle test starts at 15:00 and presses R twice to check the shower and its drying period. It then presses N four times, checks lamp states and torch flicker, and samples the wind. Seven captures cover the sequence. The optional TownViews pass adds eighteen inspection angles and clicks into and out of the pottery shop to check the sign and roof. Every tour checks the street posts against the road edges and verifies that each new model is placed, uses the craft material and contains all three detail levels. It also validates the scale of the two landmarks, tests a direct crossing on each bridge and checks paths to six destinations. Use tours without screenshots for frame timings.
 
 The package command stages a Development build, verifies the Apple Silicon slice, signature and game archives, and copies the signed bundle to Builds/Mac. The export command repeats the copy using the latest successful stage.
 
@@ -88,7 +105,19 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.5 | 15:00 clear | 8.33 ms | 8.43 ms | 120.0 |
 | 0.1.5 | 15:00 rain | 8.33 ms | 8.43 ms | 120.0 |
 | 0.1.5 | 22:00 clear | 8.33 ms | 8.43 ms | 120.0 |
+| 0.1.6 | 15:00 clear | 8.35 ms | 8.92 ms | 119.8 |
+| 0.1.6 | 15:00 rain | 8.33 ms | 9.26 ms | 120.0 |
+| 0.1.6 | 15:00 snow | 8.36 ms | 9.15 ms | 119.6 |
+| 0.1.6 | 22:00 snow | 8.33 ms | 8.50 ms | 120.0 |
 
 All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
 
 The separate 0.1.5 capture run checked 52 lamp and torch posts, all three bridge crossings and all five house designs at three levels of detail. The sampled torch intensity ranged from 69,800 to 79,682 around a nominal 75,200. Rain stopped before the pavement dried, and all 27 images were 2560 × 1440.
+
+### Seasonal checks in 0.1.6
+
+The packaged simulation with seed 4292 produced 19 weather events over eight game days. Precipitation was present for 2,200 seconds of rain and 745 seconds of snow, about 10.2% of the simulated play time. The loaded forecast matched the uninterrupted run through the next spring. Other seeds produce different intervals.
+
+The rain layer uses a gain of 0.54 outdoors, down from 1.22. The gain change alone is about −7.1 dB. An offline comparison of the 19-second procedural rain loops at full intensity with the default town seed gave about −9.4 dB RMS including the softer impacts. This measures the rain layer before mixing with other sounds.
+
+The 0.1.6 map-travel tour reloaded MarketSquare during the change to winter. The same calendar continued from 15.027 to 15.053 decimal hours over the four seconds after travel, with full snowfall. The winter shop tour confirmed both roof states and a sheltered interior. All four timed walks met the 16.67 ms budget at the 95th percentile.

@@ -23,14 +23,16 @@ class Surface:
             return self.inputs[name]
         y = 200*len(self.inputs)
         types = dict(Coord="TextureCoordinate", Pigment="VertexColor", Seconds="Time",
-                     Eye="CameraVectorWS", Position="WorldPosition", CameraPos="CameraPositionWS")
+                     Eye="CameraVectorWS", Position="WorldPosition", CameraPos="CameraPositionWS",
+                     SurfaceNormal="PixelNormalWS")
         if name in types:
             node = self.node(types[name], -1370, y)
         elif name == "Atlas":
             node = self.node("TextureObject", -1370, y, texture=self.texture,
                              sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_MASKS)
         else:
-            defaults = dict(Weather=(0,0,.42), LightState=(1,0,.7), Bearing=(-.7,-.7,0))
+            defaults = dict(Weather=(0,0,.42), LightState=(1,0,.7), Bearing=(-.7,-.7,1.134),
+                            Season=(0,0,0), WinterState=(0,0,0), Shelter=(0,0,0))
             node = self.node("VectorParameter", -1370, y, parameter_name=name, group="Sky",
                              default_value=ue.LinearColor(*defaults[name],1))
         self.inputs[name] = node
@@ -50,7 +52,7 @@ class Surface:
         for name in names.split():
             # The roughness input of the imported craft graph is the texture's
             # alpha output. Its first output would instead be the RGB channels.
-            channel = "A" if name=="Grain" else ""
+            channel = "A" if name in ("Grain", "Mask") else ""
             assert edit.connect_material_expressions(self.source(name), channel, n, name), name
         assert edit.connect_material_property(n, "", getattr(ue.MaterialProperty, "MP_"+prop)), prop
 
@@ -97,10 +99,11 @@ return normalize(float3(n,1));
 """)
     g.output("ROUGHNESS",1,"Weather","return .135+.075*Weather.x;")
     g.output("SPECULAR",1,"Weather","return .43;")
-    g.output("BASE_COLOR",3,"Pigment Coord Seconds Atlas",waves+"""
+    g.output("BASE_COLOR",3,"Pigment Coord Seconds Atlas Season",waves+"""
 float light = a.b*b.b*2.4 + .5*(a.b+b.b);
 float foam = surge * saturate((.19+ring*.14+light)*1.08);
-return lerp(Pigment.rgb*(.62+.36*a.a+.38*light),float3(.61,.86,.85),foam);
+float3 water = Pigment.rgb * lerp(float3(.86,1,1.15),float3(.72,1.03,1.32),Season.z);
+return lerp(water*(.62+.36*a.a+.38*light),float3(.61,.86,.85),foam);
 """)
     g.output("EMISSIVE_COLOR",3,"Coord Seconds Eye Weather LightState Atlas",waves+"""
 float3 n = normalize(float3(slope,1));
@@ -134,13 +137,18 @@ float4 worn = Texture2DSample(Atlas,AtlasSampler,Coord*.0043);
 float4 stain = Texture2DSample(Atlas,AtlasSampler,Coord.yx*.00137);
 float pool = Weather.y*smoothstep(.52,.78,stain.a+.19*(worn.a-.5));
 """
-    g.output("BASE_COLOR",3,"Coord Atlas Weather Pigment",stone+"""
+    g.output("BASE_COLOR",3,"Coord Atlas Weather Pigment WinterState SurfaceNormal",stone+"""
 float moss = smoothstep(.65,.84,stain.a+.13*worn.a);
 float3 tint = lerp(Pigment.rgb,Pigment.rgb*float3(.63,.86,.52),.53*moss);
-return tint*(worn.b*1.64)*(.81+stain.b*.31)*(1-.39*Weather.y-.21*pool);
+float3 bare=tint*(worn.b*1.64)*(.81+stain.b*.31)*(1-.39*Weather.y-.21*pool);
+float dust = WinterState.y + (stain.a-.5)*.62 + (worn.b-.5)*.36;
+// High-traffic stones stay visible through the snow.
+float tread = smoothstep(.20,.44,Pigment.r);
+float frost = smoothstep(.12,.88,dust-.32*tread)*smoothstep(.4,.82,SurfaceNormal.z)*saturate(WinterState.y*6.);
+return lerp(bare,float3(.67,.78,.90)*(.81+.31*worn.b),frost);
 """)
-    g.output("NORMAL",3,"Coord Seconds Weather Atlas",stone+drops+"""
-float2 n=(worn.rg-.5)*(.72-pool*.55)+strike*.45;
+    g.output("NORMAL",3,"Coord Seconds Weather Atlas WinterState",stone+drops+"""
+float2 n=(worn.rg-.5)*(.72-pool*.55-.29*WinterState.y)+strike*.45;
 return normalize(float3(n,1));
 """)
     g.output("ROUGHNESS",1,"Coord Atlas Weather",stone+"""
@@ -153,11 +161,11 @@ return lerp(float3(65,134,212),float3(3380,4550,5470),LightState.x)*
 """)
 
 def sky(g):
-    g.output("EMISSIVE_COLOR",3,"Eye Seconds Atlas LightState Weather Bearing", """
+    g.output("EMISSIVE_COLOR",3,"Eye Seconds Atlas LightState WinterState Bearing", """
 float3 look = -Eye.xyz;
 float h=saturate(look.z);
-float day=LightState.x, gold=LightState.y, rain=Weather.x;
-float3 lightDir=normalize(float3(Bearing.xy*cos(LightState.z*1.134),sin(LightState.z*1.134)));
+float day=LightState.x, gold=LightState.y, rain=WinterState.z;
+float3 lightDir=normalize(float3(Bearing.xy*cos(LightState.z*Bearing.z),sin(LightState.z*Bearing.z)));
 float halo=saturate(dot(look,lightDir));
 float2 uv=look.xy/(.24+h)*float2(.29,.47);
 uv += float2(-.003,-.001)*Seconds;
@@ -172,6 +180,7 @@ float3 air=lerp(horizon,zenith,smoothstep(.01,.64,h));
 float3 cumulus=lerp(float3(172,225,412),float3(24500,27700,29300),day);
 cumulus=lerp(cumulus,float3(22100,8400,3250)*(.41+.73*halo),gold);
 float3 storm=lerp(float3(82,131,233),float3(5900,7690,8780),day);
+storm=lerp(storm,storm*float3(1.28,1.23,1.19),WinterState.x);
 cumulus=lerp(cumulus,storm,rain)*(.27+cloud);
 float3 skycolor=lerp(air,cumulus,mask*.89);
 skycolor+=float3(1,.68,.39)*(pow(halo,23.)*9100+smoothstep(.99976,.9999,halo)*165000)*(1-.83*mask)*(1-rain);
@@ -194,10 +203,59 @@ return float3(drift, -fall);
     g.output("EMISSIVE_COLOR",3,"LightState Pigment", """
 return lerp(float3(900,1550,2320),float3(22400,28900,35000),LightState.x)*(.52+Pigment.r*.6);
 """)
-    g.output("OPACITY",1,"Weather Pigment Position CameraPos", """
-float inside=(1-step(501.,abs(Position.x-300)))*(1-step(414.,abs(Position.y-2470)));
+    g.output("OPACITY",1,"Weather Pigment Position CameraPos Shelter", """
+float inside = (1-step(Shelter.z,abs(Position.x-Shelter.x)))*(1-step(Shelter.z*.84,abs(Position.y-Shelter.y)));
 return Weather.x*(.074+.36*Pigment.b)*smoothstep(0.,80.,Position.z)*smoothstep(86.,370.,length(CameraPos.xyz-Position.xyz))*(1-inside);
 """)
+
+
+def snow(g):
+    # Keep phase and fall speed constant across each quad. Sway and downwind
+    # travel are continuous even when the player rotates through the flurry.
+    g.output("WORLD_POSITION_OFFSET",3,"Coord Seconds Weather Pigment CameraPos Position", """
+float2 corner=Pigment.rg-.5;
+float3 center=Position.xyz-float3(corner,0.);
+float t=frac(Coord.y+Seconds*(.047+.052*Coord.x));
+float p=Seconds*(.94+Coord.x)+Coord.y*63.;
+float2 breeze=float2(1.,.41)*(t-.66)*Weather.z*530.;
+float2 sway=float2(34.*sin(p),25.*cos(1.31*p));
+float3 delta=float3(breeze+sway,-2040.*t);
+float3 eye=normalize(CameraPos.xyz-center-delta);
+float3 right=normalize(cross(eye,float3(0.,0.,1.))+float3(.0001,0.,0.));
+float3 up=cross(right,eye);
+float diameter=3.0+5.1*Pigment.b*Pigment.b;
+return delta+(right*corner.x+up*corner.y)*diameter-float3(corner,0.);
+""")
+    g.output("EMISSIVE_COLOR",3,"LightState Pigment", """
+float3 snowLight=lerp(float3(4900,6270,8060),float3(25600,30300,35500),LightState.x);
+return snowLight*(.8+.2*Pigment.b);
+""")
+    g.output("OPACITY",1,"Pigment Position CameraPos WinterState Shelter", """
+float d=length(CameraPos.xyz-Position.xyz);
+float outside=step(Shelter.z,abs(Position.x-Shelter.x))+step(Shelter.z*.84,abs(Position.y-Shelter.y));
+float flake=1.-smoothstep(.11,.49,length(Pigment.rg-.5));
+return flake*WinterState.x*saturate(outside)*smoothstep(0.,56.,Position.z)*
+       smoothstep(165.,375.,d)*(1.-smoothstep(1650.,4200.,d))*.93;
+""")
+
+
+def winter_paint(mat, noise):
+    # The base graph includes the town's stone grain and emissive window tint.
+    # Wrap its colour exactly once. Pre-existing unbound instances stay dry.
+    if "WinterState" in [str(k) for k in edit.get_vector_parameter_names(mat)]:
+        return
+    g = Surface(mat, noise)
+    g.inputs["Dry"] = edit.get_material_property_input_node(mat,ue.MaterialProperty.MP_BASE_COLOR)
+    g.output("BASE_COLOR",3,"Dry SurfaceNormal WinterState Position Season Atlas", """
+float2 ground=Position.xy+Position.z*float2(.47,.21);
+float edge=(Texture2DSample(Atlas,AtlasSampler,ground*.00117).a-.5)*.33;
+float up=smoothstep(.15,.68,SurfaceNormal.z+edge);
+float alpine=smoothstep(7600.,12800.,length(Position.xy))*smoothstep(240.,2050.,Position.z);
+float drift=saturate(WinterState.y+.44*alpine*Season.z);
+float coverage=smoothstep(.015,.83,drift*(.96+edge))*up;
+return lerp(Dry.rgb,float3(.71,.8,.92)*(.85+.23*saturate(Dry.r)),coverage);
+""")
+    g.finish()
 
 
 def weather_materials(create, texture, timber, leaves):
@@ -206,18 +264,18 @@ def weather_materials(create, texture, timber, leaves):
     mats = {}
     for key, name, fn, tex in (("river_paint","River",river,swell),("spray_paint","Spray",spray,None),
                                ("cobbles","Cobbles",cobbles,rock),("sky_paint","Sky",sky,swell),
-                               ("rain_paint","Rain",shower,None)):
+                               ("rain_paint","Rain",shower,None),("snow_paint","Snow",snow,None)):
         mat = create("/Game/Art","M_"+name,ue.Material,ue.MaterialFactoryNew())
         mats[key] = mat
         if edit.get_num_material_expressions(mat) and "-RefreshWeather" not in ue.SystemLibrary.get_command_line():
             continue
         edit.delete_all_material_expressions(mat)
-        if fn in (sky, shower, spray):
+        if fn in (sky, shower, snow, spray):
             mat.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_UNLIT)
             mat.set_editor_property("two_sided", True)
         if fn == sky:
             mat.set_editor_property("is_sky", True)
-        elif fn in (shower, spray):
+        elif fn in (shower, snow, spray):
             mat.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
         graph = Surface(mat,tex)
         fn(graph)
@@ -232,17 +290,39 @@ float freeTip=1-Coord.y;
 float motion=Weather.z*(breeze*(.28+.72*freeTip)+freeTip*.37*sin(Seconds*6.+phase*5.));
 return float3(11,5,3)*motion;
 """)
+        foliage.inputs["Leaf"] = edit.get_material_property_input_node(leaves,ue.MaterialProperty.MP_BASE_COLOR)
+        foliage.inputs["Mask"] = edit.get_material_property_input_node(leaves,ue.MaterialProperty.MP_OPACITY_MASK)
+        foliage.output("BASE_COLOR",3,"Leaf Position Season WinterState", """
+float patch=.5+.23*sin(Position.x*.013+Position.z*.017)+.27*cos(Position.y*.019-Position.z*.012);
+float luma=Leaf.g;
+float3 flowers=lerp(float3(1.04,.29,.50),float3(1.,.72,.63),patch);
+float3 bud=lerp(Leaf.rgb*float3(1.11,1.32,.9),flowers*(.29+luma),smoothstep(.69,.88,patch));
+float3 fall=lerp(float3(.58,.063,.014),float3(1.12,.64,.052),patch)*(.20+2.15*luma);
+float3 branch=lerp(float3(.16,.105,.064),float3(.73,.84,.95),saturate(WinterState.y+patch-.24));
+float3 summer=Leaf.rgb*float3(.80,1.14,1.);
+return summer*(1.-Season.x-Season.y-Season.z)+bud*Season.x+fall*Season.y+branch*Season.z;
+""")
+        foliage.output("OPACITY_MASK",1,"Mask Pigment Season Coord", """
+float seed=frac(Pigment.g*7.5+.32*Coord.x+.13*Coord.y);
+float shed=smoothstep(.12,.99,Season.z);
+return Mask.x*(1.-smoothstep(1.-.94*shed,1.12-.94*shed,seed));
+""")
         foliage.finish()
     if "Weather" not in [str(k) for k in edit.get_vector_parameter_names(timber)]:
-        house = Surface(timber)
+        house = Surface(timber, swell)
         house.inputs["Dry"] = edit.get_material_property_input_node(timber,ue.MaterialProperty.MP_BASE_COLOR)
         house.inputs["Grain"] = edit.get_material_property_input_node(timber,ue.MaterialProperty.MP_ROUGHNESS)
-        house.output("BASE_COLOR",3,"Dry Coord Weather Position", """
+        house.output("BASE_COLOR",3,"Dry Coord Weather Position SurfaceNormal WinterState Atlas", """
 float rain=Weather.y;
 float plaster=step(.5,Coord.y)*(1-step(.5,Coord.x));
 float soot=1-.36*exp(-max(0.,Position.z)*.016);
 float3 wash=lerp(float3(1,1,1),float3(.89,.94,1),plaster);
-return Dry.rgb*wash*soot*(1-.21*rain);
+float3 base=Dry.rgb*wash*soot*(1-.21*rain);
+float2 roofUV=Position.xy*.0026+Position.z*float2(.00063,.00027);
+float patch=(Texture2DSample(Atlas,AtlasSampler,roofUV).a-.5)*.40;
+float facing=smoothstep(.22,.62,SurfaceNormal.z+patch);
+float pack=smoothstep(.04,.79,WinterState.y*(1.+patch))*facing*smoothstep(80.,210.,Position.z);
+return lerp(base,float3(.68,.77,.89)*(.84+.3*Dry.r),pack);
 """)
         house.output("ROUGHNESS",1,"Grain Weather Coord", """
 return max(.17,Grain.x-Weather.y*(.21+.29*step(.5,Coord.y)*step(.5,Coord.x)));

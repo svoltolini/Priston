@@ -51,6 +51,7 @@ private:
     void Cancel();
     void PreviewLighting();
     void PreviewRain();
+    void PreviewSeason();
     void GoTo(FVector Target, bool bMeet);
     void UpdateTravel(float Dt);
     void AdvanceTour(float Dt);
@@ -58,6 +59,7 @@ private:
     bool bCapture = false;
     TOptional<FVector2D> TestCursor;
     int32 Stage = 0;
+    int32 SeasonStage = INDEX_NONE;
     int32 LightingStage = INDEX_NONE;
     float FlameLow = MAX_flt, FlameHigh = 0;
     float GustLow = MAX_flt, GustHigh = 0;

@@ -10,6 +10,7 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | 0.1.3 | Cross the canal to the cathedral, visit the pottery shop and look around with WASD |
 | 0.1.4 | Walk past timber galleries and tiled roofs along the tree-lined market streets |
 | 0.1.5 | Follow the torchlit roads, watch the fountain and experience wind, showers and clear skies |
+| 0.1.6 | Follow a shared calendar through blossom, warm summer evenings, autumn colour and falling snow |
 | 0.2.0 | Connect two local clients to a host, replicate movement and validate interaction range on the server |
 | 0.3.0 | Replace the prototype figures with original characters and animation |
 | 0.4.0 | Leave the town gate for a wilderness encounter |

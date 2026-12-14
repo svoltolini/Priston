@@ -6,6 +6,7 @@
 
 namespace MarketArt { struct FFacets; }
 class UProceduralMeshComponent;
+class UPristonCalendar;
 class USoundWaveProcedural;
 class UPointLightComponent;
 class UDirectionalLightComponent;
@@ -79,6 +80,10 @@ public:
     TObjectPtr<UMaterialInterface> RainPaint;
     UPROPERTY(EditAnywhere, Category="Town|Weather")
     bool bAutomaticShowers = true;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Weather")
+    TObjectPtr<UMaterialInterface> SnowPaint;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Weather", meta=(ClampMin="0",ClampMax="1"))
+    float RainVolume = .54f;
     UPROPERTY(Transient, DuplicateTransient)
     TObjectPtr<UProceduralMeshComponent> ShopRoof;
     static FVector PotteryOrigin() { return FVector(300,2470,0); }
@@ -92,10 +97,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0",ClampMax="24"))
     float StartingHour = 15.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0.5"))
-    float CycleMinutes = 24.f;
+    float CycleMinutes = 60.f;
 
-    void PreviewNextLight();
-    void ToggleRain();
+    void AddDial(FTransform Origin);
     float RainAmount() const { return Rain; }
     float WindStrength() const { return Wind; }
     float Wetness() const { return Wet; }
@@ -115,8 +119,12 @@ private:
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Bunting;
     void BuildWeather(MarketArt::FFacets& Waterways, bool bPlay);
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Jets;
-    float Rain=0, RainGoal=0, Wet=0, Wind=0, JetInterval=0, WeatherTime=0;
-    float NextChange=140;
+    float Rain=0, Wet=0, Wind=0, JetInterval=0, WeatherTime=0;
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UPristonCalendar> Calendar;
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Flurries;
+    TArray<FTransform> Dials;
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Hands;
+    void UpdateDials();
     UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Climate;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Showers;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<USoundWaveProcedural> Downpour;
@@ -125,8 +133,6 @@ private:
     void AdvanceLighting(float Dt);
     void UpdateFires(float Strength);
     double LocalHour = 0;
-    double PreviewStart = 0, PreviewSpan = 0;
-    float PreviewElapsed = 0;
     float FireTime = 0, FireInterval = 0;
     TWeakObjectPtr<UDirectionalLightComponent> Sun, Moon;
     TWeakObjectPtr<USkyLightComponent> Sky;

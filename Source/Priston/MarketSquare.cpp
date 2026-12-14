@@ -156,7 +156,7 @@ UProceduralMeshComponent* FMarketBuilder::Flush(UMaterialInterface* Surface)
     auto* Mesh = NewObject<UProceduralMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
     Mesh->SetupAttachment(Owner.GetRootComponent());
     Mesh->SetMobility(EComponentMobility::Static);
-    Town.Upload(Mesh,Surface ? Surface : Owner.Paint.Get(),true,true);
+    Town.Upload(Mesh,Surface ? Surface : Owner.ClimateMaterial(Owner.Paint),true,true);
     Mesh->RegisterComponent();
     Town = FFacets();
     return Mesh;

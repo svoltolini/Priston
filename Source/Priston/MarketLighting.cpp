@@ -1,5 +1,7 @@
 #include "MarketSquare.h"
 #include "Facets.h"
+#include "PristonClimate.h"
+#include "Engine/GameInstance.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -92,77 +94,45 @@ void AMarketSquare::StartLighting()
         Site.Component = Point;
     }
 
-    LocalHour = StartingHour;
-#if !UE_BUILD_SHIPPING
-    float OverrideHour;
-    if (FParse::Param(FCommandLine::Get(),TEXT("MarketCycle")))
-    {
-        LocalHour = 15;
-        CycleMinutes = 24;
-    }
-    else if (FParse::Value(FCommandLine::Get(),TEXT("MarketHour="),OverrideHour) && FMath::IsFinite(OverrideHour))
-        LocalHour = FMath::Clamp(OverrideHour,0.f,24.f);
-#endif
-#if !UE_BUILD_SHIPPING
-    if (FParse::Param(FCommandLine::Get(),TEXT("MarketRain"))) RainGoal=Rain=Wet=1;
-    if (FParse::Param(FCommandLine::Get(),TEXT("PristonTour"))) bAutomaticShowers=false;
-#endif
+    auto* ClimateSystem = GetGameInstance()->GetSubsystem<UPristonClimate>();
+    ClimateSystem->StartOnce(StartingHour,CycleMinutes,bAutomaticShowers);
+    Calendar = ClimateSystem->GetCalendar();
     AdvanceLighting(0);
     UE_LOG(LogTemp,Display,TEXT("Sunwell lighting hour=%.2f cycle=%.1f min fixtures=%d sun=%d sky=%d"),
         LocalHour,CycleMinutes,Lights.Num(),int(Sun.IsValid()),int(Sky.IsValid()));
 }
 
-void AMarketSquare::PreviewNextLight()
-{
-    if (PreviewSpan > 0) return;
-    PreviewStart = LocalHour;
-    PreviewElapsed = 0;
-    for (double Target : {6.75,12.,17.25,22.,30.75})
-    {
-        if (Target > LocalHour + .1)
-        {
-            PreviewSpan = Target - LocalHour;
-            break;
-        }
-    }
-}
-
 void AMarketSquare::AdvanceLighting(float Dt)
 {
-    if (PreviewSpan > 0)
-    {
-        PreviewElapsed += Dt;
-        const float Blend = Fade(0,3,PreviewElapsed);
-        LocalHour = PreviewStart + PreviewSpan * Blend;
-        if (Blend >= 1) PreviewSpan = 0;
-    }
-    else LocalHour += 24. * Dt / (60. * FMath::Max(.5f,CycleMinutes));
-    LocalHour = FMath::Fmod(LocalHour,24.);
-
+    LocalHour = Calendar->Hour;
+    const float Overcast = Calendar->Cloud;
+    const float Winter = Calendar->Weights.A;
+    const float Harvest = Calendar->Weights.B;
     AdvanceWeather(Dt);
     JetInterval+=Dt;
     if (JetInterval>=1.f/45.f)
     {
+        UpdateDials();
         UpdateJets();
         UpdateBunting();
         JetInterval=FMath::Fmod(JetInterval,1.f/45.f);
     }
-    // Positive over the horizon from 06:00 to 18:00. The remaining blue
-    // ambient light keeps paths and characters readable in deep shadow.
-    const float Altitude = FMath::Cos((LocalHour-12.) * UE_DOUBLE_PI / 12.);
+    const float Altitude = Calendar->SolarAltitude();
+    const float Arc = Calendar->SolarArc();
     const float Day = Fade(-.14f,.44f,Altitude);
     const float Dusk = 1-Fade(-.06f,.4f,Altitude);
     const float Azimuth = 8.f + 15.f*(LocalHour-12.);
     if (Sun.IsValid())
     {
-        Sun->SetWorldRotation(FRotator(-65*Altitude,Azimuth,0));
-        Sun->SetIntensity(85000 * (1-.91f*Rain) * Fade(-.02f,.38f,Altitude));
-        Sun->SetLightColor(FMath::Lerp(FMath::Lerp(Dye(0xffa359),Dye(0xffeed7),Fade(.03f,.68f,Altitude)),Dye(0xa2c0dc),Rain));
+        Sun->SetWorldRotation(FRotator(-Arc*Altitude,Azimuth,0));
+        Sun->SetIntensity(85000 * (1-.91f*Overcast) * (1-.23f*Winter) * Fade(-.02f,.38f,Altitude));
+        const C Noon = FMath::Lerp(FMath::Lerp(Dye(0xffeed7),Dye(0xffd4a1),Harvest),Dye(0xfff3e7),Winter);
+        Sun->SetLightColor(FMath::Lerp(FMath::Lerp(Dye(0xffa359),Noon,Fade(.03f,.68f,Altitude)),Dye(0xa2c0dc),Overcast));
     }
     if (Moon.IsValid())
     {
         Moon->SetWorldRotation(FRotator(58*Altitude,Azimuth+180,0));
-        Moon->SetIntensity(12300*(1-.61f*Rain)*(1-Fade(-.32f,.08f,Altitude)));
+        Moon->SetIntensity(12300*(1-.61f*Overcast)*(1-Fade(-.32f,.08f,Altitude)));
     }
     if (Sky.IsValid())
     {
@@ -171,20 +141,20 @@ void AMarketSquare::AdvanceLighting(float Dt)
         const float Twilight = Fade(-.16f,.14f,Altitude)*(1-Fade(.22f,.55f,Altitude));
         const bool Morning = LocalHour < 12;
         const C Horizon = Morning ? Dye(0xebdcff) : Dye(0xffbb90);
-        const C Ambient = FMath::Lerp(Dye(0x98baff),C::White,Day);
-        Sky->SetIntensity(FMath::Lerp(.94f,1.56f,Day) + Rain*Day*.37f + Twilight*(Morning ? 1.1f : 2.1f));
-        Sky->SetLightColor(FMath::Lerp(FMath::Lerp(Ambient,Horizon,Twilight),Dye(0xb5cae2),Rain));
+        const C Ambient = FMath::Lerp(Dye(0x98baff),FMath::Lerp(C::White,Dye(0xc0d6ff),Winter),Day);
+        Sky->SetIntensity(FMath::Lerp(.94f,1.56f,Day) + Overcast*Day*.37f + Twilight*(Morning ? 1.1f : 2.1f));
+        Sky->SetLightColor(FMath::Lerp(FMath::Lerp(Ambient,Horizon,Twilight),Dye(0xb5cae2),Overcast));
     }
     if (Haze.IsValid())
     {
         const float Sunset=Fade(-.18f,.08f,Altitude)*(1-Fade(.14f,.45f,Altitude));
         const C Airlight=FMath::Lerp(C(114,240,530),C(5810,7230,8250),Day);
         Haze->SetFogInscatteringColor(FMath::Lerp(FMath::Lerp(Airlight,C(6230,2430,1270),Sunset),
-            FMath::Lerp(C(82,139,230),C(3110,4200,5600),Day),Rain));
-        Haze->SetFogDensity(.029f+Rain*.062f);
-        Haze->SetStartDistance(1920-1180*Rain);
+            FMath::Lerp(C(82,139,230),C(3110,4200,5600),Day),Overcast));
+        Haze->SetFogDensity(.029f+Overcast*(.062f+.034f*Winter));
+        Haze->SetStartDistance(1920-1180*Overcast);
     }
-    const float Lit=FMath::Max(Dusk,Rain*.33f);
+    const float Lit=FMath::Max(Dusk,Overcast*(.33f+.25f*Winter));
     if (Bloom.IsValid()) Bloom->BlendWeight = Lit;
 
     // Fixed exposure in the market. Radiance multiplies the linear vertex tint.
@@ -269,4 +239,40 @@ void AMarketSquare::UpdateFires(float Strength)
     }
     else
         Flames->UpdateMeshSection_LinearColor(0,Fire.Points,Fire.Normals,{},Fire.Colors,{},false);
+}
+
+void AMarketSquare::AddDial(FTransform Origin)
+{
+    Dials.Add(Origin);
+}
+
+void AMarketSquare::UpdateDials()
+{
+    if (Dials.IsEmpty()) return;
+    FFacets Motion;
+    for (const auto& Dial : Dials)
+    {
+        Motion.Frame=Dial;
+        for (bool bMinute : {false,true})
+        {
+            const V Center(bMinute ? -17 : -12,0,0);
+            const V Axis=V::UpVector.RotateAngleAxis(-LocalHour*(bMinute ? 360. : 30.),V::ForwardVector);
+            const C Enamel=Dye(bMinute ? 0xffedc4 : 0xffb843);
+            const V Tip=Center+Axis*(bMinute ? 105 : 72);
+            Motion.Beam(Center-Axis*17,Tip,bMinute ? 5 : 9,Enamel);
+            Motion.Gem(Tip-Axis*10,V(5,8,8),Enamel,6);
+        }
+        Motion.Gem(V(-21,0,0),V(8,12,12),Dye(0xeeb053),8);
+    }
+    if (!Hands)
+    {
+        Hands=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient|RF_DuplicateTransient);
+        Hands->SetupAttachment(GetRootComponent());
+        Hands->SetMobility(EComponentMobility::Movable);
+        auto* Gilt=UMaterialInstanceDynamic::Create(Paint,this);
+        Gilt->SetVectorParameterValue(TEXT("Radiance"),C(8400,5500,1800));
+        Motion.Upload(Hands,Gilt,false);
+        Hands->RegisterComponent();
+    }
+    else Hands->UpdateMeshSection_LinearColor(0,Motion.Points,Motion.Normals,{},Motion.Colors,{},false);
 }

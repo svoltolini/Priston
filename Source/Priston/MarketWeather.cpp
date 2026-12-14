@@ -1,5 +1,6 @@
 #include "MarketSquare.h"
 #include "Facets.h"
+#include "PristonClimate.h"
 #include "MarketRoutes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
@@ -9,39 +10,30 @@ UMaterialInstanceDynamic* AMarketSquare::ClimateMaterial(UMaterialInterface* Par
     for (const auto& Instance : Climate)
         if (Instance->Parent==Parent) return Instance;
     auto* Instance=UMaterialInstanceDynamic::Create(Parent,this);
+    if (Parent==SnowPaint || Parent==RainPaint)
+    {
+        const FVector Shop=GetActorTransform().TransformPosition(PotteryOrigin());
+        Instance->SetVectorParameterValue(TEXT("Shelter"),FLinearColor(Shop.X,Shop.Y,501.f));
+    }
     Climate.Add(Instance);
     return Instance;
 }
 
-void AMarketSquare::ToggleRain()
-{
-    RainGoal=1-RainGoal;
-    NextChange=WeatherTime+(RainGoal>0 ? 84.f : 210.f);
-}
-
 bool AMarketSquare::WeatherReady() const
 {
-    return Showers && Ripples && Jets && Climate.Num()>=7 && Showers->IsVisible()==(Rain>.001f);
+    return Showers && Flurries && Calendar && Ripples && Jets && Hands && Climate.Num()>=9 &&
+        Showers->IsVisible()==(Rain>.001f) && Flurries->IsVisible()==(Calendar->Snow>.001f);
 }
 
 void AMarketSquare::AdvanceWeather(float Dt)
 {
     WeatherTime+=Dt;
-    if (bAutomaticShowers && WeatherTime>=NextChange) ToggleRain();
-    Rain=FMath::FInterpConstantTo(Rain,RainGoal,Dt,.36f);
-    Wet=FMath::FInterpConstantTo(Wet,Rain,Dt,Rain>Wet ? .29f : .052f);
-    Wind=(.46f+Rain*.83f)*(.92f+.23f*FMath::Sin(.84f*WeatherTime)+.12f*FMath::Sin(1.71f*WeatherTime));
-    const float Alt=FMath::Cos((LocalHour-12)*UE_DOUBLE_PI/12);
-    const float Day=FMath::SmoothStep(-.14f,.44f,Alt);
-    const float Gold=FMath::SmoothStep(-.19f,.085f,Alt)*(1-FMath::SmoothStep(.18f,.52f,Alt));
-    const float Azimuth=FMath::DegreesToRadians(188.f+15.f*(LocalHour-12));
+    Rain=Calendar->Rain;
+    Wet=Calendar->Wet;
+    Wind=Calendar->Wind;
     for (const auto& Instance : Climate)
-    {
-        Instance->SetVectorParameterValue(TEXT("Weather"),FLinearColor(Rain,Wet,Wind));
-        Instance->SetVectorParameterValue(TEXT("LightState"),FLinearColor(Day,Gold,Alt));
-        if (Instance->Parent==SkyPaint)
-            Instance->SetVectorParameterValue(TEXT("Bearing"),FLinearColor(FMath::Cos(Azimuth),FMath::Sin(Azimuth),0));
-    }
+        Calendar->ApplyToMaterial(Instance,Instance->Parent==SkyPaint);
+    if (Flurries && Flurries->IsVisible()!=(Calendar->Snow>.001f)) Flurries->SetVisibility(Calendar->Snow>.001f);
     if (Showers && Showers->IsVisible()!=(Rain>.001f)) Showers->SetVisibility(Rain>.001f);
 }
 
@@ -91,7 +83,7 @@ void AMarketSquare::BuildWeather(FFacets& Waterways, bool bPlay)
     TArray<FVector2D> UVs;
     for(int I=0;I<42200;++I)
     {
-        const V High(ShowerSeed.FRandRange(-6040,6040),ShowerSeed.FRandRange(-6060,6060),1780);
+        const V High(ShowerSeed.FRandRange(-6150,6440),ShowerSeed.FRandRange(-6060,6060),1780);
         const FVector2D Life(ShowerSeed.FRand(),ShowerSeed.FRand());
         const V Side=V::ForwardVector.RotateAngleAxis(I*137.51,V::UpVector)*ShowerSeed.FRandRange(.75,1.42);
         const V Low=High-V(0,0,ShowerSeed.FRandRange(29,52));
@@ -103,6 +95,29 @@ void AMarketSquare::BuildWeather(FFacets& Waterways, bool bPlay)
     Showers=Section(Drops,RainPaint,&UVs);
     Showers->SetBoundsScale(1.7f);
     Showers->SetVisibility(false);
+
+    // Each flake has a fixed world-space seed. The material turns its corners
+    // toward the viewer and carries it down on the shared gusts, entirely on GPU.
+    FFacets Flakes;
+    UVs.Reset();
+    for (int I=0; I<33500; ++I)
+    {
+        const V Center(ShowerSeed.FRandRange(-6260,6260),ShowerSeed.FRandRange(-6260,6260),2040);
+        const FVector2D Life(ShowerSeed.FRand(),ShowerSeed.FRand());
+        const float Size=ShowerSeed.FRand();
+        const int Start=Flakes.Points.Num();
+        for (int Corner : {0,1,3,2})
+        {
+            const float X=Corner%2,Y=Corner/2;
+            Flakes.Vertex(Center+V(X-.5,Y-.5,0),V::UpVector,C(X,Y,Size));
+            UVs.Add(Life);
+        }
+        Flakes.Indices.Append({Start,Start+2,Start+1,Start,Start+3,Start+2});
+    }
+    Flurries=Section(Flakes,SnowPaint,&UVs);
+    Flurries->SetBoundsScale(1.7f);
+    Flurries->SetVisibility(false);
+    UpdateDials();
 }
 
 void AMarketSquare::UpdateJets()
@@ -200,6 +215,37 @@ void AMarketSquare::UpdateBunting()
                 Cloth.Quad(P,Q,R,S,DyeColor);
                 Cloth.Quad(P,S,R,Q,DyeColor);
             }
+        }
+    }
+    // Diagonally divided river colours. The sewn upper edge remains on
+    // the brass arm while folds travel down to a weighted, pointed hem.
+    for (int Bank : {-1,1})
+    for (int Side : {-1,1})
+    {
+        const V Pole=MarketRoutes::Standard(Bank,Side);
+        const V Bar=MarketRoutes::Crossbar(Bank,Side);
+        auto Point=[&](double U,double T)
+        {
+            const double Phase=WeatherTime*3.2+Bank+Side*.7-5.*T;
+            const double Wave=FMath::Sin(Phase+U*4);
+            const double Length=144+30*(1-FMath::Abs(2*U-1));
+            const double Lean=Wind*T*(.29+.11*Wave+.055*FMath::Sin(Phase*1.8));
+            return Pole+Bar*(11+U*86)+V(1,.41,0)*(Length*FMath::Sin(Lean))+
+                V(0,0,-Length*FMath::Cos(Lean)*T)+
+                (Bar^V::UpVector)*(T*9*FMath::Sin(11*U+Phase*.53));
+        };
+        for (int J=0;J<12;++J)
+        for (int I=0;I<12;++I)
+        {
+            const V A=Point(I/12.,J/12.), B=Point((I+1)/12.,J/12.);
+            const V E=Point((I+1)/12.,(J+1)/12.), D=Point(I/12.,(J+1)/12.);
+            const C Blue=Dye(0x175589), Ivory=Dye(0xfff2cf), Trim=Dye(0xf1b958);
+            const C Upper=J==0 ? Trim : I>=J ? Ivory : Blue;
+            const C Lower=J==11 ? Trim : I>J ? Ivory : Blue;
+            Cloth.Face(A,B,E,Upper);
+            Cloth.Face(A,E,B,Upper);
+            Cloth.Face(A,E,D,Lower);
+            Cloth.Face(A,D,E,Lower);
         }
     }
     if (!Bunting)

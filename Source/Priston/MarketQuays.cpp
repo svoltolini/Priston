@@ -1,4 +1,5 @@
 #include "MarketBuilder.h"
+#include "MarketRoutes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace MarketArt;
@@ -114,6 +115,26 @@ void FMarketBuilder::Canal()
                     Town.Plank(V(50*J,W*S,91),V(76,78,11),Bronze);
                 }
             }
+            if (Y==0)
+            {
+                // A gold sun in a blue enamel lozenge above the river arch.
+                const V Shield(0,S*(W+30),28);
+                Town.Box(Shield,V(64,12,64),Brass,FRotator(45,0,0));
+                Town.Box(Shield+V(0,S*7,0),V(54,6,54),Dye(0x1a5176),FRotator(45,0,0));
+                Town.Gem(Shield+V(0,S*12,0),V(15,6,15),Gold,10);
+                Frame();
+                for (int Bank : {-1,1})
+                {
+                    const V Pole=MarketRoutes::Standard(Bank,S);
+                    const V Bar=MarketRoutes::Crossbar(Bank,S);
+                    Town.Ring(Pole-V(0,0,262),10,6,278,10,Oak);
+                    Town.Ring(Pole-V(0,0,262),18,13,26,10,Brass);
+                    Town.Ring(Pole+V(0,0,12),10,3,26,8,Gold);
+                    Town.Gem(Pole+V(0,0,42),V(9,9,14),Gold,8);
+                    Town.Beam(Pole-Bar*13,Pole+Bar*106,7,Brass);
+                    Town.Gem(Pole+Bar*107,V(7),Gold,8);
+                }
+            }
             for(int End : {-1,1}) Lamp(V(Mid+End*Half,Y+S*W,0));
             Frame(V(Mid,Y,0));
         }
@@ -176,7 +197,7 @@ void FMarketBuilder::Pottery()
     Lantern(V(241,0,218),.85,551,24400);
     LightAt(V(-29,0,230),Dye(0xffd599),532,33100,EMarketGlow::Interior);
     Town.Beam(V(241,0,274),V(299,0,278),7,Iron);
-    Flush();
+    Flush(Owner.Paint); // Sheltered shelves and floor stay dry.
 
     Frame(Origin,90);
     Town.Plank(V(-386,0,305),V(39,242,77),Oak);

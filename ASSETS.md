@@ -10,6 +10,8 @@ The guildhall, weaver's house, malthouse, counting house, dyer’s house and pot
 
 The animated fountain jets, spray, falling rain, wind-blown pennants and sky geometry come from `MarketWeather.cpp`. `MarketHills.cpp` builds the mountains and forest. `MarketSound.cpp` synthesizes the rain, rustling, water and birds from noise and oscillators. `Scripts/craft_maps.py` generates `T_Current` and `T_Sett` numerically. `Scripts/weather_art.py` builds the original `M_Cobbles`, `M_Rain`, `M_River`, `M_Sky` and `M_Spray` graphs and adds wind and rain effects to `M_Leaves` and `M_Craft`.
 
+The snowfall mesh, wind-driven river standards, enamel clock faces, moving hands and HUD watch are original procedural work in `MarketWeather.cpp`, `MarketQuays.cpp`, `MarketArchitecture.cpp`, `MarketLighting.cpp` and `MarketHUD.cpp`. `Scripts/weather_art.py` creates `M_Snow` and uses the project's existing textures to shade snow, meltwater, blossom and changing foliage. The blue and ivory bridge colours and verdigris spire draw on Zürich’s old town. No city scans, photos or external asset packs were imported.
+
 The clock tower, streets, trees, window lights and props use original geometry in `MarketArchitecture.cpp` and `MarketStreets.cpp`. The project screenshot is a capture of the game. No marketplace characters or third-party environment packs are included.
 
 The Priston name and branding, artistic designs, story, dialogue, images and Unreal assets in Content are reserved separately from that code license. You may download and build the project with its included assets for personal playtesting and development of contributions to Priston. Please obtain permission from the project owner before redistributing these assets or using them in other projects.

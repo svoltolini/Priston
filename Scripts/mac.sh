@@ -85,6 +85,7 @@ check_content() {
         Content/Art/M_Cobbles.uasset
         Content/Art/M_Sky.uasset
         Content/Art/M_Rain.uasset
+        Content/Art/M_Snow.uasset
         Content/Art/T_Sett.uasset
         Content/Art/T_Current.uasset
         Content/Blueprints/BP_MarketMode.uasset
@@ -118,6 +119,7 @@ case "${1:-}" in
   generate) generate_market ;;
   model) model_landmarks ;;
   lighting) generate_market -MarketMaterialOnly ;;
+  seasons) build_editor; generate_market -MarketSeasons -RefreshWeather; check_content ;;
   weather) build_editor; generate_market -MarketTownUpgrade -RefreshWeather; check_content ;;
   town) build_editor; generate_market -MarketTownUpgrade; check_content ;;
   package)
@@ -136,5 +138,5 @@ case "${1:-}" in
     "$APP/Contents/MacOS/Priston" -windowed -ResX=2560 -ResY=1440 -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep 'PristonTour PASS 2560x1440' "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|model|lighting|town|weather|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|lighting|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

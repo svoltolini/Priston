@@ -116,7 +116,7 @@ void FMarketBuilder::PlaceModel(UStaticMesh* Asset, V P, double Yaw, V Scale,
     Mesh->SetRelativeTransform(FTransform(FRotator(0,Yaw+90,0),P,Scale));
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Mesh->SetCanEverAffectNavigation(false);
-    for (int I=0; I<Mesh->GetNumMaterials(); ++I) Mesh->SetMaterial(I,Surface==Owner.CraftPaint ? Owner.ClimateMaterial(Surface) : Surface);
+    for (int I=0; I<Mesh->GetNumMaterials(); ++I) Mesh->SetMaterial(I,Owner.ClimateMaterial(Surface));
     Mesh->RegisterComponent();
 }
 
@@ -228,21 +228,39 @@ void FMarketBuilder::Tower(V P, double Radius, double Height, bool Belfry)
         for(int J=0; J<4; ++J)
         {
             Frame(P,J*90.);
-            const V Dial(-Radius*.995,0,Height-163);
-            Town.Gem(Dial,V(14,121,121),Brass,20);
-            Town.Gem(Dial-V(9,0,0),V(13,109,109),Dye(0x203735),20);
-            for(int K=0; K<12; ++K)
+            // Enamel faces, gilt chapter rings and a fine outer minute scale.
+            const V Dial(-Radius-7,0,Height-163);
+            auto Radial=[](int K){return V::UpVector.RotateAngleAxis(-6.*K,V::ForwardVector);};
+            for(int K=0; K<60; ++K)
             {
-                V N=V::UpVector.RotateAngleAxis(K*30.,V::ForwardVector);
-                Town.Beam(Dial+N*83-V(24,0,0),Dial+N*99-V(24,0,0),8,Gold);
+                const V N=Radial(K), M=Radial(K+1);
+                // A flat clock needs a deep seat where the round tower curves
+                // away. Wrap the stone drum into the wall behind the brass rim.
+                auto Band=[&](double X1,double R1,double X2,double R2,C Tint)
+                {
+                    const V A=Dial+V(X1,0,0), B=Dial+V(X2,0,0);
+                    Town.Quad(A+N*R1,B+N*R2,B+M*R2,A+M*R1,Tint);
+                };
+                Band(-3,130,7,133,Brass);
+                Band(7,133,15,129,Bronze);
+                Band(15,129,24,136,Light);
+                Band(24,136,92,136,Stone);
+                Town.Face(Dial,Dial+N*129,Dial+M*129,Dye(0x102f42));
+                for (int R : {84,123})
+                {
+                    const V P0=Dial-V(3,0,0);
+                    const double Outer=R+(R==84 ? 2 : 7);
+                    Town.Quad(P0+N*R,P0+N*Outer,P0+M*Outer,P0+M*R,Gold);
+                }
+                Town.Beam(Dial+N*(K%5?112:93)-V(5,0,0),Dial+N*118-V(5,0,0),K%5?2:7,Linen);
+                if (K%15==0) Town.Gem(Dial+N*89-V(6,0,0),V(6,7,7),Gold,5);
             }
-            Town.Beam(Dial-V(26,0,0),Dial+V(-26,-44,38),8,Gold);
-            Town.Beam(Dial-V(26,0,0),Dial+V(-26,37,71),7,Linen);
+            Owner.AddDial(FTransform(Town.Frame.GetRotation(),Town.Frame.TransformPosition(Dial)));
         }
         Height += 224;
     }
     Town.Ring(V(0,0,Height+2),Radius*1.24,Radius*1.24,25,12,Oak);
-    Spire(V(0,0,Height+26),Radius*1.32,Radius*2,Dye(Belfry?0x446358:0x454650));
+    Spire(V(0,0,Height+26),Radius*1.32,Radius*(Belfry ? 3.1 : 2.),Dye(Belfry?0x327575:0x454650));
     Flush();
 }
 

@@ -1,5 +1,6 @@
 #include "MarketPlay.h"
-#include "MarketSquare.h"
+#include "PristonClimate.h"
+#include "Engine/GameInstance.h"
 #include "TownFigure.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -37,6 +38,7 @@ void AMarketController::BeginPlay()
     bCapture = FParse::Param(FCommandLine::Get(), TEXT("MarketShots"));
     bTour = FParse::Param(FCommandLine::Get(), TEXT("PristonTour"));
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("MarketCycle"))) LightingStage = 0;
+    if (bTour && FParse::Param(FCommandLine::Get(),TEXT("SeasonCycle"))) SeasonStage = 0;
     if (bTour && bCapture && FParse::Param(FCommandLine::Get(),TEXT("TownViews"))) TownView = 0;
 #endif
 }
@@ -69,6 +71,7 @@ void AMarketController::SetupInputComponent()
     Input->BindAction(Map(EKeys::Escape), ETriggerEvent::Started, this, &AMarketController::Cancel);
 #if !UE_BUILD_SHIPPING
     Input->BindAction(Map(EKeys::R), ETriggerEvent::Started, this, &AMarketController::PreviewRain);
+    Input->BindAction(Map(EKeys::F), ETriggerEvent::Started, this, &AMarketController::PreviewSeason);
     Input->BindAction(Map(EKeys::N), ETriggerEvent::Started, this, &AMarketController::PreviewLighting);
 #endif
     auto* OrbitButton = Map(EKeys::RightMouseButton);
@@ -87,12 +90,17 @@ void AMarketController::SetupInputComponent()
 
 void AMarketController::PreviewRain()
 {
-    for (TActorIterator<AMarketSquare> It(GetWorld()); It; ++It) It->ToggleRain();
+    GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar()->ToggleShower();
+}
+
+void AMarketController::PreviewSeason()
+{
+    GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar()->NextSeason();
 }
 
 void AMarketController::PreviewLighting()
 {
-    for (TActorIterator<AMarketSquare> It(GetWorld()); It; ++It) It->PreviewNextLight();
+    GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar()->NextLight();
 }
 
 void AMarketController::OrbitKey(FVector2D Axis) { CameraKeys += Axis; }

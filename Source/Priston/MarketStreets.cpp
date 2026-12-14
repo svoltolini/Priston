@@ -141,8 +141,8 @@ void FMarketBuilder::Tree(V P, float Size)
     Leaves.Frame=Town.Frame;
     TArray<FVector2D> UV;
     const float Season=Growth.FRand();
-    const C TipColor=Dye(Season>.84f ? 0xe4a04e : Season>.44f ? 0x9eaf62:0x81aa66);
-    const C Interior=Dye(Season>.84f ? 0x995727:0x456339);
+    const C TipColor=Dye(Season>.84f ? 0x83b867 : Season>.44f ? 0x9eaf62:0x81aa66);
+    const C Interior=Dye(Season>.84f ? 0x305e44:0x456339);
     for(int I=0; I<15; ++I)
     {
         const double T=I/14.;
