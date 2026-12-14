@@ -5,6 +5,7 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | Version | Playable goal |
 | --- | --- |
 | 0.1.0 | Explore Sunwell Market, steer the camera and speak with Mira |
+| 0.1.1 | Explore the market from daylight to firelight and preview each time of day |
 | 0.2.0 | Connect two local clients to a host, replicate movement and validate interaction range on the server |
 | 0.3.0 | Replace the prototype figures with original characters and animation |
 | 0.4.0 | Leave the town gate for a wilderness encounter |

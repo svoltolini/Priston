@@ -23,6 +23,14 @@ MarketSquare.cpp builds the town from centimeter-scale geometry with simplified 
 
 The level, material and four Blueprints use Git LFS when versioned. A clean source-only checkout generates them automatically on the first build. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
 
+## Lighting
+
+The editor viewport shows the daytime layout. Start play to run the clock. BP_Sunwell exposes **Starting Hour** and **Cycle Minutes** under Town → Lighting. The defaults start each session at 15:00 and advance an hour per real minute. The development build maps **N** to a three-second advance to the next preview time, including across midnight.
+
+`MarketLighting.cpp` drives the existing movable sun, a second directional light for the moon and the tint of the cached skylight. The directional lights cast shadows. Local lights have short ranges and no shadow maps. The flame meshes share one dynamic section updated at 30 Hz while lit. The original vertex colors in `M_Sunwell` feed the base color and multiply the **Radiance** parameter for emissive sections. The brightness values assume the project's fixed exposure.
+
+If upgrading a source-only checkout that still has the original 0.1.0 single-node material, close Unreal and run `./Scripts/mac.sh lighting` after building. This updates the material alone. New checkouts and updated LFS assets already include the graph.
+
 ## Verify a change
 
 ```sh
@@ -30,7 +38,11 @@ git lfs fsck
 ./Scripts/mac.sh build
 ./Scripts/mac.sh package
 ./Scripts/mac.sh tour
+./Scripts/mac.sh tour -MarketHour=22
+./Scripts/mac.sh screenshots -MarketCycle
 ```
+
+The second tour starts at night. The cycle test starts at 15:00, checks clock progression and lamp states, presses N four times, captures five views and runs the usual movement checks. Use the two tours without screenshots for frame timings.
 
 The package command stages a Development build, verifies the Apple Silicon slice, signature and game archives, and copies the signed bundle to Builds/Mac. The export command repeats the copy using the latest successful stage.
 

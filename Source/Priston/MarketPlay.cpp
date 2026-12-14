@@ -1,4 +1,5 @@
 #include "MarketPlay.h"
+#include "MarketSquare.h"
 #include "TownFigure.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -35,6 +36,7 @@ void AMarketController::BeginPlay()
 #if !UE_BUILD_SHIPPING
     bCapture = FParse::Param(FCommandLine::Get(), TEXT("MarketShots"));
     bTour = FParse::Param(FCommandLine::Get(), TEXT("PristonTour"));
+    if (bTour && FParse::Param(FCommandLine::Get(),TEXT("MarketCycle"))) LightingStage = 0;
 #endif
 }
 
@@ -64,6 +66,9 @@ void AMarketController::SetupInputComponent()
     Input->BindAction(Map(EKeys::A), ETriggerEvent::Triggered, this, &AMarketController::Walk, FVector2D(0,-1));
     Input->BindAction(Map(EKeys::LeftMouseButton), ETriggerEvent::Started, this, &AMarketController::Click);
     Input->BindAction(Map(EKeys::Escape), ETriggerEvent::Started, this, &AMarketController::Cancel);
+#if !UE_BUILD_SHIPPING
+    Input->BindAction(Map(EKeys::N), ETriggerEvent::Started, this, &AMarketController::PreviewLighting);
+#endif
     auto* OrbitButton = Map(EKeys::RightMouseButton);
     Input->BindAction(OrbitButton,ETriggerEvent::Started,this,&AMarketController::SetOrbit,true);
     Input->BindAction(OrbitButton,ETriggerEvent::Completed,this,&AMarketController::SetOrbit,false);
@@ -76,6 +81,11 @@ void AMarketController::SetupInputComponent()
         ETriggerEvent::Triggered, this, &AMarketController::Wheel);
     if (auto* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
         Subsystem->AddMappingContext(Controls, 0);
+}
+
+void AMarketController::PreviewLighting()
+{
+    for (TActorIterator<AMarketSquare> It(GetWorld()); It; ++It) It->PreviewNextLight();
 }
 
 void AMarketController::Walk(FVector2D Axis) { Manual += Axis; }

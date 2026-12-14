@@ -48,6 +48,7 @@ private:
     void SetOrbit(bool bActive) { bOrbit = bActive; }
     void Wheel(const FInputActionValue& Value);
     void Cancel();
+    void PreviewLighting();
     void GoTo(FVector Target, bool bMeet);
     void UpdateTravel();
     void AdvanceTour(float Dt);
@@ -55,6 +56,7 @@ private:
     bool bCapture = false;
     TOptional<FVector2D> TestCursor;
     int32 Stage = 0;
+    int32 LightingStage = INDEX_NONE;
     float Elapsed = 0;
     TArray<float> FrameTimes;
     double LastFrame = 0;

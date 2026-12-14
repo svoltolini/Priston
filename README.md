@@ -15,9 +15,12 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | Hold Shift | Walk instead of running |
 | Hold the right mouse button and drag | Rotate and tilt the view |
 | Scroll the mouse wheel or trackpad | Zoom |
+| N | Preview the next time of day in the development build |
 | Click Mira or her name | Approach her and open the conversation |
 | Close or Escape | Dismiss dialogue or cancel a route |
 | Command + Q | Quit |
+
+The market starts at 3 PM. A full day takes 24 minutes of play. At dusk the lanterns, windows and braziers light up as the square falls into moonlight. Press **N** once for sunset and again for night, then try dawn and noon. Allow three seconds for each transition. The clock keeps moving after each preview.
 
 ## Build from source
 

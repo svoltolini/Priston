@@ -1,5 +1,6 @@
 #include "MarketSquare.h"
 #include "Facets.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/BoxComponent.h"
 #include "Sound/SoundWaveProcedural.h"
 
@@ -10,6 +11,23 @@ namespace
 struct FMarketBuilder
 {
     FFacets Town, Foam;
+    FFacets Luminous[int32(EMarketGlow::Count)];
+    TArray<FMarketLight> Fixtures;
+    FRandomStream Candle = FRandomStream(802); // Separate from the town layout seed.
+    const C Iron = Dye(0x322938), Brass = Dye(0xb97839);
+
+    FFacets& Glass(EMarketGlow Group)
+    {
+        auto& Parts = Luminous[int32(Group)];
+        Parts.Frame = Town.Frame;
+        return Parts;
+    }
+
+    void LightAt(V P, C Color, float Radius, float Peak, EMarketGlow Group)
+    {
+        Fixtures.Add(FMarketLight{Town.Frame.TransformPosition(P),Color,Radius,Peak,Group});
+    }
+
     AMarketSquare& Owner;
     FRandomStream Dice;
     const C Oak, Pool;
@@ -104,7 +122,8 @@ struct FMarketBuilder
         Town.Ring(V(0,0,209),93,93,3,16,Pool);
         Town.Ring(V(0,0,212),30,16,51,8,Sand);
         Town.Ring(V(0,0,263),24,20,10,8,Gold);
-        Town.Gem(V(0,0,301),V(25,25,44),Jade,5);
+        Glass(EMarketGlow::Fountain).Gem(V(0,0,301),V(25,25,44),Jade,5);
+        LightAt(V(0,0,289),Dye(0x7beaff),803,23200,EMarketGlow::Fountain);
         for (int I=0; I<8; ++I)
         {
             const V N=V::ForwardVector.RotateAngleAxis(I*45,V::UpVector);
@@ -126,7 +145,10 @@ struct FMarketBuilder
     void Window(V P, C Shutter)
     {
         Town.Box(P,V(16,109,144),Oak);
-        Town.Box(P+V(-10,0,0),V(8,86,121),Dye(0x34515b));
+        // A few rooms stay dark. The others light up in three waves as dusk falls.
+        const int Room = Candle.RandRange(0,3);
+        auto& Pane = Room == 3 ? Town : Glass(EMarketGlow(Room));
+        Pane.Box(P+V(-10,0,0),V(8,86,121),Dye(0x34515b)*Candle.FRandRange(.52f,1.25f));
         for (int Sign : {-1,1})
         {
             Town.Box(P+V(-16,Sign*75,0),V(9,38,118),Shutter);
@@ -169,6 +191,8 @@ struct FMarketBuilder
         Town.Gem(V(-351,42,113),V(8),Gold);
         Town.Box(V(-350,0,11),V(74,187,22),Stone);
         Town.Box(V(-365,0,248),V(135,220,22),Roof,FRotator(17,0,0));
+        Town.Beam(V(-322,105,218),V(-393,105,218),7,Iron);
+        Lantern(V(-392,105,176),.47,375,27600);
         for (int S : {-1,1})
         {
             const V Tip(S*306,0,H+244);
@@ -199,6 +223,8 @@ struct FMarketBuilder
             Town.Box(V(88,S*183,143),V(13,13,286),Oak);
             Town.Beam(V(-89,S*183,217),V(89,S*183,281),12,Oak);
         }
+        Town.Beam(V(-88,-183,200),V(-138,-183,187),6,Iron);
+        Lantern(V(-138,-183,151),.42,362,24200);
         Town.Box(V(-64,0,46),V(94,372,92),Bronze);
         for (int I=-9;I<=9;++I) Town.Box(V(-114,I*19,46),V(6,17,84),Sand*.74f);
         Town.Box(V(-57,0,94),V(134,388,12),Sand);
@@ -255,21 +281,60 @@ struct FMarketBuilder
         for(int H:{73,93}) Town.Box(V(20,0,H),V(7,207,17),Oak);
     }
 
+    // Wrought cage with a flared copper hood, twin hoops and a brass finial.
+    void Lantern(V P, double Scale, float Radius, float Peak)
+    {
+        auto At = [P,Scale](double Z){ return P+V(0,0,Z*Scale); };
+        auto Band = [&](double Z,double A,double B,double H,C Tint)
+        {
+            Town.Ring(At(Z),A*Scale,B*Scale,H*Scale,6,Tint);
+        };
+        Band(-41,17,37,11,Iron);
+        Band(-31,37,37,5,Brass);
+        Glass(EMarketGlow::Lantern).Ring(At(-26),26*Scale,34*Scale,56*Scale,6,Dye(0xffd993));
+        for (int I=0; I<6; ++I)
+        {
+            V D=V::ForwardVector.RotateAngleAxis(30+I*60,V::UpVector)*Scale;
+            Town.Beam(At(-26)+D*27,At(30)+D*36,5*Scale,Iron);
+        }
+        Band(-20,29,30,3,Iron);
+        Band(20,36,37,3,Iron);
+        Band(29,43,43,6,Brass);
+        Band(35,45,22,17,Iron);
+        Band(52,22,8,20,Bronze);
+        Town.Gem(At(76),V(8,8,13)*Scale,Gold,6);
+        LightAt(P,Dye(0xffae50),Radius,Peak,EMarketGlow::Lantern);
+    }
+
     void Lamp(V P)
     {
         Frame(P);
         Solid(V(0,0,150),V(41,41,300),false);
-        Town.Ring(V(0,0,0),33,23,29,6,Stone);
-        Town.Ring(V(0,0,29),13,7,215,8,Dark);
-        Town.Ring(V(0,0,244),21,34,17,6,Bronze);
-        Town.Ring(V(0,0,261),25,33,57,6,Dye(0xffda72));
-        for(int I=0; I<6; ++I)
+        Town.Ring(V(0,0,0),36,28,23,8,Stone);
+        Town.Ring(V(0,0,23),22,16,41,8,Iron);
+        Town.Ring(V(0,0,64),13,8,185,8,Iron);
+        for (int Z : {23,60,74,218,238}) Town.Ring(V(0,0,Z),Z>100?15:21,Z>100?15:21,5,8,Brass);
+        Lantern(V(0,0,289),1,675,55400);
+    }
+
+    void Brazier(V P)
+    {
+        Frame(P);
+        Solid(V(0,0,56),V(100,100,112),false);
+        Town.Ring(V(0,0,0),68,57,17,8,Stone);
+        Town.Ring(V(0,0,17),47,31,43,8,Dark);
+        Town.Ring(V(0,0,56),38,38,6,8,Brass);
+        Town.Ring(V(0,0,62),31,65,38,10,Iron);
+        Town.Ring(V(0,0,97),67,67,6,10,Brass);
+        Town.Ring(V(0,0,103),61,59,4,10,Dark);
+        for(int I=0; I<10; ++I)
         {
-            V D=V::ForwardVector.RotateAngleAxis(30+I*60,V::UpVector);
-            Town.Beam(D*25+V(0,0,261),D*33+V(0,0,318),4,Dark);
+            V Radial=V::ForwardVector.RotateAngleAxis(18+I*36,V::UpVector);
+            Town.Beam(Radial*33+V(0,0,62),Radial*72+V(0,0,116),7,Iron);
+            Town.Gem(Radial*72+V(0,0,116),V(5,5,9),Brass,5);
+            Town.Gem(Radial*42+V(0,0,108),V(13,13,9),Iron,5);
         }
-        Town.Ring(V(0,0,318),43,8,37,6,Dark);
-        Town.Gem(V(0,0,356),V(8),Gold,6);
+        LightAt(V(0,0,153),Dye(0xff862b),485,63500,EMarketGlow::Fire);
     }
 
     void Gate()
@@ -341,6 +406,8 @@ struct FMarketBuilder
             Bench(V(-594,S*804,0), S*113.);
             Lamp(V(562,S*608,0));
             Lamp(V(-394,S*733,0));
+            Brazier(V(1405,S*229,0));
+            Brazier(V(-630,S*370,0));
         }
         Frame();
         for(int S:{-1,1})
@@ -385,12 +452,29 @@ void AMarketSquare::Assemble(bool bPlay)
     };
     Upload(Layout.Town,false);
     Ripples=Upload(Layout.Foam,true);
+    if (bPlay) Lights = MoveTemp(Layout.Fixtures);
+    for (FFacets& Parts : Layout.Luminous)
+    {
+        if (!bPlay)
+        {
+            if (!Parts.Points.IsEmpty()) Upload(Parts,false);
+            continue;
+        }
+        auto* Material = UMaterialInstanceDynamic::Create(Paint,this);
+        Glow.Add(Material);
+        if (!Parts.Points.IsEmpty())
+        {
+            auto* Mesh=Upload(Parts,false);
+            Mesh->SetMaterial(0,Material);
+        }
+    }
 }
 
 void AMarketSquare::BeginPlay()
 {
     Super::BeginPlay();
     Assemble(true);
+    StartLighting();
     StartAmbience();
 }
 
@@ -400,6 +484,7 @@ void AMarketSquare::Tick(float Dt)
 #if WITH_EDITOR
     if (!GetWorld()->IsGameWorld() && !Ripples && Paint && !IsTemplate()) Assemble(false);
 #endif
+    if (HasActorBegunPlay()) AdvanceLighting(Dt);
     if (Ripples) Ripples->AddLocalRotation(FRotator(0,12*Dt,0));
     if (Air && Air->GetAvailableAudioByteCount()<48000)
         Air->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Samples.Num()*sizeof(int16));

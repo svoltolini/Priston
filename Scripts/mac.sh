@@ -38,7 +38,7 @@ generate_market() {
     mkdir -p Saved/Logs
     local report="$PWD/Saved/Logs/GenerateMarket.log"
     "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/build_market.py" \
-        -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput >"$report" 2>&1 || {
+        -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput "$@" >"$report" 2>&1 || {
         tail -30 "$report" >&2
         return 1
     }
@@ -76,6 +76,7 @@ case "${1:-}" in
     check_content ;;
   editor) shift; exec "$EDITOR" "$PROJECT" -ModelContextProtocolStartServer "$@" ;;
   generate) generate_market ;;
+  lighting) generate_market -MarketMaterialOnly ;;
   package)
     if [[ ! -f Content/Maps/MarketSquare.umap ]]; then "$PWD/Scripts/mac.sh" build; fi
     check_content
@@ -90,7 +91,7 @@ case "${1:-}" in
     if [[ "$1" = screenshots ]]; then opts+=(-MarketShots); fi
     log="$PWD/Saved/Logs/$1.log"
     "$APP/Contents/MacOS/Priston" -windowed -ResX=2560 -ResY=1440 -ForceRes -NoVSync -unattended \
-      -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" >"$log" 2>&1
+      -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep 'PristonTour PASS 2560x1440' "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|lighting|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

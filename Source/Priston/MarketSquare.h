@@ -6,6 +6,24 @@
 
 class UProceduralMeshComponent;
 class USoundWaveProcedural;
+class UPointLightComponent;
+class UDirectionalLightComponent;
+class USkyLightComponent;
+class UMaterialInstanceDynamic;
+class UPostProcessComponent;
+
+// Each group shares one material instance, regardless of the number of panes.
+enum class EMarketGlow : uint8 { Supper, Evening, Late, Lantern, Fountain, Fire, Count };
+
+struct FMarketLight
+{
+    FVector Location;
+    FLinearColor Color;
+    float Reach;
+    float Brightness;
+    EMarketGlow Group;
+    TWeakObjectPtr<UPointLightComponent> Component = nullptr;
+};
 
 // The placed Blueprint holds the palette and seed. Transient meshes are rebuilt locally.
 UCLASS()
@@ -29,10 +47,30 @@ public:
     TObjectPtr<UMaterialInterface> Paint;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town", meta=(ClampMin="0",ClampMax="1"))
     float AmbienceVolume = .38f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0",ClampMax="24"))
+    float StartingHour = 15.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0.5"))
+    float CycleMinutes = 24.f;
+
+    void PreviewNextLight();
+    double Hour() const { return LocalHour; }
 
 private:
     void Assemble(bool bPlay);
     void StartAmbience();
+    void StartLighting();
+    void AdvanceLighting(float Dt);
+    void UpdateFires(float Strength);
+    double LocalHour = 0;
+    double PreviewStart = 0, PreviewSpan = 0;
+    float PreviewElapsed = 0;
+    float FireTime = 0, FireInterval = 0;
+    TWeakObjectPtr<UDirectionalLightComponent> Sun, Moon;
+    TWeakObjectPtr<USkyLightComponent> Sky;
+    TWeakObjectPtr<UPostProcessComponent> Bloom;
+    TArray<FMarketLight> Lights;
+    UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Glow;
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Flames;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<USoundWaveProcedural> Air;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Ripples;
     TArray<int16> Samples;

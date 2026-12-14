@@ -22,11 +22,25 @@ def create(folder, name, cls, factory):
 def material():
     mat = create("/Game/Art", "M_Sunwell", ue.Material, ue.MaterialFactoryNew())
     edit = ue.MaterialEditingLibrary
-    if edit.get_num_material_expressions(mat) == 0:
+    count = edit.get_num_material_expressions(mat)
+    if count == 0:
         tint = edit.create_material_expression(mat, ue.MaterialExpressionVertexColor, -440, 0)
         assert edit.connect_material_property(tint, "", ue.MaterialProperty.MP_BASE_COLOR)
-        edit.recompile_material(mat)
+    if count <= 1:
+        # Keep the original vertex paint. Only light-bearing mesh sections override Radiance.
+        color = edit.create_material_expression(mat, ue.MaterialExpressionVertexColor, -650, 220)
+        glow = edit.create_material_expression(mat, ue.MaterialExpressionVectorParameter, -650, 430)
+        glow.set_editor_property("parameter_name", "Radiance")
+        glow.set_editor_property("group", "Lighting")
+        glow.set_editor_property("default_value", ue.LinearColor(0, 0, 0, 1))
+        product = edit.create_material_expression(mat, ue.MaterialExpressionMultiply, -280, 240)
+        assert edit.connect_material_expressions(color, "", product, "A")
+        assert edit.connect_material_expressions(glow, "", product, "B")
+        assert edit.connect_material_property(product, "", ue.MaterialProperty.MP_EMISSIVE_COLOR)
+        errors = edit.recompile_material(mat)
+        assert not errors, errors
         assert ASSETS.save_loaded_asset(mat, False)
+    assert "Radiance" in [str(key) for key in edit.get_vector_parameter_names(mat)]
     return mat
 
 
@@ -96,4 +110,8 @@ def build():
     ue.log("PRISTON_MARKET_SAVED")
 
 
-build()
+if "-MarketMaterialOnly" in ue.SystemLibrary.get_command_line():
+    material()
+    ue.log("PRISTON_MARKET_SAVED")
+else:
+    build()

@@ -1,4 +1,7 @@
 #include "MarketPlay.h"
+#include "MarketSquare.h"
+#include "Components/PointLightComponent.h"
+#include "EngineUtils.h"
 #include "TownFigure.h"
 #include "Engine/GameViewportClient.h"
 #include "UnrealClient.h"
@@ -42,6 +45,30 @@ void AMarketController::AdvanceTour(float Dt)
         Key(EKeys::LeftMouseButton,IE_Pressed);
     };
     if (Elapsed>16) { Fail(TEXT("timeout")); return; }
+    if (LightingStage != INDEX_NONE)
+    {
+        // Keep the starting camera still. Exercise the preview key, including midnight.
+        if (IsInputKeyDown(EKeys::N)) Key(EKeys::N,IE_Released);
+        if (Elapsed < 4) return;
+        TActorIterator<AMarketSquare> Square(GetWorld());
+        if (!Square) { Fail(TEXT("missing market")); return; }
+        const double Times[] = {15.,17.25,22.,6.75,12.};
+        const TCHAR* Views[] = {TEXT("Afternoon"),TEXT("Sunset"),TEXT("Night"),TEXT("Dawn"),TEXT("Noon")};
+        const double Hour = Square->Hour();
+        if (Hour <= Times[LightingStage] || Hour > Times[LightingStage]+.2)
+            { Fail(TEXT("clock or preview input")); return; }
+        TInlineComponentArray<UPointLightComponent*> Points(*Square);
+        int32 Lit = 0;
+        for (const auto* Point : Points) if (Point->Intensity > 0) ++Lit;
+        if (Points.IsEmpty() || Lit != ((LightingStage==0 || LightingStage==4) ? 0 : Points.Num()))
+            { Fail(TEXT("lamp fade")); return; }
+        UE_LOG(LogTemp,Display,TEXT("PristonTour %s hour=%.3f lit=%d/%d"),Views[LightingStage],Hour,Lit,Points.Num());
+        if (bCapture) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%s.png"),Views[LightingStage]),true,false);
+        if (++LightingStage == UE_ARRAY_COUNT(Times)) LightingStage = INDEX_NONE;
+        else Key(EKeys::N,IE_Pressed);
+        Elapsed = 0;
+        return;
+    }
     switch (Stage)
     {
         case 0:
