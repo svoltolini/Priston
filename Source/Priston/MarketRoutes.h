@@ -7,6 +7,10 @@ namespace MarketRoutes
 {
 inline const FVector Landing(830,8110,0);
 inline const FVector Market(-555,-136,0);
+inline constexpr double GateX=-5550.;
+inline const FVector Hearth(-6750,0,0);
+inline constexpr int Passages[]={-10800,-7200,-3600,3600,6230};
+inline const FName GateDoor(TEXT("SunGateDoor"));
 
 inline FVector Bunting(int Side, double T)
 {
@@ -46,18 +50,31 @@ inline double LakeLane(int Street, double Y)
 inline double LakeVerge(double X, double Y)
 {
     const double Run=FMath::Abs(X);
-    double Edge=FMath::Abs(Y-6230.)-236.;
-    for(int Crossroad : {-10800,-7200,-3600,3600})
-        Edge=FMath::Min(Edge,FMath::Abs(Y-Crossroad)-228.);
+    double Edge=1.e6;
+    for(int Crossroad : Passages)
+        Edge=FMath::Min(Edge,FMath::Abs(Y-Crossroad)-224.);
+    if (X>=-5950 && X<=-250 && Y>5950)
+    {
+        const double Axis=FMath::Abs(X+3100.);
+        const double Avenue=Axis-338.;
+        const double Plaza=FMath::Max(Axis-1250.,FMath::Abs(Y-10350.)-1910.);
+        const double Quay=FMath::Abs(Y-12540.)-254.;
+        const double Approach=FMath::Max(FMath::Abs(Y-8120.)-192.,Axis-1890.);
+        Edge=FMath::Min(Edge,FMath::Min(FMath::Min(Avenue,Plaza),FMath::Min(Quay,Approach)));
+    }
     if(Run>5950)
     {
-        Edge=FMath::Min(Edge,FMath::Abs(Y)-251.);
+        // Align with the narrow arch and fan out onto the orchard road.
+        const double GateWidth=150.+101.*FMath::SmoothStep(160.,730.,FMath::Abs(X-GateX));
+        Edge=FMath::Min(Edge,FMath::Abs(Y)-GateWidth);
+        const double Radius=FVector::Dist2D(FVector(X,Y,0),Hearth);
+        Edge=FMath::Max(FMath::Min(Edge,Radius-568.),253.-Radius);
         for(int Lane=0;Lane<3;++Lane)
             Edge=FMath::Min(Edge,FMath::Abs(Run-LakeLane(Lane,Y))-249.);
     }
     else if(Y<-5950)
     {
-        for(int Lane : {-4520,-1580,0,1710,3200,5160})
+        for(int Lane : {-4520,-1580,0,5160})
             Edge=FMath::Min(Edge,FMath::Abs(X-Lane)-186.);
     }
     return Edge;
@@ -69,14 +86,22 @@ inline double Verge(double X, double Y)
         return FMath::Min(LakeVerge(X,Y),FMath::Abs(FMath::Abs(X-2450.)-546.)-87.);
     const double Side=FMath::Abs(Y);
     const double Radial=FMath::Sqrt(X*X+Y*Y)-674.;
-    const double Main=FMath::Max3(FMath::Abs(Y-Bend(X))-Width(X),-X-5320.,X-3950.);
-    const double Lanes=FMath::Max(FMath::Abs(Side-3600.)-224.,FMath::Abs(X)-4830.);
+    const double Throat=FMath::Lerp(150.,Width(X),FMath::SmoothStep(-5380.,-5080.,X));
+    const double Main=FMath::Max(FMath::Abs(Y-Bend(X))-Throat,X-3950.);
+    const double Lanes=FMath::Abs(Side-3600.)-224.;
     // The two towpaths run past the bridge mouths. Keep clear of the
     // row of trees and seats along the inland edges.
     const double Towpath=FMath::Abs(FMath::Abs(X-2450.)-546.)-87.;
     const double North=FMath::Max3(FMath::Abs(X-300.)-208.,-Y,Y-2120.);
     const double South=FMath::Max3(FMath::Abs(X+74.)-288.,Y,-Y-1380.);
     const double West=FMath::Max(FMath::Abs(X+4590.)-158.,Side-3600.);
-    return FMath::Min(FMath::Min3(Radial,Main,Lanes),FMath::Min(FMath::Min3(Towpath,North,South),West));
+    const double Inner=FMath::Min(FMath::Min3(Radial,Main,Lanes),FMath::Min(FMath::Min3(Towpath,North,South),West));
+    // Continue the upper river lanes into the old yards and the rear
+    // cathedral street into the east bank, without abrupt changes of colour.
+    const double Rear=FMath::Max(5620.-X,Side-251.);
+    double Feed=1.e6;
+    for(int X0 : {-4520,-1580,0,5160})
+        Feed=FMath::Min(Feed,FMath::Max(FMath::Abs(X-X0)-186.,Y+5060.));
+    return FMath::Min3(Inner,Rear,Feed);
 }
 }

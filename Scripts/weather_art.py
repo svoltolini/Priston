@@ -132,11 +132,27 @@ return flecks*lerp(openWater,1.+.4*swell.b,lake)*(1-Weather.x*.44);
 def spray(g):
     # Two narrow streams of highlights run at different speeds along each arc.
     g.output("EMISSIVE_COLOR",3,"Coord Seconds Pigment LightState Weather", """
+// A second UV range uses soft, translucent chimney wisps. The
+// fountain occupies U=0..1.19 and keeps its original highlights.
+if (Coord.x > 1.9) {
+    float3 ash = lerp(float3(370,460,610),float3(14900,14750,14200),LightState.x);
+    return ash*(.81+.24*Pigment.g)*(1.-.40*Weather.x);
+}
 float sheen=.5+.5*sin(41*Coord.y-Seconds*19+sin(24*Coord.x+Seconds*4)*2);
 float3 blue=lerp(float3(1150,4400,7000),float3(20800,29500,34000),LightState.x);
 return blue*Pigment.rgb*(.77+sheen*.94)*(1-.59*Weather.x);
 """)
-    g.output("OPACITY",1,"Coord Seconds","return .54+.22*sin(Coord.y*51-Seconds*25+sin(Coord.x*34));")
+    g.output("OPACITY",1,"Coord Seconds Pigment Position CameraPos WinterState", """
+if (Coord.x > 1.9) {
+    float2 p=2*(Coord-float2(2.5,.5));
+    float t=Seconds*.87+Pigment.g*9.;
+    p+=.12*sin(5.*p.yx+t)+.065*cos(9.*p+t*.67);
+    float edge=1.-smoothstep(.07,.88,dot(p,p));
+    float view=smoothstep(180.,430.,distance(Position,CameraPos));
+    return edge*view*Pigment.r*(.18+.09*WinterState.x);
+}
+return .54+.22*sin(Coord.y*51-Seconds*25+sin(Coord.x*34));
+""")
 
 
 def cobbles(g):
@@ -146,19 +162,11 @@ float4 stain = Texture2DSample(Atlas,AtlasSampler,Coord.yx*.00137);
 float pool = Weather.y*smoothstep(.52,.78,stain.a+.19*(worn.a-.5));
 """
     g.output("BASE_COLOR",3,"Coord Atlas Weather Pigment WinterState SurfaceNormal",stone+"""
-// Recessed staggered courses on the new quays. The market retains
-// its bevelled mesh and bridge deck. Grass gives way to stones at the verge.
-float outer=step(5949.,max(abs(Coord.x),abs(Coord.y)));
-float pave=outer*smoothstep(.77,1.1,Pigment.r/max(.01,Pigment.g));
-float2 blocks=Coord/float2(42.,31.)+.06*(worn.rg-.5);
-blocks.x+=.5*floor(blocks.y);
-float2 lip=abs(frac(blocks)-.5);
-float grout=smoothstep(.435,.51,max(lip.x,lip.y)+.072*min(lip.x,lip.y));
-float randomStone=frac(sin(dot(floor(blocks),float2(15.8,33.1)))*6371.3);
+// All districts use shaped stones. Keep the same grain and seam treatment
+// on both sides of the old town line, including the bridge mouths.
 float moss = smoothstep(.65,.84,stain.a+.13*worn.a);
 float3 tint = lerp(Pigment.rgb,Pigment.rgb*float3(.63,.86,.52),.53*moss);
 float3 bare=tint*(worn.b*1.64)*(.81+stain.b*.31)*(1-.39*Weather.y-.21*pool);
-bare*=lerp(1.,.84+.28*randomStone-.53*grout,pave);
 float dust = WinterState.y + (stain.a-.5)*.62 + (worn.b-.5)*.36;
 // High-traffic stones stay visible through the snow.
 float tread = smoothstep(.20,.44,Pigment.r);

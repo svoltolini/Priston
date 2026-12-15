@@ -2,6 +2,8 @@
 #include "Facets.h"
 #include "PristonClimate.h"
 #include "MarketRoutes.h"
+#include "CivicSquare.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 
@@ -21,7 +23,7 @@ UMaterialInstanceDynamic* AMarketSquare::ClimateMaterial(UMaterialInterface* Par
 
 bool AMarketSquare::WeatherReady() const
 {
-    return Showers && Flurries && Calendar && Ripples && Jets && Hands && Climate.Num()>=9 &&
+    return Smoke && Chimneys.Num()>=3 && Showers && Flurries && Calendar && Ripples && Jets && Hands && Climate.Num()>=9 &&
         Showers->IsVisible()==(Rain>.001f) && Flurries->IsVisible()==(Calendar->Snow>.001f);
 }
 
@@ -193,92 +195,76 @@ void AMarketSquare::UpdateJets()
 void AMarketSquare::UpdateBunting()
 {
     FFacets Cloth;
-    for (int Side : {-1,1})
+    // Zürich's diagonal runs from the upper hoist to the lower fly.
+    // Split each cell on that line, so the seam is exact as the cloth bends.
+    const C Blue=Dye(0x117ac1), White=Dye(0xffffff);
+    auto Standard=[&](int N,auto Point)
     {
-        for (int I=0;I<14;++I)
+        for(int J=0;J<N;++J)
+        for(int I=0;I<N;++I)
+        {
+            const double Step=1./N;
+            const V A=Point(I*Step,J*Step), B=Point((I+1)*Step,J*Step);
+            const V D=Point((I+1)*Step,(J+1)*Step), E=Point(I*Step,(J+1)*Step);
+            const C Upper=I>=J ? White:Blue, Lower=I>J ? White:Blue;
+            Cloth.Face(A,B,D,Upper);
+            Cloth.Face(A,D,B,Upper);
+            Cloth.Face(A,D,E,Lower);
+            Cloth.Face(A,E,D,Lower);
+        }
+    };
+    for(int Side : {-1,1})
+    {
+        for(int I=0;I<14;++I)
         {
             const V A=MarketRoutes::Bunting(Side,I/14.);
             const V B=MarketRoutes::Bunting(Side,(I+1)/14.);
-            const C DyeColor=Dye(I%3==0 ? 0xd0ad7a : I%2 ? 0x266c66 : 0x9d3d33);
-            auto Point=[&](double T,int End)
+            Standard(4,[&](double U,double T)
             {
                 const double Sway=Wind*T*(.49+.22*FMath::Sin(4.3*WeatherTime-.67*I-2*T+Side)
-                    +.12*FMath::Sin(6.9*WeatherTime+T*4+End));
-                const double L=T*(I%3 ? 64 : 83);
-                const V Root=FMath::Lerp(End ? B:A,(A+B)*.5,T*.998);
-                return Root+V(FMath::Sin(Sway)*L,0,-FMath::Cos(Sway)*L);
-            };
-            for(int K=0;K<6;++K)
+                    +.12*FMath::Sin(6.9*WeatherTime+T*4+U));
+                return FMath::Lerp(A,B,.13+.74*U)+V(FMath::Sin(Sway),0,-FMath::Cos(Sway))*(T*62);
+            });
+        }
+        for(int Bank : {-1,1})
+        {
+            const V Pole=MarketRoutes::Standard(Bank,Side);
+            const V Bar=MarketRoutes::Crossbar(Bank,Side);
+            Standard(10,[&](double U,double T)
             {
-                const V P=Point(K/6.,0),Q=Point(K/6.,1);
-                const V R=Point((K+1)/6.,1),S=Point((K+1)/6.,0);
-                Cloth.Quad(P,Q,R,S,DyeColor);
-                Cloth.Quad(P,S,R,Q,DyeColor);
-            }
+                const double Phase=WeatherTime*3.2+Bank+Side*.7-5.*T;
+                const double Lean=Wind*T*(.29+.11*FMath::Sin(Phase+U*4)+.055*FMath::Sin(Phase*1.8));
+                return Pole+Bar*(8+U*95)+V(1,.41,0)*(95*FMath::Sin(Lean))+
+                    V(0,0,-95*FMath::Cos(Lean)*T)+(Bar^V::UpVector)*(T*9*FMath::Sin(11*U+Phase*.53));
+            });
         }
-    }
-    // Diagonally divided river colours. The sewn upper edge remains on
-    // the brass arm while folds travel down to a weighted, pointed hem.
-    for (int Bank : {-1,1})
-    for (int Side : {-1,1})
-    {
-        const V Pole=MarketRoutes::Standard(Bank,Side);
-        const V Bar=MarketRoutes::Crossbar(Bank,Side);
-        auto Point=[&](double U,double T)
-        {
-            const double Phase=WeatherTime*3.2+Bank+Side*.7-5.*T;
-            const double Wave=FMath::Sin(Phase+U*4);
-            const double Length=144+30*(1-FMath::Abs(2*U-1));
-            const double Lean=Wind*T*(.29+.11*Wave+.055*FMath::Sin(Phase*1.8));
-            return Pole+Bar*(11+U*86)+V(1,.41,0)*(Length*FMath::Sin(Lean))+
-                V(0,0,-Length*FMath::Cos(Lean)*T)+
-                (Bar^V::UpVector)*(T*9*FMath::Sin(11*U+Phase*.53));
-        };
-        for (int J=0;J<12;++J)
-        for (int I=0;I<12;++I)
-        {
-            const V A=Point(I/12.,J/12.), B=Point((I+1)/12.,J/12.);
-            const V E=Point((I+1)/12.,(J+1)/12.), D=Point(I/12.,(J+1)/12.);
-            const C Blue=Dye(0x175589), Ivory=Dye(0xfff2cf), Trim=Dye(0xf1b958);
-            const C Upper=J==0 ? Trim : I>=J ? Ivory : Blue;
-            const C Lower=J==11 ? Trim : I>J ? Ivory : Blue;
-            Cloth.Face(A,B,E,Upper);
-            Cloth.Face(A,E,B,Upper);
-            Cloth.Face(A,E,D,Lower);
-            Cloth.Face(A,D,E,Lower);
-        }
-    }
-    // The two fixed edges sit on the Blender tower finials. A gust lifts
-    // both tails while the wave crests travel away from each mast.
-    for (int Side : {-1,1})
-    {
-        const V Mast(4068,Side*658,2167);
+        // The cathedral spires are the only flagged towers.
+        const V Mast=V(4068,Side*658,2223);
+        constexpr double Span=149;
         const double Gust=FMath::Clamp(double(Wind),0.,1.35);
-        const double Lift=FMath::Clamp(.46+Gust*.50,.46,.985);
+        const double Lift=FMath::Clamp(.68+Gust*.29,.68,.99);
         const double Phase=WeatherTime*4.6+Side*1.24;
-        const V Along=V::ForwardVector.RotateAngleAxis(58+11*FMath::Sin(Phase*.19),V::UpVector);
+        const V Along=V::ForwardVector.RotateAngleAxis(66+10*FMath::Sin(Phase*.19),V::UpVector);
         const V Cross=V::UpVector^Along;
-        auto Fly=[&](double U,double T)
+        Standard(12,[&](double U,double T)
         {
-            const double Notch=42*(1-FMath::Abs(T*2-1));
-            const double S=U*(236-Notch);
+            const double S=U*Span;
             const double Wave=Phase-S*.057+.9*T;
             const double Fold=FMath::Sin(Wave)+.27*FMath::Sin(Wave*1.73+T);
-            return Mast+Along*(S*Lift)+Cross*(Gust*U*25*Fold)-
-                V(0,0,T*86+S*(1-Lift)*(.69+.31*U)+Gust*U*12*FMath::Cos(Wave*.76));
-        };
-        for (int J=0;J<10;++J)
-        for (int I=0;I<20;++I)
-        {
-            const V A=Fly(I/20.,J/10.), B=Fly((I+1)/20.,J/10.);
-            const V D=Fly((I+1)/20.,(J+1)/10.), E=Fly(I/20.,(J+1)/10.);
-            const bool bCross=(I==5 || I==6 || J==4 || J==5);
-            const C Tint=Dye(J==0 || J==9 || I==19 ? 0xffbf52 :
-                bCross && I>=3 && I<=8 && J>=2 && J<=7 ? 0xfff2d0 : 0xe52c39);
-            Cloth.Quad(A,B,D,E,Tint);
-            Cloth.Quad(A,E,D,B,Tint);
-        }
+            return Mast+Along*(S*Lift)+Cross*(Gust*U*22*Fold)-
+                V(0,0,T*Span+S*(1-Lift)*(.69+.31*U)+Gust*U*12*FMath::Cos(Wave*.76));
+        });
     }
+    // One city standard at the bank. The two gate roofs are left clear.
+    const V Peak=CivicSquare::Bank().Centre+V(0,0,CivicSquare::Bank().Height+724);
+    Standard(14,[&](double U,double T)
+    {
+        const double Phase=WeatherTime*4.2-6*U+T;
+        const V Along=V(.5,1,0).GetSafeNormal();
+        const double Lift=FMath::Clamp(.70+.25*Wind,.70,.98);
+        return Peak+Along*(224*U*Lift)+(V::UpVector^Along)*(Wind*U*27*FMath::Sin(Phase))
+            -V(0,0,T*224+U*(163*(1-Lift)+Wind*16*FMath::Sin(Phase*.85)));
+    });
     if (!Bunting)
     {
         Bunting=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient|RF_DuplicateTransient);
@@ -288,4 +274,47 @@ void AMarketSquare::UpdateBunting()
         Bunting->RegisterComponent();
     }
     else Bunting->UpdateMeshSection_LinearColor(0,Cloth.Points,Cloth.Normals,{},Cloth.Colors,{},false);
+}
+
+// One translucent section for all occupied houses. Wisps start at the pot,
+// accelerate upward and drift with the same breeze as the flags and rain.
+void AMarketSquare::UpdateSmoke()
+{
+    auto* PC=GetWorld()->GetFirstPlayerController();
+    if(!PC || !PC->PlayerCameraManager || Chimneys.IsEmpty()) return;
+    const FVector Eye=GetActorTransform().InverseTransformPosition(PC->PlayerCameraManager->GetCameraLocation());
+    FFacets Mist;
+    TArray<FVector2D> UV;
+    constexpr int Puffs=18;
+    for(int I=0;I<Chimneys.Num();++I)
+    {
+        const V Root=Chimneys[I];
+        const V Normal=(Eye-Root).GetSafeNormal();
+        V Right=V::UpVector^Normal;
+        if(!Right.Normalize()) Right=V::RightVector;
+        const V Up=Normal^Right;
+        const double Phase=I*4.31+WeatherTime*(.91+.03*(I%5));
+        for(int J=0;J<Puffs;++J)
+        {
+            const double Age=FMath::Frac(Phase*.195+double(J)/Puffs);
+            const double Wave=Phase-5*Age;
+            const double Radius=(23+134*Age)*(1+.16*FMath::Cos(Wave*3));
+            const V Lift(19*FMath::Sin(Wave),32*FMath::Cos(1.7*Wave),404+26*FMath::Sin(Wave*1.4));
+            const V P=Root+Lift*Age+V(1,.41,0)*(Age*Age*331*Wind);
+            const V A=Right*Radius,B=Up*(Radius*1.29);
+            const float Density=(.77f+.23f*Calendar->Weights.A)*(1-Age)*FMath::SmoothStep(0.,.09,Age);
+            const C Colour(Density,.5+.43*FMath::Sin(1.8*Wave),0);
+            Mist.Quad(P-A-B,P+A-B,P+A+B,P-A+B,Colour);
+            UV.Append({FVector2D(2,0),FVector2D(3,0),FVector2D(3,1),FVector2D(2,1)});
+        }
+    }
+    if(!Smoke)
+    {
+        Smoke=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient|RF_DuplicateTransient);
+        Smoke->SetupAttachment(GetRootComponent());
+        Smoke->SetMobility(EComponentMobility::Movable);
+        Mist.Upload(Smoke,ClimateMaterial(SprayPaint),false,false,&UV);
+        Smoke->RegisterComponent();
+    }
+    else Smoke->UpdateMeshSection_LinearColor(0,Mist.Points,Mist.Normals,UV,Mist.Colors,{},false);
 }

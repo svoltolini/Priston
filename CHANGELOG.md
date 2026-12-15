@@ -1,5 +1,17 @@
 # Changes
 
+## 0.1.8 · Sun Gate and Civic Square
+
+- Replaced the waterfront grid and bridge paving with the same worn, bevelled cobbles as the original market. Continued the lane borders across the old city limits.
+- Gave the lakeside houses overlapping tiles and the original craft textures for plaster, limestone, timber and clay. Added staggered masonry to the quays and perimeter.
+- Connected the Sun Gate towers to a continuous inner wall with five open side arches. Click the hinged oak doors or approach on foot from either side.
+- Removed the flags, poles and banner rails from Sun Gate. The cathedral, bridge and market now fly only Zürich’s blue and white diagonal.
+- Reduced lamp rows, added torches and built a gathering space with a bonfire on the Orchard Ward side of the gate.
+- Extended the western shore with Civic Square. Click **Walk to bank** to visit Priston National Bank. Click the front of the assembly, treasury or registry to approach its doors. The buildings are exteriors for now.
+- Lit the bank entrance, stone piers and roof flag at dusk. Added chimney smoke that rises, drifts downwind and thickens in winter.
+- Staggered the window lights and eased the street lamps and fires in at dusk and out at dawn. The court fire burns down to embers in clear daylight.
+- Made the tour wait for the navigation mesh to finish building before measuring connected land.
+
 ## 0.1.7 · Lake Sunwell
 
 - Opened the former perimeter to Orchard Ward, Linden Hill, Upper River and a lakefront promenade with five walkable piers. Two new bridges connect the long towpaths.

@@ -1,4 +1,5 @@
 #include "MarketBuilder.h"
+#include "MarketRoutes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -137,6 +138,14 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
     // The panes sit between the inset backing and the leadwork in the FBX.
     // Animate them with the existing staggered evening lights.
     Town.Frame.SetScale3D(V(1,W,H));
+    // Match the clay pot mouth in Scripts/craft_models.py (Blender X,Y are
+    // local Y,X). Select occupied homes without perturbing the layout seed.
+    if(Style==8 || Style==2 || (Inner && Style==6))
+    {
+        constexpr double Eaves[]={578,554,794,794,578};
+        constexpr double Rise[]={379,338,406,370,289};
+        Flues.Add(Town.Frame.TransformPosition(V(109,235,Eaves[Type]+Rise[Type]*.35+338)));
+    }
     auto Pane=[&](V Center, bool Side=false)
     {
         const int Room=Candle.RandRange(0,3);
@@ -266,32 +275,16 @@ void FMarketBuilder::Tower(V P, double Radius, double Height, bool Belfry)
 
 void FMarketBuilder::Landmarks()
 {
-    Frame(V(-5550,0,0),180);
-    PlaceModel(Owner.SunGate,V(-5550,0,0),180,V::OneVector,Owner.Paint);
-    for (int S : {-1,1}) Solid(V(0,S*405,410),V(354,365,820));
-    Solid(V(0,0,320),V(174,476,640));
-    for (int S : {-1,1})
-    {
-        Solid(V(219,S*1096,230),V(45,896,460));
-        for(int J=0; J<8; ++J)
-        {
-            Town.Box(V(219,S*(704+J*112),234),V(45,107,460),Stone);
-            Town.Box(V(189,S*(704+J*112),471),V(71,113,33),Light);
-        }
-        Town.Beam(V(146,S*852,441),V(146,S*1058,441),13,Brass);
-        Town.Box(V(141,S*955,300),V(12,163,281),Jade);
-        Town.Face(V(135,S*955-82,160),V(135,S*955+82,160),V(135,S*955,91),Jade);
-        for(int K : {-1,1})
-        {
-            Town.Beam(V(128,S*955,226),V(128,S*955+45*K,304),11,Gold);
-            Town.Beam(V(128,S*955,382),V(128,S*955+45*K,304),11,Gold);
-        }
-    }
+    PlaceModel(Owner.SunGate,V(MarketRoutes::GateX,0,0),180,V::OneVector,Owner.Paint);
+    CurtainWall();
+    Owner.BuildDoors(bPlay);
     Frame(V(3940,0,0));
     PlaceModel(Owner.Cathedral,V(3940,0,0),0,V::OneVector,Owner.Paint);
     Solid(V(813,0,731),V(1720,903,1462));
     for (int S : {-1,1})
     {
+        Town.Ring(V(128,S*658,2150),4,3,81,10,Brass);
+        Town.Gem(V(128,S*658,2235),V(7),Gold);
         Solid(V(129,S*663,734),V(526,479,1468));
         Solid(V(1005,S*677,322),V(1304,557,644));
         LightAt(V(-365,S*635,528),Dye(0xffbe79),858,77700,EMarketGlow::Lantern);

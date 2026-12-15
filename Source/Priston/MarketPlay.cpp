@@ -1,4 +1,6 @@
 #include "MarketPlay.h"
+#include "MarketRoutes.h"
+#include "CivicSquare.h"
 #include "PristonClimate.h"
 #include "Engine/GameInstance.h"
 #include "TownFigure.h"
@@ -40,7 +42,9 @@ void AMarketController::BeginPlay()
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("MarketCycle"))) LightingStage = 0;
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("SeasonCycle"))) SeasonStage = 0;
     if (bTour && bCapture && (FParse::Param(FCommandLine::Get(),TEXT("TownViews")) ||
-        FParse::Param(FCommandLine::Get(),TEXT("LakeViews")))) TownView = 0;
+        FParse::Param(FCommandLine::Get(),TEXT("LakeViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("CivicViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("GateViews")))) TownView = 0;
 #endif
 }
 
@@ -134,6 +138,11 @@ void AMarketController::Click()
         if (UI && UI->OverClose(Cursor.X,Cursor.Y)) Cancel();
         return;
     }
+    if (UI && UI->OverBank(Cursor))
+    {
+        GoTo(CivicSquare::Bank().Landing(),false);
+        return;
+    }
     if (UI && UI->OverRoute(Cursor))
     {
         GoTo(UI->RouteTarget(),false);
@@ -146,7 +155,19 @@ void AMarketController::Click()
     }
     FHitResult Hit;
     if (!GetHitResultAtScreenPosition(Cursor,ECC_Visibility,false,Hit)) return;
-    if (ATownGuide* Person = Cast<ATownGuide>(Hit.GetActor()))
+    if (Hit.GetComponent())
+        for (const auto& Office:CivicSquare::Offices)
+            if (Hit.GetComponent()->ComponentHasTag(Office.Id))
+            {
+                GoTo(Office.Landing(),false);
+                return;
+            }
+    if (Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(MarketRoutes::GateDoor))
+    {
+        const int Side=GetPawn()->GetActorLocation().X>MarketRoutes::GateX ? -1 : 1;
+        GoTo(FVector(MarketRoutes::GateX+Side*758,0,0),false);
+    }
+    else if (ATownGuide* Person = Cast<ATownGuide>(Hit.GetActor()))
     {
         LocalGuide = Person;
         GoTo(Person->GetActorLocation(),true);

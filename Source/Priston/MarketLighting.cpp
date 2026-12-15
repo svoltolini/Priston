@@ -115,12 +115,13 @@ void AMarketSquare::AdvanceLighting(float Dt)
         UpdateDials();
         UpdateJets();
         UpdateBunting();
+        UpdateSmoke();
         JetInterval=FMath::Fmod(JetInterval,1.f/45.f);
     }
     const float Altitude = Calendar->SolarAltitude();
     const float Arc = Calendar->SolarArc();
     const float Day = Fade(-.14f,.44f,Altitude);
-    const float Dusk = 1-Fade(-.06f,.4f,Altitude);
+    TwilightLights.Advance(Altitude,Overcast,Winter,Dt);
     const float Azimuth = 8.f + 15.f*(LocalHour-12.);
     if (Sun.IsValid())
     {
@@ -154,71 +155,82 @@ void AMarketSquare::AdvanceLighting(float Dt)
         Haze->SetFogDensity(.029f+Overcast*(.062f+.034f*Winter));
         Haze->SetStartDistance(1920-1180*Overcast);
     }
-    const float Lit=FMath::Max(Dusk,Overcast*(.33f+.25f*Winter));
+    const float Lit=TwilightLights.Street;
+    const float Heat=TwilightLights.Fire;
     if (Bloom.IsValid()) Bloom->BlendWeight = Lit;
 
     // Fixed exposure in the market. Radiance multiplies the linear vertex tint.
-    const float Supper = 1-Fade(.07f,.37f,Altitude);
-    const float Evening = 1-Fade(-.07f,.19f,Altitude);
-    const float Late = 1-Fade(-.22f,.08f,Altitude);
     auto Illuminate = [this](EMarketGlow Group, C Color)
     {
         Glow[int32(Group)]->SetVectorParameterValue(TEXT("Radiance"),Color);
     };
-    Illuminate(EMarketGlow::Supper,C(360000,49000,7000)*Supper);
-    Illuminate(EMarketGlow::Evening,C(520000,82000,16000)*Evening);
-    Illuminate(EMarketGlow::Late,C(250000,23000,3500)*Late);
+    Illuminate(EMarketGlow::Supper,C(360000,49000,7000)*TwilightLights.Supper);
+    Illuminate(EMarketGlow::Evening,C(520000,82000,16000)*TwilightLights.Evening);
+    Illuminate(EMarketGlow::Late,C(250000,23000,3500)*TwilightLights.Late);
     Illuminate(EMarketGlow::Lantern,C(290000,102000,17500)*Lit);
     Illuminate(EMarketGlow::Fountain,C(72000,122000,165000)*Lit);
-    Illuminate(EMarketGlow::Fire,C(216000,83000,32600)*Lit);
+    Illuminate(EMarketGlow::Fire,C(216000,83000,32600)*Heat);
 
+    // Keep a dull bed of coals. The flame mesh, sparks and light on the
+    // ground all reach zero in daylight. The pottery retains task lighting.
+    Illuminate(EMarketGlow::Hearth,C(184000,74500,18000)*(.055f+.785f*Heat));
     FireTime += Dt;
     for (const FMarketLight& Site : Lights)
     {
         if (!Site.Component.IsValid()) continue;
-        const float Fuel=Site.Group==EMarketGlow::Fire ? 1.f : Site.Group==EMarketGlow::Lantern ? .24f : 0.f;
+        const float Fuel=Site.Group==EMarketGlow::Hearth ? 1.28f : Site.Group==EMarketGlow::Fire ? 1.f : Site.Group==EMarketGlow::Lantern ? .24f : 0.f;
         const float Flicker=Fuel*Flutter(FireTime+Site.Location.Y*.043f+Site.Location.X*.012f);
-        const float FadeIn=Site.Group==EMarketGlow::Interior ? 1.f : Lit;
+        const float FadeIn=(Site.Group==EMarketGlow::Fire || Site.Group==EMarketGlow::Hearth) ? Heat :
+            Site.Group==EMarketGlow::Interior ? .35f+.65f*TwilightLights.Supper : Lit;
         Site.Component->SetIntensity(Site.Brightness*FadeIn*(1+Flicker));
     }
     FireInterval += Dt;
-    if (Lit > .001f && FireInterval >= 1.f/30.f)
+    if (FireInterval >= 1.f/30.f)
     {
-        UpdateFires(FMath::Min(1.f,Lit*3));
+        const bool bBurning=Heat>.0001f;
+        if (bBurning) UpdateFires(Heat);
+        if (Flames) Flames->SetVisibility(bBurning);
+        if (Bonfire) Bonfire->SetVisibility(bBurning);
         FireInterval = FMath::Fmod(FireInterval,1.f/30.f);
     }
-    if (Flames) Flames->SetVisibility(Lit > .001f);
 }
 
 void AMarketSquare::UpdateFires(float Strength)
 {
     // One small, fixed-topology mesh for all the fires. Each tongue bends as
     // it rises. Sparks drift upwards from the coals, shrinking to a point.
-    FFacets Fire;
+    FFacets Torches, Hearth;
     for (const FMarketLight& Site : Lights)
     {
-        if (Site.Group != EMarketGlow::Fire) continue;
-        const V Base = Site.Location - V(0,0,38);
+        const bool bCourt=Site.Group==EMarketGlow::Hearth;
+        if (!bCourt && Site.Group!=EMarketGlow::Fire) continue;
+        auto& Fire=bCourt ? Hearth:Torches;
+        const V Base = Site.Location - V(0,0,bCourt?132:38);
+        const double Scale=bCourt ? 3.65:1.;
+        const float Heat=Strength*(bCourt ? 1.f-.13f*Rain:1.f);
         const float Time=FireTime+Site.Location.Y*.043f+Site.Location.X*.012f;
-        Fire.Ring(Base,17,15,4,12,Dye(0xff5319));
-        for (int J=0;J<8;++J)
+        Fire.Ring(Base,17*Scale,15*Scale,4,12,Dye(0xff5319));
+        for (int J=0;J<(bCourt ? 19:8);++J)
         {
             const float Phase=Time+J*1.73f;
-            const V Origin=Base+V(J ? 10 : 0,0,1).RotateAngleAxis(360*J/7.,V::UpVector);
-            const double Height=(J ? 37+9*(J%4) : 86)*Strength*(1+Flutter(Phase)*2.1);
-            const double Width=J ? 7.2 : 13.1;
+            const double Reach=J==0 ? 0. : bCourt ? 21.*FMath::Sqrt(J/18.) : 10.;
+            const V Origin=Base+V(Reach*Scale,0,1).RotateAngleAxis(bCourt ? J*137.51:360*J/7.,V::UpVector);
+            const double Height=(J ? 37+9*(J%4) : 86)*Heat*Scale*(1+Flutter(Phase)*2.1);
+            const double Width=(J ? 7.2 : 13.1)*Scale*FMath::Sqrt(Heat);
             const int Start=Fire.Points.Num();
             for (int L=0;L<=7;++L)
             {
                 double T=L/7.;
                 const V Sway(9*FMath::Sin(Phase*6-5*T),6*FMath::Sin(Phase*8.1-5*T),0);
-                const V P=Origin+(V(16,6,0)*Wind+Sway)*T*T+V(0,0,Height*T);
-                const double R=Width*(.83+.36*FMath::Sin(4.8*T))*(1-T*T*.99);
+                const double Ripple=FMath::Sin(Phase*5.7-10*T);
+                const V Curl=bCourt ? V(4*Ripple,3*FMath::Cos(Phase*6.1-9*T),0) : V::ZeroVector;
+                const V P=Origin+((V(16,6,0)*Wind+Sway)*T+Curl)*Scale*T*Heat+V(0,0,Height*T);
+                const double R=Width*(.83+.36*FMath::Sin(4.8*T))*(1-T*T*.99)*(bCourt?1+.22*Ripple:1.);
                 const C Ember=FMath::Lerp(Dye(0xffdc68),Dye(0xff3c09),float(T));
                 for(int K=0;K<7;++K)
                 {
                     const V N=V::ForwardVector.RotateAngleAxis(K*360./7,V::UpVector);
-                    Fire.Vertex(P+N*R,N,Ember*float(1-.78*T*T));
+                    Fire.Vertex(P+N*R,N,Ember*float(1-.78*T*T)*(bCourt ? float(.73+.22*Ripple) : 1.f));
                     if (!L) continue;
                     const int A=Start+7*L+K,B=Start+7*L+(K+1)%7;
                     Fire.Indices.Append({A-7,B,A,B-7,B,A-7});
@@ -226,19 +238,24 @@ void AMarketSquare::UpdateFires(float Strength)
             }
             const double Age=FMath::Frac(FireTime*(.62+.066*J)+J*.371);
             const V Drift=(V(39,18,0)*Wind+V(13*FMath::Cos(Phase*4),10*FMath::Sin(Phase*3),132))*Age;
-            Fire.Gem(Origin+Drift,V(1.25,1.25,3.2)*(1-Age),Dye(0xffad37),4);
+            Fire.Gem(Origin+Drift*Scale*Heat,V(1.25,1.25,3.2)*(1-Age)*Heat*(bCourt?1.7:1.),Dye(0xffad37),4);
         }
     }
-    if (!Flames)
+    auto Animate=[&](FFacets& Parts,TObjectPtr<UProceduralMeshComponent>& Mesh,EMarketGlow Group)
     {
-        Flames = NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient);
-        Flames->SetupAttachment(GetRootComponent());
-        Flames->SetMobility(EComponentMobility::Movable);
-        Fire.Upload(Flames,Glow[int32(EMarketGlow::Fire)],false);
-        Flames->RegisterComponent();
-    }
-    else
-        Flames->UpdateMeshSection_LinearColor(0,Fire.Points,Fire.Normals,{},Fire.Colors,{},false);
+        if(Parts.Points.IsEmpty()) return;
+        if(!Mesh)
+        {
+            Mesh=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient);
+            Mesh->SetupAttachment(GetRootComponent());
+            Mesh->SetMobility(EComponentMobility::Movable);
+            Parts.Upload(Mesh,Glow[int32(Group)],false);
+            Mesh->RegisterComponent();
+        }
+        else Mesh->UpdateMeshSection_LinearColor(0,Parts.Points,Parts.Normals,{},Parts.Colors,{},false);
+    };
+    Animate(Torches,Flames,EMarketGlow::Fire);
+    Animate(Hearth,Bonfire,EMarketGlow::Hearth);
 }
 
 void AMarketSquare::AddDial(FTransform Origin)

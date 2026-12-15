@@ -1,5 +1,6 @@
 #include "MarketPlay.h"
 #include "MarketRoutes.h"
+#include "CivicSquare.h"
 #include "TownFigure.h"
 #include "PristonClimate.h"
 #include "Engine/GameInstance.h"
@@ -68,7 +69,8 @@ void AMarketHUD::DrawHUD()
     Stroke(Pivot,Dial(Time/12.,8),2.2f,Gold);
     Stroke(Pivot,Dial(Time,11),1.2f,Ivory);
     const FVector Place=Controller->GetPawn() ? Controller->GetPawn()->GetActorLocation() : FVector::ZeroVector;
-    const TCHAR* Ward=Place.Y>5850 ? TEXT("LAKE SUNWELL") :
+    const bool bCivic=CivicSquare::Contains(Place);
+    const TCHAR* Ward=bCivic ? TEXT("CIVIC SQUARE") : Place.Y>5850 ? TEXT("LAKE SUNWELL") :
         Place.Y<-5950 ? TEXT("UPPER RIVER") : Place.X>5950 ? TEXT("LINDEN HILL") :
         Place.X<-5950 ? TEXT("ORCHARD WARD") : TEXT("SUNWELL MARKET");
     Label(Ward,Margin+123*S,Margin+7*S,1.01f,Gold);
@@ -88,19 +90,25 @@ void AMarketHUD::DrawHUD()
     // A mouse destination uses the ordinary walking path. Re-clicking
     // the ground or pressing Escape cancels the trip at any point.
     RouteBounds.Init();
+    BankBounds.Init();
     if (!Controller->InDialogue())
     {
         const bool bAtLake=Place.Y>5850;
         Destination=bAtLake ? MarketRoutes::Market : MarketRoutes::Landing;
-        const float Top=Margin+54*S;
-        const FVector2D Start(Margin,Top);
-        RouteBounds=FBox2D(Start,Start+FVector2D(211*S,31*S));
         float MX=0,MY=0;
-        const bool Hover=Controller->GetMousePosition(MX,MY) && OverRoute(FVector2D(MX,MY));
-        DrawRect(Hover?Teal:Ink,Margin,Top,211*S,31*S);
-        DrawRect(Gold,Margin,Top,3*S,31*S);
-        Diamond(Margin+27*S,Top+15*S,7*S);
-        Label(bAtLake?TEXT("Walk to market"):TEXT("Walk to lake"),Margin+123*S,Top+7*S,.98f,Hover?Gold:Ivory);
+        const bool bPointer=Controller->GetMousePosition(MX,MY);
+        auto Link=[&](float Top,FBox2D& Bounds,const TCHAR* Text)
+        {
+            const FVector2D Start(Margin,Top);
+            Bounds=FBox2D(Start,Start+FVector2D(211*S,31*S));
+            const bool Hover=bPointer && Bounds.IsInside(FVector2D(MX,MY));
+            DrawRect(Hover?Teal:Ink,Margin,Top,211*S,31*S);
+            DrawRect(Gold,Margin,Top,3*S,31*S);
+            Diamond(Margin+27*S,Top+15*S,7*S);
+            Label(Text,Margin+123*S,Top+7*S,.98f,Hover?Gold:Ivory);
+        };
+        Link(Margin+54*S,RouteBounds,bAtLake?TEXT("Walk to market"):TEXT("Walk to lake"));
+        if(!bCivic) Link(Margin+88*S,BankBounds,TEXT("Walk to bank"));
     }
     NameBounds.Init();
     ATownGuide* Guide=Controller->Guide();

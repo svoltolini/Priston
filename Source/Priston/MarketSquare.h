@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "PristonTwilight.h"
 #include "MarketSquare.generated.h"
 
 namespace MarketArt { struct FFacets; }
@@ -16,7 +17,7 @@ class UPostProcessComponent;
 class UExponentialHeightFogComponent;
 
 // Each group shares one material instance, regardless of the number of panes.
-enum class EMarketGlow : uint8 { Supper, Evening, Late, Lantern, Fountain, Fire, Interior, Count };
+enum class EMarketGlow : uint8 { Supper, Evening, Late, Lantern, Fountain, Fire, Hearth, Interior, Count };
 
 struct FMarketLight
 {
@@ -99,7 +100,11 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0.5"))
     float CycleMinutes = 60.f;
 
+    void BuildDoors(bool bPlay);
+    float GatePosition() const { return DoorTravel; }
     void AddDial(FTransform Origin);
+    int32 ActiveFlues() const { return Chimneys.Num(); }
+    const FPristonTwilight& NightLevels() const { return TwilightLights; }
     float RainAmount() const { return Rain; }
     float WindStrength() const { return Wind; }
     float Wetness() const { return Wet; }
@@ -116,6 +121,11 @@ private:
     void MixAmbience();
     void UpdateJets();
     void UpdateBunting();
+    void UpdateDoors(float Dt);
+    UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UProceduralMeshComponent>> Doors;
+    float DoorTravel=0.f;
+    int32 Swing=1;
+    bool bOpening=false;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Bunting;
     void BuildWeather(MarketArt::FFacets& Waterways, bool bPlay);
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Jets;
@@ -125,11 +135,15 @@ private:
     TArray<FTransform> Dials;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Hands;
     void UpdateDials();
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Smoke;
+    TArray<FVector> Chimneys;
+    void UpdateSmoke();
     UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Climate;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Showers;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<USoundWaveProcedural> Downpour;
     TWeakObjectPtr<class UAudioComponent> BirdsAudio, RainAudio;
     TArray<int16> RainSamples;
+    FPristonTwilight TwilightLights;
     void AdvanceLighting(float Dt);
     void UpdateFires(float Strength);
     double LocalHour = 0;
@@ -141,6 +155,7 @@ private:
     TArray<FMarketLight> Lights;
     UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Glow;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Flames;
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Bonfire;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<USoundWaveProcedural> Air;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Ripples;
     TArray<int16> Samples;

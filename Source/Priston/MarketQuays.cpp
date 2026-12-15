@@ -86,17 +86,9 @@ void FMarketBuilder::Canal()
         const int W=Y==0 ? 416 : 300;
         Frame(V(Mid,Y,0));
         Solid(V(0,0,-20),V(802,W*2,40),true,true);
-        Town.Box(V(0,0,-22),V(809,W*2,40),Stone);
+        Town.Box(V(0,0,-22),V(800,W*2,40),Dye(0x64594d));
         Flush();
-        Frame(V(Mid,Y,0));
-        // Staggered paving between two inset bronze lines.
-        for(int I=-8;I<8;++I)
-            for(int J=-6;J<6;++J)
-            {
-                const V P(25+50*I,(J+.5)*W/6.,-5);
-                Town.Box(P,V(49,W/6.-1,9),Light*River.FRandRange(.68f,.99f));
-            }
-        Flush(Owner.ClimateMaterial(Owner.Cobbles));
+        Cobblestones(Mid-Half,Mid+Half,Y-W,Y+W,true);
         Frame(V(Mid,Y,0));
         for(int S : {-1,1})
         {

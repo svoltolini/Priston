@@ -2,6 +2,7 @@
 
 #include "MarketSquare.h"
 #include "Facets.h"
+#include "CivicSquare.h"
 
 namespace MarketArt
 {
@@ -43,14 +44,15 @@ struct FMarketBuilder
     }
 
     // Local -X faces the street. Distances in centimetres.
-    void Solid(V P, V Size, bool bCamera=true, bool bWalkable=false);
+    void Solid(V P, V Size, bool bCamera=true, bool bWalkable=false, FName Site=NAME_None);
     void Build();
-    UProceduralMeshComponent* Flush(UMaterialInterface* Surface=nullptr);
+    UProceduralMeshComponent* Flush(UMaterialInterface* Surface=nullptr, const TArray<FVector2D>* UV=nullptr);
     void Paving();
     void Fountain();
     void Lantern(V P, double Scale, float Radius, float Peak);
     void Lamp(V P);
     void Torch(V P);
+    void FireBasket(V P);
     void Bench(V P, double Yaw);
     void Stall(V P, double Yaw, C Canvas, int Ware);
     void Tree(V P, float Size);
@@ -69,15 +71,21 @@ struct FMarketBuilder
     void Spire(V P, double Radius, double Height, C Slate);
     void Tower(V P, double Radius, double Height, bool Belfry);
     void Landmarks();
+    void CurtainWall();
+    void FireCourt();
     void Canal();
     void Pottery();
     void Garden(V P, double Yaw, int Count);
     void LakeWard();
+    void CivicWard();
+    void Office(const CivicSquare::FOffice& Site);
+    TArray<V> Flues;
     void LakesideHouse(V P, double Yaw, int Style);
     void Pier(V P);
     void Sailboat(V P, double Yaw, C Stripe);
     void Embankment(V A, V B, bool Lakeside);
-    void BoroughGround(double Left, double Right, double Near, double Far);
+    void PaveBanks();
+    void Cobblestones(int Left, int Right, int Inland, int Shore, bool Bridge=false);
     void Highlands();
 };
 }

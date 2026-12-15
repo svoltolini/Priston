@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_parts import *
 
-# Bridge over a recessed oak gate. A pair of stone ribs returns into the passage.
+# The oak leaves are hinged in Unreal. Keep the passage below the grille clear.
 box(0,0,568,740,249,98,stone)
 for i in range(16):
     a,b=pi*i/16,pi*(i+1)/16
@@ -15,24 +15,18 @@ for side in [-1,1]:
     box(side*259,0,259,182,252,518,stone)
     for j in range(9):
         box(side*197,-128,21+42*j,57,68,40,stone)
-    for i in range(14):
-        x=side*(i+.5)*11.9
-        h=287+math.sqrt(169**2-x*x)
-        box(x,-71,h/2,11.5,29,h,door if i%3 else oak)
-    for h in (43,143,273):
-        box(side*88,-90,h,151,11,15,iron)
-        for j in range(4):
-            rod((side*(26+39*j),-98,h),(side*(26+39*j),-94,h),3.7,gold)
-    # Hammered drop rings
-    for i in range(12):
-        def knot(t):
-            return (side*29+13*cos(t*pi/6),-109,121+16*sin(t*pi/6))
-        rod(knot(i),knot(i+1),3,gold)
     for i in range(6):
         lathe(side*175,-164,49*i,13,13,48,10,chalk)
     for z,r,h in [(0,27,24),(24,21,14),(267,21,14),(281,28,12)]:
         lathe(side*175,-164,z,r,r,h,10,chalk)
-box(0,6,194,340,141,387,iron)
+# Stone voussoirs on the orchard side and a bronze transom above the leaves.
+arch(0,178,287,168,46,19,stone)
+arch(0,192,287,167,15,27,chalk)
+box(0,-99,276,339,29,19,oak)
+box(0,-116,279,340,8,9,gold)
+for side in [-1,1]:
+    for j in range(8):
+        box(side*197,128,21+42*j,57,64,40,stone)
 arch(0,-148,287,168,51,19,stone)
 arch(0,-170,287,167,16,27,chalk)
 arch(0,-159,287,220,12,29,chalk)
@@ -48,7 +42,7 @@ for x in range(-252,253,63):
     box(x,0,642,39,287,63,stone)
     box(x,0,675,46,298,11,chalk)
     box(x,-141,566,27,37,55,shadow)
-finish("Barbican • arch and oak doors",1.05)
+finish("Barbican • through arch",1.05)
 
 # A gold sunburst in a fluted stone roundel, the town's emblem.
 for r,y,c in [(75,-174,chalk),(65,-183,oak),(60,-189,gold),(54,-193,green)]:
@@ -83,15 +77,9 @@ for s in [-1,1]:
         rod((x+dx*171,dy*171,593),(x+dx*207,dy*207,668),14,stone,5)
         rod((x+dx*203,dy*203,692),(x+dx*201,dy*201,791),13,oak,5)
         rod((x+dx*200,dy*200,713),(x+dx*200,dy*200,771),10,iron,6)
-    # Tapered cloth with two tails, contrasting selvedges and a gold diamond.
-    for w,y,c in [(66,-202,gold),(60,-205,green)]:
-        slab([(x-w,539),(x-w,306),(x,249),(x+w,306),(x+w,539)],y,7,c)
-    for w,h,y,c in [(41,81,-211,gold),(27,57,-214,green),(12,26,-216,gold)]:
-        slab([(x-w,410),(x,410-h),(x+w,410),(x,410+h)],y,5,c)
-    rod((x-88,-201,542),(x+88,-201,542),7,gold)
     finish(("West" if s<0 else "East")+" • ashlar watchtower",.85)
 
-    # Flared slate shingle courses and gilt pennant pole.
+    # Flared slate shingle courses with a short gilded finial.
     for j in range(16):
         z=809+j*23
         r=14+224*(1-j/16)**1.42
@@ -105,15 +93,8 @@ for s in [-1,1]:
                 return x+r*cos(a),r*sin(a),809+f*368
             rod(rib(k/4),rib((k+1)/4),4,0x7b745b)
     lathe(x,0,1176,25,12,19,10,gold)
-    lathe(x,0,1195,6,4,138,10,oak)
-    lathe(x,0,1325,12,1,32,8,gold)
-    for k in range(8):
-        u,v=k/8,(k+1)/8
-        def flag(t):
-            return x+165*t,16*sin(t*7),1312-12*t+11*sin(6*t)
-        a,b=flag(u),flag(v)
-        loft([a,(a[0],a[1]+2,a[2]),(a[0],a[1]+2,a[2]-65+58*u),(a[0],a[1],a[2]-65+58*u)],
-             [b,(b[0],b[1]+2,b[2]),(b[0],b[1]+2,b[2]-65+58*v),(b[0],b[1],b[2]-65+58*v)],red)
+    lathe(x,0,1195,12,16,9,10,gold)
+    lathe(x,0,1204,16,1,31,10,gold)
     finish(("West" if s<0 else "East")+" • copper and slate",.35)
 
 export_model("SunGate")

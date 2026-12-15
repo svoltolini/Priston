@@ -206,7 +206,7 @@ def landmarks():
     timber = craft_material()
     leaves = craft_material(True)
     weather = weather_materials(create, craft_texture, timber, leaves)
-    return dict(**weather, sun_gate=landmark_mesh("SM_SunGate", 1312, 1357),
+    return dict(**weather, sun_gate=landmark_mesh("SM_SunGate", 1312, 1235),
                 cathedral=landmark_mesh("SM_Cathedral", 1916, 2182),
                 craft_paint=timber, leaf_paint=leaves,
                 guildhall=landmark_mesh("SM_Guildhall", 788, 1051, True),

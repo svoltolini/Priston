@@ -4,52 +4,81 @@
 
 using namespace MarketArt;
 
-void FMarketBuilder::Paving()
+// One stone cutter for the entire town. The same section spans the old
+// boundary across Y. Split into small patches to cull off-camera streets.
+void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bool Bridge)
 {
-    for (const V Bank : {V(-1950,0,8000),V(4400,0,3100)})
-    {
-        Solid(V(Bank.X,0,-80),V(Bank.Z,11900,160),true,true);
-        Town.Box(V(Bank.X,0,-81),V(Bank.Z,11900,158),Dye(0x64594d));
-    }
-    Flush();
+    Frame();
     auto* Pavers=Owner.ClimateMaterial(Owner.Cobbles);
-    FRandomStream Stonework(Owner.Seed);
-    // Courses of unequal length with clipped corners. Vertical colour variation
-    // and darker edges keep the stones legible as the camera pulls back.
-    for(int Row=-174;Row<=174;++Row)
+    const int Rows=FMath::RoundToInt((Right-Left)/34.);
+    const double Pitch=double(Right-Left)/Rows;
+    constexpr int PatchRows=48;
+    for(int First=0; First<Rows; First+=PatchRows)
     {
-        const double X=Row*34;
-        if (X>2050 && X<2850) continue;
-        double Y=-5940-Stonework.FRandRange(0,24);
-        while (Y<5920)
+        TArray<FFacets> Patches;
+        Patches.SetNum(FMath::DivideAndRoundUp(Shore-Inland,1800));
+        for(int Row=First;Row<FMath::Min(First+PatchRows,Rows);++Row)
         {
-            const double Len=Stonework.FRandRange(32,59);
-            V P(X,Y+Len/2,-.64);
-            Y+=Len;
-            const double Distance=MarketRoutes::Verge(P.X,P.Y);
-            const double R=P.Size2D();
-            const double Wear=FMath::PerlinNoise2D(FVector2D(P.X*.0031,P.Y*.0031));
-            C Tint=Distance<0 ? Dye(0xb8a992) : Distance<39 ? Dye(0x5e5854) :
-                Distance<81 ? Dye(0xb4a38a) : Dye(0x887e71);
-            if (R<514) Tint=Dye(0xb8a58b);
-            else if (R<565) Tint=Dye(0x655043);
-            if (Distance>80 && Wear>.26) Tint=FMath::Lerp(Tint,Dye(0x646137),float(Wear));
-            Tint*=Stonework.FRandRange(.73f,1.12f)*float(1.+Wear*.22);
-            const double A=16.4,B=Len*.5-.64,D=Stonework.FRandRange(2.6,7.8);
-            const V Edge[]={V(A,-B+D,0),V(A,B-D,0),V(A-D,B,0),V(-A+D,B,0),
-                V(-A,B-D,0),V(-A,-B+D,0),V(-A+D,-B,0),V(A-D,-B,0)};
-            const int32 Base=Town.Points.Num();
-            Town.Vertex(P+V(0,0,Stonework.FRandRange(.24f,.66f)),V::UpVector,Tint*1.12f);
-            for(int I=0;I<8;++I)
+            const double X=Left+Pitch*(Row+.5);
+            FRandomStream Cut(Owner.Seed+int(X*17)+Inland);
+            for(double Start=Inland;Start<Shore-.01;)
             {
-                const V Chip(Stonework.FRandRange(-.55,.55),Stonework.FRandRange(-.56,.56),-.47);
-                Town.Vertex(P+Edge[I]+Chip,(V::UpVector+Edge[I]*.0062).GetSafeNormal(),Tint*(I<4?.79f:.75f));
-                Town.Indices.Append({Base,Base+1+(I+1)%8,Base+1+I});
+                const double Remaining=Shore-Start;
+                const double Len=Remaining<72 ? Remaining : FMath::Min(Remaining-32.,double(Cut.FRandRange(32,59)));
+                const double Y=Start+Len*.5;
+                Start+=Len;
+                FFacets& Stones=Patches[int((Y-Inland)/1800.)];
+                const V P(X,Y,-.64);
+                const double Distance=MarketRoutes::Verge(X,Y);
+                const double R=P.Size2D();
+                const float Wear=FMath::PerlinNoise2D(FVector2D(X,Y)*.0031);
+                C Tint=Distance<0 ? Dye(0xb8a992) : Distance<39 ? Dye(0x5e5854) :
+                    Distance<81 ? Dye(0xb4a38a) : Dye(0x887e71);
+                if (R<514) Tint=Dye(0xb8a58b);
+                else if (R<565) Tint=Dye(0x655043);
+                if (Distance>80 && Wear>.26f) Tint=FMath::Lerp(Tint,Dye(0x646137),Wear);
+                // Fade to planted verges only in deep, outlying yards.
+                // There is no town boundary switch in the surface shader.
+                const double Outskirts=FMath::Max(FMath::Abs(X),FMath::Abs(Y));
+                const float Lawn=Bridge ? 0.f : FMath::SmoothStep(5250.,7300.,Outskirts)*
+                    FMath::SmoothStep(385.,560.,Distance+Wear*91.)*FMath::SmoothStep(385.,635.,Shore-Y);
+                if(Lawn>0)
+                {
+                    const C Grass=FMath::Lerp(Dye(0x415833),Dye(0x859656),.51f+Wear*.7f);
+                    Tint=FMath::Lerp(Tint,Grass,Lawn);
+                    if (Lawn>.85f)
+                    {
+                        // Flush turf between the buildings, without joints.
+                        const V A(Pitch*.5,0,0),B(0,Len*.5,0);
+                        Stones.Quad(P-A-B,P+A-B,P+A+B,P-A+B,Grass);
+                        continue;
+                    }
+                }
+                Tint*=Cut.FRandRange(.73f,1.12f)*(1.f+Wear*.22f);
+                const double A=Pitch*.5-.6, B=Len*.5-.64, D=Cut.FRandRange(2.6,7.8);
+                const V Edge[]={V(A,-B+D,0),V(A,B-D,0),V(A-D,B,0),V(-A+D,B,0),
+                    V(-A,B-D,0),V(-A,-B+D,0),V(-A+D,-B,0),V(A-D,-B,0)};
+                const int32 Base=Stones.Points.Num();
+                Stones.Vertex(P+V(0,0,Cut.FRandRange(.24f,.66f)),V::UpVector,Tint*1.12f);
+                for(int I=0;I<8;++I)
+                {
+                    const V Chip(Cut.FRandRange(-.55,.55),Cut.FRandRange(-.56,.56),-.47);
+                    Stones.Vertex(P+Edge[I]+Chip,(V::UpVector+Edge[I]*.0062).GetSafeNormal(),Tint*(I<4?.79f:.75f));
+                    Stones.Indices.Append({Base,Base+1+(I+1)%8,Base+1+I});
+                }
             }
         }
-        if (Row%20==0) Flush(Pavers);
+        for(FFacets& Patch : Patches)
+        {
+            Town=MoveTemp(Patch);
+            Flush(Pavers);
+        }
     }
-    Flush(Pavers);
+}
+
+void FMarketBuilder::Paving()
+{
+    PaveBanks();
     // Interlocking sun rays in the original compass mosaic.
     for(int I=0;I<96;++I)
     {
@@ -380,7 +409,9 @@ void FMarketBuilder::Build()
         {
             const V P(788*K,S*Dice.FRandRange(5320,5410),0);
             if(K!=3 && K!=-2 && K!=2 && K!=4 && K!=0) House(P,Yaw+Dice.FRandRange(-6,6),(K+6+S*3+12)%12,653,false);
-            if(FMath::Abs(K)<2 || FMath::Abs(K)==3 || FMath::Abs(K)==5) continue;
+            // The western frontage is the inner curtain. Keep both
+            // carriageways through the former eastern perimeter open.
+            if(S<0 || FMath::Abs(K)<2 || FMath::Abs(K)==3 || FMath::Abs(K)==4 || FMath::Abs(K)==5) continue;
             House(V(S*5370,K*794,0),S==1?0.:180.,(K+10)%12,667,false);
         }
     }
@@ -403,10 +434,10 @@ void FMarketBuilder::Build()
         Bench(V(-838,S*1128,0), S*128.);
         // Torch pairs mark thresholds. Lamps continue the two verges at
         // regular intervals. The parapets hold the next pair on each bridge.
-        for(int X : {-4960,-3860,-2760,-1480,-760,760,1440,3450})
+        for(int X : {-3860,-2760,-760,760,1440,3450})
         {
             const V Edge(X,MarketRoutes::Bend(X)+S*(MarketRoutes::Width(X)+88.),0);
-            if (X==-4960 || X==-760 || X==1440 || X==3450) Torch(Edge);
+            if (X==-2760 || X==-760 || X==1440 || X==3450) Torch(Edge);
             else Lamp(Edge);
         }
         Frame(V(1428,S*1718,0));
@@ -420,7 +451,7 @@ void FMarketBuilder::Build()
             Tree(V(Bank,S*2780,0),1.24f);
             Tree(V(Bank,S*4650,0),1.57f);
             Lamp(V(Bank==1703?2047:2853,S*1840,0));
-            Lamp(V(Bank==1703?2047:2853,S*4680,0));
+            Torch(V(Bank==1703?2047:2853,S*4680,0));
             Bench(V(Bank,S*2440,0),Bank==1703 ? 180.:0.);
         }
         Tree(V(-3082,S*2469,0),1.42f);
@@ -428,8 +459,12 @@ void FMarketBuilder::Build()
         Tree(V(-4341,S*3990,0),1.33f);
         Tree(V(4616,S*4060,0),1.33f);
         for (int X : {-4110,-2810,-1510,-210,1090,4000})
-            Lamp(V(X,S*(3600-224-82),0));
-        for (int Y : {1120,2180}) Lamp(V(-4590-242,S*Y,0));
+        {
+            const V Post(X,S*(3600-224-82),0);
+            if(X==-4110 || X==-1510 || X==4000) Torch(Post);
+            else if(X!=-210) Lamp(Post);
+        }
+        Torch(V(-4832,S*1120,0));
         Stall(V(-2270,4070*S,0),S*85,Jade,S==1?1:3);
         Cart(V(-3376,1690*S,0),S*88);
         // Bunting on each side frames the view along the water.
@@ -446,4 +481,6 @@ void FMarketBuilder::Build()
         Flush();
     }
     LakeWard();
+    FireCourt();
+    CivicWard();
 }

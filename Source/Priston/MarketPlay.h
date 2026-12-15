@@ -80,9 +80,12 @@ public:
     bool OverName(float X, float Y) const { return NameBounds.IsInside(FVector2D(X,Y)); }
     bool OverRoute(FVector2D Cursor) const { return RouteBounds.IsInside(Cursor); }
     FVector2D RouteCenter() const { return RouteBounds.GetCenter(); }
+    bool OverBank(FVector2D Cursor) const { return BankBounds.bIsValid && BankBounds.IsInside(Cursor); }
+    FVector2D BankCenter() const { return BankBounds.GetCenter(); }
     FVector RouteTarget() const { return Destination; }
     FVector2D CloseCenter() const { return (CloseMin+CloseMax)*.5; }
 private:
+    FBox2D BankBounds = FBox2D(ForceInit);
     FBox2D RouteBounds = FBox2D(ForceInit);
     FVector Destination = FVector::ZeroVector;
     FBox2D NameBounds = FBox2D(ForceInit);

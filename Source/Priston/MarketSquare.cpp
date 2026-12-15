@@ -6,7 +6,7 @@
 
 using namespace MarketArt;
 
-void FMarketBuilder::Solid(V P, V Size, bool bCamera, bool bWalkable)
+void FMarketBuilder::Solid(V P, V Size, bool bCamera, bool bWalkable, FName Site)
 {
     if (!bPlay) return;
     auto* Box=NewObject<UBoxComponent>(&Owner,NAME_None,RF_Transient);
@@ -21,6 +21,7 @@ void FMarketBuilder::Solid(V P, V Size, bool bCamera, bool bWalkable)
     Box->SetCanEverAffectNavigation(true);
     Box->SetWalkableSlopeOverride(FWalkableSlopeOverride(
         bWalkable ? WalkableSlope_Default : WalkableSlope_Unwalkable,0));
+    if(!Site.IsNone()) Box->ComponentTags.Add(Site);
     Box->RegisterComponent();
 }
 
@@ -135,6 +136,12 @@ void FMarketBuilder::Torch(V P)
     Town.Ring(V(0,0,55),28,28,8,8,Iron);
     Town.Ring(V(0,0,63),15,10,113,10,Oak);
     for(int Z : {67,80,139,154}) Town.Ring(V(0,0,Z),17,17,6,10,Iron);
+    FireBasket(P);
+}
+
+void FMarketBuilder::FireBasket(V P)
+{
+    Frame(P);
     Town.Ring(V(0,0,160),13,27,23,10,Iron);
     Town.Ring(V(0,0,182),27,27,5,10,Brass);
     for(int I=0;I<7;++I)
@@ -150,13 +157,13 @@ void FMarketBuilder::Torch(V P)
 }
 
 // Separate street sections so distant houses can be culled as the camera turns.
-UProceduralMeshComponent* FMarketBuilder::Flush(UMaterialInterface* Surface)
+UProceduralMeshComponent* FMarketBuilder::Flush(UMaterialInterface* Surface, const TArray<FVector2D>* UV)
 {
     if (Town.Points.IsEmpty()) return nullptr;
     auto* Mesh = NewObject<UProceduralMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
     Mesh->SetupAttachment(Owner.GetRootComponent());
     Mesh->SetMobility(EComponentMobility::Static);
-    Town.Upload(Mesh,Surface ? Surface : Owner.ClimateMaterial(Owner.Paint),true,true);
+    Town.Upload(Mesh,Surface ? Surface : Owner.ClimateMaterial(Owner.Paint),true,!UV,UV);
     Mesh->RegisterComponent();
     Town = FFacets();
     return Mesh;
@@ -185,6 +192,7 @@ void AMarketSquare::Assemble(bool bPlay)
         return Mesh;
     };
     Layout.Flush();
+    Chimneys=MoveTemp(Layout.Flues);
     BuildWeather(Layout.Waterways,bPlay);
     if (bPlay) Lights = MoveTemp(Layout.Fixtures);
     for (FFacets& Parts : Layout.Luminous)
@@ -222,6 +230,7 @@ void AMarketSquare::Tick(float Dt)
     if (HasActorBegunPlay())
     {
         AdvanceLighting(Dt);
+        UpdateDoors(Dt);
         if (ShopRoof)
         {
             const auto* PC=GetWorld()->GetFirstPlayerController();

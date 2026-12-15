@@ -1,6 +1,6 @@
 # Priston
 
-The lakeside city of Sunwell is the first playable area in an original free-to-play fantasy RPG. Circle the fountain, speak with Mira and follow the lanes past the Sun & Bell inn. Cross the canal to the Cathedral of the Tides, explore the pottery shop under its green roof or follow the clock tower south to Sun Gate. This build runs locally on Apple Silicon. Multiplayer and Windows are later [milestones](Docs/ROADMAP.md).
+The lakeside city of Sunwell is the first playable area in an original free-to-play fantasy RPG. Circle the fountain, speak with Mira and follow the lanes past the Sun & Bell inn. Cross the canal to the Cathedral of the Tides, explore the pottery shop under its green roof or take the road past the clock tower to Sun Gate. This build runs locally on Apple Silicon. Multiplayer and Windows are later [milestones](Docs/ROADMAP.md).
 
 ![Spring at Lake Sunwell with flowering trees, painted houses and a sailboat at the pier](Docs/Sunwell.png)
 
@@ -11,6 +11,8 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | Control | Action |
 | --- | --- |
 | Click the paving | Follow a route around obstacles |
+| Click either door of Sun Gate | Approach the gate and cross to the opposite side |
+| Click Walk to bank or a civic building | Walk to the bank or the selected entrance |
 | Click Walk to lake or Walk to market | Follow the streets to the central pier or back to the market |
 | A / D | Orbit left or right, including while following a click |
 | W / S | Tilt toward an overhead view or back toward the horizon |
@@ -24,6 +26,16 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | Close or Escape | Dismiss dialogue or cancel a route |
 | Command + Q | Quit |
 
+### Find the fire court
+
+From the fountain, face away from the cathedral. Follow the curving road past the clock tower to the twin stone towers. Click the wooden doors from either side to cross. The gate also opens as you approach along a route and closes once you are clear. Just inside Orchard Ward, the road circles a log fire with six benches. The fire settles to glowing coals in clear daylight. Press **N** to preview sunset and again to see the flames at night.
+
+### Visit Civic Square
+
+Click **Walk to bank** below the clock. The route ends at the steps of Priston National Bank. Orbit with A or D to see the copper dome of the Priston Assembly across the compass mosaic. The City Registry and Priston Treasury flank the road back to town. Click a building to walk to its doors. The buildings have no interiors or financial and government services yet.
+
+At dusk, look for the bank’s illuminated stone arches and the single Zürich flag on its roof. Smoke rises from the bank, registry and selected town chimneys. It moves with the wind and becomes denser in winter.
+
 ### Find the waterfront
 
 Click **Walk to lake** under the clock. You can turn the camera with A and D along the way. Click any patch of open ground to explore a side street. At the water, look for the green clock tower on the Linden Hill side and follow the stone promenade to the outer piers. Click **Walk to market** to head back from the shore. The boats and new houses are scenery.
@@ -34,7 +46,7 @@ Only the mouse sets a destination. For a close look at the new buildings, zoom i
 
 ### A year in Priston
 
-A day takes **60 minutes of play**. One game hour passes every two and a half minutes. A fresh calendar starts at 15:00 on the first day of spring. Each season covers two calendar days. Look at the clock above the market or the watch in the corner of the screen. The game remembers the date, time and weather between sessions.
+A day takes **60 minutes of play**. At sunset, the first windows light up, followed by the street lamps, fires and later households. The lights fade as the sun rises. The timing changes with the season. One game hour passes every two and a half minutes. A fresh calendar starts at 15:00 on the first day of spring. Each season covers two calendar days. Look at the clock above the market or the watch in the corner of the screen. The game remembers the date, time and weather between sessions.
 
 Spring brings fruit blossom. Summer has the longest evenings and driest weather. Leaves turn copper in autumn. In winter the sun stays lower, the trees thin out and snow gathers on the roof tiles and bridge. The spring thaw leaves the streets wet. Rain and snow come at irregular intervals, usually with long spells of clear weather in between.
 

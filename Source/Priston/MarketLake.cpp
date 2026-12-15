@@ -21,33 +21,26 @@ constexpr FBank Banks[]={
 };
 }
 
-void FMarketBuilder::BoroughGround(double Left, double Right, double Inland, double Shore)
+void FMarketBuilder::PaveBanks()
 {
+    // The civic peninsula continues the west bank to the lake.
     Frame();
-    const V Mid((Right+Left)*.5,(Inland+Shore)*.5,-150), Size(Right-Left,Shore-Inland,300);
-    Solid(Mid,Size,true,true);
-    Town.Box(Mid-V(0,0,3),Size,Stone*.5f);
-    // Sample across the curved lanes. Soft verges and changes of material
-    // are vertex paint, the individual joints live in the paving shader.
-    const int NX=FMath::CeilToInt(Size.X/52.), NY=FMath::CeilToInt(Size.Y/52.);
-    for(int I=0;I<=NX;++I)
+    const V Base(-3100,10025,-150);
+    const V Block(5700,6250,300);
+    Solid(Base,Block,true,true);
+    Town.Box(Base-V(0,0,2),Block,Dye(0x64594d));
+    Flush();
+    Cobblestones(-5950,-250,6900,13150);
+    for(const FBank& B : Banks)
     {
-        for(int J=0;J<=NY;++J)
-        {
-            const double X=Left+I*Size.X/NX,Y=Inland+J*Size.Y/NY;
-            const double Edge=MarketRoutes::LakeVerge(X,Y);
-            const float Patch=FMath::PerlinNoise2D(FVector2D(X,Y)*.0018);
-            const C Turf=FMath::Lerp(Dye(0x405737),Dye(0x819b58),.46f+Patch*.63f);
-            const float Grass=FMath::SmoothStep(315.,512.,Edge+Patch*109.)*
-                FMath::SmoothStep(420.,690.,Shore-Y);
-            const C Sidewalk=FMath::Lerp(Dye(0x94877a),Turf,Grass);
-            C Tint=Edge<0 ? Dye(0xbeae98) : Edge<42 ? Dye(0x544d48) : Edge<89 ? Light : Sidewalk;
-            const int K=Town.Points.Num();
-            Town.Vertex(V(X,Y,-.7),V::UpVector,Tint*(.91f+Patch*.21f));
-            if (I && J) Town.Indices.Append({K-NY-2,K,K-1,K-NY-2,K-NY-1,K});
-        }
+        Frame();
+        const V Mid((B.Left+B.Right)*.5,(B.Inland+B.Shore)*.5,-150);
+        const V Size(B.Right-B.Left,B.Shore-B.Inland,300);
+        Solid(Mid,Size,true,true);
+        Town.Box(Mid-V(0,0,2),Size,Dye(0x64594d));
+        Flush();
+        Cobblestones(B.Left,B.Right,B.Inland,B.Shore);
     }
-    Flush(Owner.ClimateMaterial(Owner.Cobbles));
 }
 
 void FMarketBuilder::Embankment(V A, V B, bool Lakeside)
@@ -58,6 +51,19 @@ void FMarketBuilder::Embankment(V A, V B, bool Lakeside)
     const double H=Lakeside ? 60 : 295;
     Solid(V(0,0,H*.5),V(Length+10,54,H+44),!Lakeside);
     Town.Box(V(0,0,H*.5-151),V(Length,63,H+300),Stone*.72f);
+    // Tie the lakeside coping and the perimeter into the canal ashlar.
+    FRandomStream Masonry(1361+int(Length));
+    for(int Course=Lakeside ? -4:0;Course<(Lakeside?1:7);++Course)
+    {
+        const int Count=FMath::Max(1,FMath::RoundToInt(Length/97.));
+        const double Width=Length/Count;
+        for(int J=0;J<Count+FMath::Abs(Course%2);++J)
+        {
+            const double L=FMath::Max(0.,J-.5*FMath::Abs(Course%2))*Width;
+            const double R=FMath::Min(Length,L+Width-(J==0 && Course%2 ? Width*.5:0.));
+            Town.Box(V((L+R-Length)*.5,0,21+42*Course),V(R-L-1.6,67,40),Stone*Masonry.FRandRange(.68f,1.01f));
+        }
+    }
     Town.Box(V(0,0,H),V(Length,74,13),Light);
     const int N=FMath::Max(1,FMath::RoundToInt(Length/286.));
     const double Step=Length/N;
@@ -162,7 +168,45 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
 {
     // Painted render above ashlar, a projecting oriel, and a ridge parallel
     // to the street. Narrow lots vary in floor count, roof pitch and shutters.
+    Flush();
     Frame(P,Yaw);
+    // Match the four padded quadrants and projection densities of the
+    // Blender craft houses. Dimensions here are centimetres, not metres.
+    TArray<FVector2D> UV;
+    enum class EFinish { Timber, Limestone, Render, Tile };
+    auto Finish=[&](EFinish Material, int Corners=4)
+    {
+        constexpr double Density[]={.00089,.002,.00085,.0025};
+        const int Index=int(Material);
+        const FVector2D Offset(.25+.5*(Index%2),.25+.5*(Index/2));
+        for(int I=UV.Num();I<Town.Points.Num();I+=Corners)
+        {
+            V Mid(0),Axis(0);
+            for(int K=0;K<Corners;++K)
+            {
+                const V Q=Town.Points[I+K];
+                Mid+=Q;
+                const V Edge=Q-Town.Points[I+(K+1)%Corners];
+                if(Edge.SizeSquared()>Axis.SizeSquared()) Axis=Edge;
+            }
+            Mid/=Corners;
+            Axis.Normalize();
+            const V Across=Town.Normals[I]^Axis;
+            FVector2D Local[4];
+            double Radius=.01;
+            for(int K=0;K<Corners;++K)
+            {
+                const V Q=Town.Points[I+K]-Mid;
+                Local[K]=FVector2D(Q|Axis,Q|Across);
+                Radius=FMath::Max3(Radius,FMath::Abs(Local[K].X),FMath::Abs(Local[K].Y));
+            }
+            const double DensityScale=FMath::Min(Density[Index],.237/Radius);
+            const FVector2D Jitter=FVector2D(FMath::Sin(.37*(Mid.X+Mid.Y)),FMath::Cos(.37*(Mid.Y+Mid.Z)))*
+                (.24-Radius*DensityScale);
+            for(int K=0;K<Corners;++K) UV.Add(Offset+Jitter+Local[K]*DensityScale);
+        }
+    };
+    FRandomStream Kiln(Owner.Seed+Style*119);
     constexpr uint32 Render[]={0xd6c4a4,0xcd8d6b,0xdab265,0xa9bec1,0xffe4be,0xaabba2,0xdfaaa0};
     constexpr uint32 Joinery[]={0x266956,0x375c75,0x873633,0x36615d,0x573f38};
     constexpr uint32 Tiles[]={0x984f37,0x494f59,0xa56946,0x7f3b31,0x434c54};
@@ -173,17 +217,30 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
     const double H=242*Floors+59, Peak=H+329+Style%3*43;
     Solid(V(0,0,H/2),V(616,2*Half,H));
     Town.Box(V(0,0,H/2),V(610,2*Half,H),Plaster);
-    Town.Box(V(0,0,45),V(641,2*Half+28,90),Stone);
+    Finish(EFinish::Render);
+    Town.Box(V(0,0,45),V(630,2*Half+16,90),Stone*.59f);
+    for(int Course=0;Course<3;++Course)
+    for(int S : {-1,1})
+    {
+        for(int J=0;J<10;++J)
+            Town.Box(V(313*S,Half*((J+.5)/5-1),15+Course*30),V(20,Half/5-1,28),Stone*Kiln.FRandRange(.74f,1.15f));
+        for(int J=0;J<8;++J)
+            Town.Box(V((J-3.5)*78,S*(Half+6),15+Course*30),V(77,18,28),Stone*Kiln.FRandRange(.74f,1.15f));
+    }
     for (double Z : {267.,H-23,H})
         Town.Box(V(0,0,Z),V(642,Half*2+32,19),Z==H ? Bronze : Light);
+    Finish(EFinish::Limestone);
     for(int S : {-1,1})
     {
         // Gable ends and flat stones at the corners.
         const V A(-305*S,Half*S,H),B(305*S,Half*S,H),Crest(0,Half*S,Peak);
         Town.Face(B,A,Crest,Plaster*.91f);
+        Finish(EFinish::Render,3);
         for(int R=0;R<8;++R)
             Town.Box(V(-304,S*(Half-25),18+32*R),V(25,60+(R%2)*22,29),Stone);
-        // Stepped overlapping courses with a cap along both gable edges.
+        Finish(EFinish::Limestone);
+        // Lapped tiles on a continuous backing. Stagger the joints and
+        // vary the kiln colour and height of each exposed lip.
         auto TileAt=[&](int Course,int End)
         {
             const double T=Course/17.;
@@ -192,18 +249,36 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
         for(int K=0;K<17;++K)
         {
             const V L=TileAt(K,-S),R=TileAt(K,S);
-            const V Step=V(0,0,8);
-            Town.Quad(L+Step,R+Step,TileAt(K+1,S),TileAt(K+1,-S),Tile*Dice.FRandRange(.88f,1.14f));
-            Town.Quad(L,R,R+Step,L+Step,Tile*.55f);
+            const V TopL=TileAt(K+1,-S),TopR=TileAt(K+1,S);
+            const C Fired=Tile*Dice.FRandRange(.88f,1.14f);
+            Town.Quad(L,R,TopR,TopL,Fired*.54f);
+            const int Columns=FMath::RoundToInt((R-L).Size()/17.);
+            const double Shift=K%2*.5;
+            for(int J=0;J<Columns+K%2;++J)
+            {
+                const double A0=(FMath::Max(0.,J-Shift)+.022)/Columns;
+                const double A1=(FMath::Min(double(Columns),J+1.-Shift)-.022)/Columns;
+                const V Lip(0,0,Kiln.FRandRange(3.6,6.5));
+                const V Low=FMath::Lerp(L,R,A0),High=FMath::Lerp(L,R,A1);
+                Town.Quad(Low+Lip,High+Lip,FMath::Lerp(TopL,TopR,A1)+V(0,0,1),
+                    FMath::Lerp(TopL,TopR,A0)+V(0,0,1),Fired*Kiln.FRandRange(.72f,1.28f));
+                Town.Quad(Low,High,High+Lip,Low+Lip,Fired*.62f);
+            }
         }
+        Finish(EFinish::Tile);
         Town.Rafter(TileAt(0,-1),TileAt(0,1),26,Oak);
         for(int E : {-1,1})
             Town.Rafter(TileAt(0,E),TileAt(17,E),19,Tile*.8f);
+        Finish(EFinish::Timber);
     }
     Town.Beam(V(0,-Half-33,Peak+16),V(0,Half+33,Peak+16),28,Tile*1.3f);
+    Finish(EFinish::Tile);
     Town.Box(V(101,Half-106,Peak-85),V(95,81,414),Stone);
     Town.Box(V(101,Half-106,Peak+125),V(111,96,24),Light);
     Town.Box(V(101,Half-106,Peak+141),V(96,80,11),Iron);
+    Finish(EFinish::Limestone);
+    Flush(Owner.ClimateMaterial(Owner.CraftPaint),&UV);
+    Frame(P,Yaw);
     Entry(V(-306,0,0),Shutter,Style%12);
     for(int S : {-1,1})
     {
@@ -289,25 +364,18 @@ void FMarketBuilder::LakeWard()
     int LastX=0, LastBank=0, LastShore=0;
     for(const FBank& B : Banks)
     {
-        if(B.Left>=-5950 && B.Right<=5950)
-        {
-            BoroughGround(B.Left,B.Right,B.Inland,-5950);
-            BoroughGround(B.Left,B.Right,5950,B.Shore);
-        }
-        else BoroughGround(B.Left,B.Right,B.Inland,B.Shore);
-
         // Only the exposed edges have walls. Neighbouring plots remain one
         // continuous walkable surface, including the former city boundary.
         if (LastX==B.Left)
         {
             Embankment(V(B.Left,LastBank,0),V(B.Left,B.Inland,0),false);
-            Embankment(V(B.Left,LastShore,0),V(B.Left,B.Shore,0),true);
+            if (B.Left!=-5950) Embankment(V(B.Left,LastShore,0),V(B.Left,B.Shore,0),true);
         }
         LastX=B.Right;
         LastBank=B.Inland;
         LastShore=B.Shore;
         Embankment(V(B.Left,B.Inland,0),V(B.Right,B.Inland,0),false);
-        const V West(B.Left,B.Shore,0),East(B.Right,B.Shore,0);
+        const V West(B.Left==-5950 ? -250:B.Left,B.Shore,0),East(B.Right,B.Shore,0);
         if(B.Jetty)
         {
             const V Root(B.Jetty,B.Shore,0);
@@ -319,9 +387,11 @@ void FMarketBuilder::LakeWard()
         else Embankment(West,East,true);
         for(int X=B.Left+458; X<B.Right-229; X+=1037)
         {
+            if(B.Left==-5950 && X<0) continue;
             if(B.Jetty && FMath::Abs(X-B.Jetty)<384) continue;
+            if(FMath::Abs(X-MarketRoutes::GateX)<320) continue;
             const V P(X,B.Shore-147,0);
-            if(MarketRoutes::Verge(P.X,P.Y)>64) Lamp(P);
+            if(MarketRoutes::Verge(P.X,P.Y)>64 && ((X-B.Left)/1037)%3!=1) Lamp(P);
             if((X-B.Left)/1037%2==0) Bench(P-V(182,0,0),-90);
         }
         Flush();
@@ -329,7 +399,7 @@ void FMarketBuilder::LakeWard()
     Embankment(V(-18500,-9900,0),V(-18500,9600,0),false);
     Embankment(V(18100,-8100,0),V(18100,13900,0),false);
     Embankment(V(2050,-13000,0),V(2850,-13000,0),false);
-    Sailboat(V(-2370,11680,-168),-34,Jade);
+    Sailboat(V(-2370,15180,-168),-34,Jade);
     Sailboat(V(5050,13975,-168),32,Dye(0x335782));
     Sailboat(V(-9340,16200,-168),12,Poppy);
     Sailboat(V(1230,18300,-168),-15,Sand);
@@ -370,7 +440,10 @@ void FMarketBuilder::LakeWard()
             const double X=S*MarketRoutes::LakeLane(Lane,Y);
             const int Side=Lots.RandRange(0,1) ? 1 : -1;
             V P(X+Side*367,Y,0);
-            if(MarketRoutes::Verge(P.X,P.Y)>58) Lamp(P);
+            if(MarketRoutes::Verge(P.X,P.Y)<58) continue;
+            const int Lot=(Y-South-680)/1150;
+            if(Lot%4==0) Torch(P);
+            else if(Lot%4!=2) Lamp(P);
         }
         Flush();
     }
@@ -415,7 +488,7 @@ void FMarketBuilder::LakeWard()
         Barrel(V(-58,41,0));
     }
     // River merchants, sheltered greens and a pair of former defence towers.
-    for(int X : {-5360,-3490,-2450,-770,865,4030})
+    for(int X : {-3490,-2450,-770,865,4030})
     {
         for(int Y : {-12090,-9650,-8520})
         {
@@ -423,7 +496,7 @@ void FMarketBuilder::LakeWard()
             else Home(V(X,Y,0),Y==-9650 ? 90 : -90);
         }
     }
-    for(int Y : {-12350,-11150,-9890,-8620,-6460})
+    for(int Y : {-12350,-9890,-8620,-6460})
         for(int X : {2050,2850}) Lamp(V(X,Y,0));
     for(int S : {-1,1})
     {
@@ -437,9 +510,13 @@ void FMarketBuilder::LakeWard()
         }
         for(int X : {6850,9260,10860,12100,13750,15400,17100})
             for(int Y : {-3290,3280})
-                if(MarketRoutes::Verge(X*S,Y)>53) Lamp(V(X*S,Y,0));
+                if(MarketRoutes::Verge(X*S,Y)>53)
+                {
+                    if(X==6850 || X==13400) Torch(V(X*S,Y,0));
+                    else Lamp(V(X*S,Y,0));
+                }
     }
-    for(int X : {-5040,-3100,-1390,236,3690,5220})
+    for(int X : {-5040,-1390,236,3690,5220})
         Garden(V(X,6595,0),0,6);
     Tower(V(10725,9450,0),289,1580,true);
     for(int X : {10400,11200,13600})
