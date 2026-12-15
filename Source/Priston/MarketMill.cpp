@@ -46,8 +46,6 @@ void FMarketBuilder::MillCrossing()
                 Town.Box(Cap+V(0,0,102),V(84,83,13),Light);
                 if(I==0)
                 {
-                    // The two low lights at the crown also cover the landings.
-                    Lantern(Cap+V(0,0,149),.82,720,46000);
                     Town.Box(Cap+V(0,S*36,31),V(63,11,63),Slate,FRotator(45,0,0));
                     Town.Gem(Cap+V(0,S*45,31),V(20,9,20),Gold,12);
                 }

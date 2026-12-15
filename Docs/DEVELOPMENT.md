@@ -132,7 +132,7 @@ Run `python3 Scripts/compass_cursor.py` to regenerate the two 64-pixel cursors. 
 
 The camera eases toward a zoom target. The boom retracts immediately when blocked and eases out along the current trace after the obstruction clears. Camera lag is limited to 28 cm. Mouse drag deltas are conserved across frames, including the brief tail after release.
 
-`MarketRoutes::MillBridge` marks the upper crossing. Its crown function drives the individual stones and the sloped collision slabs in `MarketMill.cpp`. The two low lanterns on the arch share a 720 cm light radius. The other five bridges each have one lamp per bank on opposite corners. The tour checks the positions of both lights at every crossing even in daylight. The hoist sits above the towpath. The only rotating part is a single mesh at its hub.
+`MarketRoutes::MillBridge` marks the upper crossing. Its crown function drives the individual stones and the sloped collision slabs in `MarketMill.cpp`. Keep both Sun Mill parapets free of lamps. The lanterns on the wheel hoist belong to the mill. The other five bridges each have one lamp per bank on opposite corners. The tour checks each crossing for misplaced or unexpected fixtures even in daylight. The hoist sits above the towpath. The only rotating part is a single mesh at its hub.
 
 `MarketPortal::QuayEnd` extends the eastern bank for the court, which shares the shoreline calculations used for lake sound and trout. The resident, floor click, ambient chord and camera use the same portal origin. Eight transient materials animate the compass letters using the visitor’s foot position.
 

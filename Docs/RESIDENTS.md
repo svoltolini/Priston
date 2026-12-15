@@ -16,15 +16,28 @@ Start by the fountain and speak to Mira. Look left from the starting view for th
 
 Watch from a few steps away. Mira waves near the fountain. In the detailed local build, Rowan turns a pear in his hand, Oswin examines a glazed jug, Aldren traces a brass star and Tobin gathers a coil of line. Each pauses to greet visitors and returns to work afterwards. The original figures use simpler gestures. The British English readings and subtitles are unchanged. There is no lip sync yet. Trading, travel, training and quests are still future work.
 
-## The next neighbours
+## Proposed first expansion before multiplayer
+
+Start with two residents at places players already visit, then add the innkeeper to bring the market and mill stories together. That would take Sunwell from five speaking residents to eight. Give each a distinctive work gesture and two short British English readings. These are draft lines for a playtest.
+
+| Resident and first post | What the player sees | Day | Night |
+| --- | --- | --- | --- |
+| Ulrich, miller · [Sun Mill](Views/SunMill.jpg), beside the grain sacks | He rubs a pinch of flour between his fingers, then brushes his apron. Leave both ends of the bridge open. | “Hear that little knock every turn? My father could pick it out from the far end of town.” | “Last sack’s for the Sun and Bell. Elsbet likes to start her pastry before dawn.” |
+| Matthias, bell ringer · cathedral porch, beside the tower | He checks a frayed bell rope and looks towards the lake when the bell rings. Keep the central doors clear. | “Tobin reckons he can tell which of us is ringing, even in a fog.” | “I give the rope one last tug for the boats still out on the lake.” |
+| Elsbet, innkeeper · [Sun & Bell](Views/SunBell.jpg), at a board outside the doorway | She crimps a pie crust, then wipes flour from her hands to greet the player. Leave the tavern entrance usable. | “If Rowan asks, the pears went in the pie. Well, most of them.” | “Ulrich’s flour, Rowan’s pears. All I need now is a little patience.” |
+
+**First playtest.** Walk from the fountain to the mill, then return by the cathedral. Check that Ulrich and Matthias can be approached from either side of the street, pause work while talking, and resume afterwards. Test the day and night readings, subtitles and replay with both the local and fallback outfits. Keep the existing five residents available.
+
+**First shared routine.** Once Elsbet is in place, follow Rowan at sunset as he takes a basket of pears to her board. Leave a pie cooling there the next morning. Let the player interrupt the walk for a conversation, then have Rowan finish the delivery once. Use the outdoor board because the inn interior has its own disconnected walkable floor.
+
+The installed pack has 28 male full-body presets, four of which are already in use. Start Ulrich and Matthias with unused looks. Sketch an original fallback for Elsbet before choosing her final model. No additional purchase is needed for the first playtest.
+
+## Later neighbours and schedules
 
 The following are proposals. Keep the main lanes and the approaches to doors clear. Give each new voice someone to know, a job to finish and one reason to return at a different hour.
 
 | Resident | Day post → evening post | First line | Connection |
 | --- | --- | --- | --- |
-| Ulrich, miller | Grain sacks by Sun Mill → bread stall across the road | “Hear that little knock every turn? My father could pick it out from the far end of town.” | Flour for Elsbet’s pies |
-| Elsbet, innkeeper | Bread board → Sun & Bell hearth | “If Rowan asks, the pears went in the pie. Well, most of them.” | Food and lodging |
-| Matthias, bell ringer | Cathedral porch → tower steps | “I give the rope one last tug for the boats still out on the lake.” | Time and the ferry |
 | Agnes, master weaver | Cloth gallery → inn bench | “That blue took three dips. Mind you don't brush against it.” | Dyes, clothing and guild work |
 | Kaspar, gate warden | Inside Sun Gate → orchard fire court | “Wet boots, dry cloak. Come by boat, did you?” | Road conditions |
 | Leona, ledger keeper | Priston National Bank counter → counting room | “Two marks in the book and a cut in the tally. Now we both hold proof.” | Deposits and storage |
@@ -37,5 +50,5 @@ The following are proposals. Keep the main lanes and the approaches to doors cle
 - Keep the silhouettes readable from above. Use straw and rolled linen for orchard work, glazed clay and a worn apron for the potter, richer dyed wool for civic roles. Repeat the same hues in canvas and shutters.
 - Work outward from the actors. The stalls have timber trays, loaves, handled jugs, pears and a brass balance. Next add a cooper's bench beside the quay, wool drying beneath the galleries, quills and wax at the bank, and a rope wheel near the cathedral.
 - Keep Starwater and future portals in the paving. A person can cross the circle without accidental travel. Once destinations exist, the player should choose a destination explicitly.
-- Add schedules once the cast is settled. Start with Rowan delivering pears to Elsbet at sunset. Pause a route during conversation and test it on crowded streets before adding more walkers.
+- Once the delivery works on crowded streets, try short evening routes for Ulrich to the bread stall and Matthias to the tower steps. Moving Elsbet indoors needs a separate entrance transition.
 - Keep spoken lines short and optional. Avoid repeated proximity chatter. Next test character facial rigs and gestures, then tune the full HUD, type, subtitle size, voice volume and language controls. New translations should share the existing line keys and use a separate voice folder for each locale.

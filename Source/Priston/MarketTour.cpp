@@ -731,20 +731,20 @@ void AMarketController::AdvanceTour(float Dt)
             UE_LOG(LogTemp,Display,TEXT("PristonTour %d craft houses and pottery roof, three LODs each"),Homes);
             for (int Y : {MarketRoutes::MillBridge,-7200,-3600,0,3600,6230})
             {
-                // Count all fittings, even in daylight when the bulbs are off.
-                // Each parapet gets one light. Only Sun Mill uses the crown.
+                // Check the physical layout even during daylight. Sun Mill
+                // has bare parapets, the other bridges have diagonal posts.
+                const int ExpectedPerRail=Y==MarketRoutes::MillBridge ? 0 : 1;
                 int RailLights[2]={};
                 for(const auto* Point:Fixtures)
                 {
                     const FVector Offset=Point->GetRelativeLocation()-FVector(2450,Y,0);
                     if(FMath::Abs(Offset.X)>430 || FMath::Abs(Offset.Y)>440) continue;
                     const int Side=Offset.Y<0 ? -1 : 1;
-                    const double Along=Y==MarketRoutes::MillBridge ? 0. : 400.*Side;
-                    if(FMath::Abs(Offset.X-Along)>1. || FMath::Abs(Offset.Y)<290)
+                    if(FMath::Abs(Offset.X-400.*Side)>1. || FMath::Abs(Offset.Y)<290)
                         { Fail(TEXT("unexpected light on bridge deck or landing")); return; }
                     ++RailLights[Side>0 ? 1 : 0];
                 }
-                if(RailLights[0]!=1 || RailLights[1]!=1)
+                if(RailLights[0]!=ExpectedPerRail || RailLights[1]!=ExpectedPerRail)
                     { Fail(TEXT("bridge lantern spacing")); return; }
                 const auto* Crossing = UNavigationSystemV1::FindPathToLocationSynchronously(
                     GetWorld(),FVector(1660,Y,0),FVector(3380,Y,0),Player);

@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.18 · Sun Mill bridge
+
+- Removed both lanterns and their lights from the crest. The mill hoist and the other five bridges keep their existing lights.
+- Added a check that both parapets remain clear and outlined the [next residents](Docs/RESIDENTS.md#proposed-first-expansion-before-multiplayer).
+
 ## 0.1.17 · Along the Upper River
 
 - Kept the two low lanterns on Sun Mill bridge and extended their light across the cobbles. The other five bridges now have one post per landing, on opposite corners.
