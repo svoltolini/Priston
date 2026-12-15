@@ -257,7 +257,108 @@ void AMarketController::AdvanceTour(float Dt)
     };
     const bool CheckPlayback=GetWorld()->AllowAudioPlayback() &&
         !FParse::Param(FCommandLine::Get(),TEXT("NoSound"));
-    if (Elapsed>(Stage==16 || Stage==18 || Stage==25 || Stage==29 || Stage==31 || Stage==49 || Stage==79 ? 95 : 20)) { Fail(TEXT("timeout")); return; }
+    if (Elapsed>(Stage==16 || Stage==18 || Stage==25 || Stage==29 || Stage==31 || Stage==49 || Stage==79 || Stage==102 || Stage==115 ? 95 : 20)) { Fail(TEXT("timeout")); return; }
+    if(Stage>=100 && Stage<130)
+    {
+        using A=ETradeAction;
+        using I=ETradeItem;
+        const auto* UI=CastChecked<AMarketHUD>(GetHUD());
+        auto& Bag=*GetGameInstance()->GetSubsystem<UWaylightSession>();
+        for(FKey K:{EKeys::LeftMouseButton,EKeys::V,EKeys::Escape,EKeys::I,EKeys::One,EKeys::Two,EKeys::Three})
+            if(IsInputKeyDown(K)) Key(K,IE_Released);
+        // The screenshot writer can delay input dispatch on the next frame.
+        if(Elapsed<.58f || GetWorld()->GetRealTimeSeconds()<NextServiceClick) return;
+        auto Press=[&](FKey K) { Key(K,IE_Pressed); Next(); };
+        auto Select=[&](A Action,I Item=I::Count)
+        {
+            TestCursor=UI->TradeButton(Action,Item);
+            if(!TestCursor.IsSet()) { Fail(TEXT("missing trade button")); return; }
+            const auto* Hit=UI->TradeAt(UI->LocalPixel(*TestCursor));
+            if(!Hit || Hit->Action!=Action || Hit->Item!=Item) { Fail(TEXT("trade hit box")); return; }
+            Press(EKeys::LeftMouseButton);
+        };
+        auto Shot=[&](const TCHAR* Name)
+        {
+            if(bCapture) FScreenshotRequest::RequestScreenshot(FString(Name),true,false);
+        };
+        switch(Stage)
+        {
+        case 100: Press(EKeys::V); break;
+        case 101: Select(A::FindReto); break;
+        case 102:
+            if(!InDialogue() || (Portrait && GetViewTarget()!=Portrait)) return;
+            Shot(TEXT("MarketOutfit.png"));
+            Select(A::Buy,I::Boots);
+            break;
+        case 103: Select(A::Buy,I::Belt); break;
+        case 104: Select(A::Buy,I::Clasp); break;
+        case 105:
+            if(Bag.Coins()!=5 || Bag.Purchase(I::Clasp)) { Fail(TEXT("purchase guard")); return; }
+            Press(EKeys::Escape); break;
+        case 106: Press(EKeys::I); break;
+        case 107: Select(A::Select,I::Boots); break;
+        case 108: Select(A::Apply,I::Boots); break;
+        case 109: Select(A::Select,I::Belt); break;
+        case 110: Select(A::Apply,I::Belt); break;
+        case 111: Select(A::Select,I::Clasp); break;
+        case 112: Select(A::Apply,I::Clasp); break;
+        case 113:
+            if(Bag.Limit()!=6 || !Bag.Equipped(I::Boots) || Bag.ManaLimit()!=2 ||
+               Bag.Sell(I::Boots) || Bag.UpdatePace(0,false,true)<1.09f) { Fail(TEXT("gear bonuses")); return; }
+            Shot(TEXT("MarketBag.png"));
+            Next();
+            break;
+        case 114: Select(A::FindLukas); break;
+        case 115:
+            if(!InDialogue() || (Portrait && GetViewTarget()!=Portrait)) return;
+            Select(A::Preview);
+            break;
+        case 116:
+            Shot(TEXT("MarketForge.png"));
+            Select(A::CancelForge);
+            break;
+        case 117:
+            if(Bag.Coins()!=5 || Bag.Quantity(I::Sunstone)!=1 || !Bag.Equipped(I::Clasp))
+                { Fail(TEXT("cancelled forge spent items")); return; }
+            Select(A::Preview);
+            break;
+        case 118: Select(A::Forge); break;
+        case 119:
+            if(Bag.Coins()!=3 || Bag.Quantity(I::Sunstone) || Bag.Quantity(I::Clasp) ||
+               Bag.ManaLimit()!=3 || !Bag.Equipped(I::SunClasp) || Bag.Forge() || Bag.Purchase(I::Clasp))
+                { Fail(TEXT("forge transaction")); return; }
+            Shot(TEXT("MarketForged.png"));
+            Press(EKeys::Escape);
+            break;
+        case 120:
+            if(!Bag.Apply(I::Boots) || !Bag.Sell(I::Boots) || Bag.Quantity(I::Boots) ||
+                Bag.UpdatePace(0,false,true)!=1 || !Bag.Buy() || !Bag.Buy() || !Bag.Buy() || Bag.Apply(I::Belt))
+                { Fail(TEXT("unequip and capacity")); return; }
+            Bag.Teach();
+            Press(EKeys::Two);
+            break;
+        case 121:
+            if(Bag.ManaNow()!=2 || Bag.Bottles()!=2 || Bag.Apply(I::SunClasp))
+                { Fail(TEXT("mana slot or clasp removal")); return; }
+            Press(EKeys::One);
+            break;
+        case 122:
+            if(Bag.Quantity(I::Life)!=1) { Fail(TEXT("wasted life potion")); return; }
+            Bag.UpdatePace(4,true,true);
+            Press(EKeys::Three);
+            break;
+        case 123:
+            if(Bag.Quantity(I::Endurance) || Bag.Stamina()!=100)
+                { Fail(TEXT("stamina potion")); return; }
+            Shot(TEXT("MarketOutfitBelt.png"));
+            UE_LOG(LogTemp,Display,TEXT("PristonTour Outfit passed purchases, equipment, forge, cancellation, quick slots"));
+            Stage=15;
+            Elapsed=0;
+            break;
+        default: Fail(TEXT("unknown outfit stage"));
+        }
+        return;
+    }
     if(Stage>=70 && Stage<=90)
     {
         // Exercise the real HUD rectangles through the same input path as a traveller.
@@ -266,7 +367,14 @@ void AMarketController::AdvanceTour(float Dt)
         auto& Lesson=*GetGameInstance()->GetSubsystem<UWaylightSession>();
         for(FKey K:{EKeys::LeftMouseButton,EKeys::Escape})
             if(IsInputKeyDown(K)) Key(K,IE_Released);
-        if(Elapsed<.55f) return;
+        if(Elapsed<.55f || GetWorld()->GetRealTimeSeconds()<NextServiceClick) return;
+        auto BuyMana=[&]()
+        {
+            TestCursor=UI->TradeButton(ETradeAction::Buy,ETradeItem::Mana);
+            if(!TestCursor.IsSet()) { Fail(TEXT("missing mana purchase")); return; }
+            Key(EKeys::LeftMouseButton,IE_Pressed);
+            Next();
+        };
         auto Select=[&](E Action)
         {
             TestCursor=UI->LessonButton(Action);
@@ -296,7 +404,7 @@ void AMarketController::AdvanceTour(float Dt)
             break;
         case 71:
             if(!InDialogue()) break;
-            if(Lesson.Learned() || Lesson.Coins()!=2) { Fail(TEXT("initial lesson")); break; }
+            if(Lesson.Learned() || Lesson.Coins()!=12) { Fail(TEXT("initial lesson")); break; }
             Select(E::Teach);
             break;
         case 72:
@@ -331,17 +439,18 @@ void AMarketController::AdvanceTour(float Dt)
             if(!InDialogue()) break;
             if(SunwellCast::All()[Guide()->ResidentIndex].Service!=SunwellCast::EService::Potions)
                 { Fail(TEXT("find Silvan")); break; }
+            if(Portrait && GetViewTarget()!=Portrait) break;
             Shot(TEXT("MarketShop.png"));
-            Select(E::Buy);
+            BuyMana();
             break;
         case 80:
-            if(Lesson.Bottles()!=1 || Lesson.Coins()!=1) { Fail(TEXT("first draught")); break; }
+            if(Lesson.Bottles()!=1 || Lesson.Coins()!=11) { Fail(TEXT("first draught")); break; }
             Shot(TEXT("MarketPurchase.png"));
-            Select(E::Buy);
+            BuyMana();
             break;
         case 81:
-            if(Lesson.Bottles()!=2 || Lesson.Coins()!=0 || Lesson.Buy() || UI->LessonButton(E::Buy).IsSet())
-                { Fail(TEXT("insufficient coins")); break; }
+            if(Lesson.Bottles()!=2 || Lesson.Coins()!=10 || Lesson.Buy() || UI->TradeButton(ETradeAction::Buy,ETradeItem::Mana).IsSet())
+                { Fail(TEXT("potion capacity")); break; }
             Key(EKeys::Escape,IE_Pressed);
             Next();
             break;
@@ -1002,7 +1111,7 @@ void AMarketController::AdvanceTour(float Dt)
                 // than asking the button for its own centre.
                 const FIntPoint Size=Viewport->GetSizeXY();
                 const double S=FMath::Max(.45,FMath::Min(Size.X/1360.,Size.Y/765.));
-                const FVector2D Edge(Size.X*.5+128*S,Size.Y-57*S);
+                const FVector2D Edge(Size.X*.5+160*S,Size.Y-65*S);
                 auto* UI=CastChecked<AMarketHUD>(GetHUD());
                 if(!UI->LocalPixel(Edge).Equals(Edge,.5) || !UI->OverClose(Edge.X,Edge.Y) ||
                     UI->OverClose(Edge.X+12*S,Edge.Y))
@@ -1049,6 +1158,12 @@ void AMarketController::AdvanceTour(float Dt)
                 TestCursor=CastChecked<AMarketHUD>(GetHUD())->MillCenter();
                 Key(EKeys::LeftMouseButton,IE_Pressed);
                 Stage=49;
+                Elapsed=0;
+                break;
+            }
+            if(FParse::Param(FCommandLine::Get(),TEXT("OutfitWalk")))
+            {
+                Stage=100;
                 Elapsed=0;
                 break;
             }

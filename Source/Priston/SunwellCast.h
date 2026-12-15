@@ -9,7 +9,7 @@ class USoundWave;
 // are instantiated on entry, so the map has no dependency on the local kit.
 namespace SunwellCast
 {
-enum class EService : uint8 { None, Lesson, Potions };
+enum class EService : uint8 { None, Lesson, Potions, Outfitter, Smith };
 struct FResident
 {
     const TCHAR* Id;

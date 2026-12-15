@@ -110,9 +110,13 @@ check_content() {
         generate_market
     fi
     files+=(Content/Cursors/Needle.png Content/Cursors/Amber.png)
+    local icon
+    for icon in Life Mana Endurance Boots Belt Clasp SunClasp Bread Sunstone; do
+        files+=("Content/Trade/T_${icon}.uasset")
+    done
     if [[ -d Content/Speech/en_GB ]] || git ls-files --error-unmatch -- Content/Speech >/dev/null 2>&1; then
         local who
-        for who in Mira Rowan Oswin Aldren Tobin Anselm Silvan; do
+        for who in Mira Rowan Oswin Aldren Tobin Anselm Silvan Reto Lukas; do
             files+=("Content/Speech/en_GB/VO_${who}_Day.uasset" "Content/Speech/en_GB/VO_${who}_Night.uasset")
         done
     fi
@@ -148,6 +152,14 @@ case "${1:-}" in
   generate) generate_market ;;
   model) model_landmarks ;;
   lighting) generate_market -MarketMaterialOnly ;;
+  icons)
+    mkdir -p Saved/Logs
+    "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" --background --factory-startup --disable-autoexec \
+      --python-exit-code 1 --python "$PWD/Scripts/trade_icons.py" -- "$PWD/Saved/Outfit/Icons"
+    report="$PWD/Saved/Logs/TradeIcons.log"
+    "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/import_trade.py" \
+      -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput >"$report" 2>&1
+    grep PRISTON_ICONS_SAVED "$report" ;;
   voices)
     mkdir -p Saved/Logs
     report="$PWD/Saved/Logs/ImportVoices.log"
@@ -187,5 +199,5 @@ case "${1:-}" in
     "$APP/Contents/MacOS/Priston" -windowed "-ResX=${resolution%x*}" "-ResY=${resolution#*x}" -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep -F "PristonTour PASS $resolution " "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|model|smooth|alpine|lighting|portal|voices|cobbles|water|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|smooth|alpine|lighting|portal|icons|voices|cobbles|water|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

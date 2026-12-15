@@ -63,6 +63,7 @@ struct FMarketBuilder
     void Torch(V P);
     void FireBasket(V P);
     void Bench(V P, double Yaw);
+    void Smithy();
     void Stall(V P, double Yaw, C Canvas, int Ware);
     enum class ETree { Mixed, Orchard, Linden, Pine, Poplar };
     void Tree(V P, float Size, ETree Kind=ETree::Mixed);

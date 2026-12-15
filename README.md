@@ -57,19 +57,29 @@ Choose **Walk to lake** and turn towards [the silver firs](Docs/Views/AlpineLake
 
 Look along the [curved fountain stones](Docs/Views/Coping.jpg), then walk to the [Sun & Bell](Docs/Views/SunBell.jpg) to see the rounded arch and ironwork. The [art guide](Docs/ART_DIRECTION.md) follows this route to the water.
 
+### Outfit your traveller
+
+Press **V** or **I** to open the bag. The three buttons along the bottom walk you to the merchants. Choose an item in the bag to equip it, take it off or use it.
+
+- **Reto** sells trail boots (3 coins, 10% faster travel), a leather belt (2 coins, room for six of each potion instead of two), a cloak clasp (2 coins, +1 maximum mana) and rye bread (1 coin). He pays 1 coin for each unworn item from his stall.
+- **Lukas** can turn the clasp and your starting sunstone into a Sunwell clasp for 2 coins. Review the upgrade and confirm or cancel. The finished clasp gives +2 maximum mana in total when worn. If you wore the original, Lukas fastens the new one for you.
+- **Silvan** sells life potions, mana draughts and vigour tonics for 1 coin each. Press **1** for HP, **2** for mana after learning Waylight or **3** for RES (stamina). You can also click the bottles. Hold **Space** while moving to sprint. RES recovers when you stop sprinting.
+
+Coins, equipment, supplies and the lesson carry between areas for the current play session. Quitting resets them. The initial purse covers all three wearables, forging, bread and two potions.
+
 ### Learn Waylight
 
 1. Choose **Walk to university**. Click **Master Anselm** by the outdoor reading desk, then **Learn Waylight**.
 2. Choose **Practise** and **Market fountain**. Follow the sparks yourself or click **Find Silvan** to walk to the apothecary beside Oswin. The trail lasts up to a minute.
 3. Buy a **small mana draught** for one coin. Choose **Farewell**, then **Drink draught**. Open **Waylight** and try **Sun Gate**.
 
-You start with two coins. If your mana, bottles and coins all run out, choose **Find Anselm** and **Restore mana**. The lesson and supplies last until you quit. You can also visit Silvan first and use **Find Anselm** after buying a draught.
+You start with twelve coins, a life potion, a vigour tonic and a sunstone. If your mana, bottles and coins all run out, choose **Find Anselm** and **Restore mana**. The lesson and supplies last until you quit. You can also visit Silvan first and use **Find Anselm** after buying a draught.
 
 ### Meet the neighbours
 
 Mira at the fountain knows the way to Oswin's pottery stall. Find Rowan beside the red fruit awning, Aldren by the compass and Tobin on the central pier. Each has a daytime and an evening greeting voiced in British English. See the [cast and future neighbours](Docs/RESIDENTS.md).
 
-The public build uses Priston's original figures. A local installation of Quantum Assets’ Modular Fantasy NPC pack adds six animated outfits. The pack is optional and its files are excluded from the repository. [Setup and voice production](Docs/DEVELOPMENT.md#speaking-residents) cover both builds.
+The public build uses Priston's original figures. A local installation of Quantum Assets’ Modular Fantasy NPC pack adds eight animated outfits. The pack is optional and its files are excluded from the repository. [Setup and voice production](Docs/DEVELOPMENT.md#speaking-residents) cover both builds.
 
 ### Follow the Upper River
 

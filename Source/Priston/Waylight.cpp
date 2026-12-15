@@ -70,12 +70,8 @@ void AMarketController::UseWaylight(EWaylightAction Action)
             Cancel();
             bPickingLight=true;
         }
-        else if(Trade==Service::Potions && Action==E::Buy)
-        {
-            ShowLessonNotice(Lesson.Buy() ? TEXT("One mana draught added to your bag.") : TEXT("You have no coins left."));
-        }
         else return;
-        // The primary button can change under the pointer after a purchase or lesson.
+        // The primary button can change under the pointer after a lesson.
         NextServiceClick=Time+.42;
         return;
     }

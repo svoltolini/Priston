@@ -31,7 +31,13 @@ TConstArrayView<SunwellCast::FResident> SunwellCast::All()
          LOCTEXT("Anselm_Night","I learnt this one getting home from the library."),EService::Lesson},
         {TEXT("Silvan"),9,{-400,-1485,0},76,LOCTEXT("Silvan","Silvan"),LOCTEXT("Apothecary","Apothecary"),
          LOCTEXT("Silvan_Day","First lesson with Anselm? Take a little blue with you."),
-         LOCTEXT("Silvan_Night","Hold it to the lamp. See those silver threads? That's how you know it's fresh."),EService::Potions}
+         LOCTEXT("Silvan_Night","Hold it to the lamp. See those silver threads? That's how you know it's fresh."),EService::Potions},
+        {TEXT("Reto"),17,{1005,1390,0},-107,LOCTEXT("Reto","Reto"),LOCTEXT("Outfitter","Outfitter"),
+         LOCTEXT("Reto_Day","Try them both on. The cobbles will soon tell you."),
+         LOCTEXT("Reto_Night","Heading out this late? I've a loaf left under the cloth."),EService::Outfitter},
+        {TEXT("Lukas"),20,{-4770,524,0},-85,LOCTEXT("Lukas","Lukas"),LOCTEXT("Smith","Guild blacksmith"),
+         LOCTEXT("Lukas_Day","See the little sun on the back? That was my mother's mark."),
+         LOCTEXT("Lukas_Night","I can hear the last cart coming up the hill. Loose wheel again."),EService::Smith}
     };
     return MakeArrayView(People);
 }

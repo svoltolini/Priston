@@ -53,69 +53,25 @@ void AMarketHUD::DrawLesson(const AMarketController& Controller,FVector2D Cursor
         Frame(X,Y,Width,35,Hot?Gold:Bronze,Hot?Teal:Ink);
         Text(Label,X+Width*.5f*S,Y+17*S,1.01f,!Active?Muted:Hot?Ivory:Gold,true);
     };
-    auto Seal=[&](float X,float Y,bool Flask)
-    {
-        auto Stroke=[&](int X1,int Y1,int X2,int Y2,FLinearColor Colour,float Weight=1.6f)
-        {
-            DrawLine(X+X1*S,Y+Y1*S,X+X2*S,Y+Y2*S,Colour,S*Weight);
-        };
-        for(int I:{-1,1})
-        {
-            if(Flask)
-            {
-                Stroke(I*4,-13,I*4,-5,Gold);
-                Stroke(I*4,-5,I*11,3,Gold);
-                Stroke(I*11,3,I*8,12,Gold);
-                Stroke(I*8,12,0,12,Gold);
-                Stroke(0,3,I*8,3,Blue,2);
-                Stroke(0,6,I*7,6,Blue,3);
-                Stroke(0,9,I*6,9,Blue,2);
-            }
-            else for(int J:{-1,1})
-            {
-                Stroke(0,16*I,4*J,4*I,Gold);
-                Stroke(4*J,4*I,13*J,0,Gold);
-                Stroke(0,6*I,3*J,0,Blue,2);
-                Stroke(9*J,9*I,12*J,12*I,Gold);
-            }
-        }
-        if(Flask) Stroke(-6,-13,6,-13,Gold,3);
-    };
-    const FString Stock=FString::Printf(TEXT("%d %s    /    %d %s"),Lesson.Coins(),
-        Lesson.Coins()==1?TEXT("coin"):TEXT("coins"),Lesson.Bottles(),Lesson.Bottles()==1?TEXT("draught"):TEXT("draughts"));
     const FString& Notice=Controller.LessonNotice();
+    const FString Mana=FString::Printf(TEXT("Mana   %d / %d"),Lesson.ManaNow(),Lesson.ManaLimit());
     if(Talking)
     {
-        const bool Mage=SunwellCast::All()[Controller.Guide()->ResidentIndex].Service==SunwellCast::EService::Lesson;
-        const float X=W*.5f-309*S, Y=PanelTop;
-        Frame(X,Y,618,76,Bronze,Ink);
-        Seal(X+34*S,Y+38*S,!Mage);
-        Text(Mage?TEXT("Waylight"):TEXT("Small mana draught"),X+67*S,Y+20*S,1.2f,Gold);
-        const TCHAR* Description=Mage ? TEXT("Lights a path through Sunwell for one minute.") :
-            TEXT("Restores one cast of Waylight.");
-        Text(Description,X+67*S,Y+40*S,.97f,Ivory);
-        FString Status=Mage ? (Lesson.Charged()?TEXT("Mana   1 / 1"):TEXT("Mana   0 / 1")) : Stock;
-        if(Mage && !Lesson.Learned()) Status=TEXT("First lesson free    /    Includes one cast");
-        if(!Notice.IsEmpty()) Status=Mage?Notice:Stock+TEXT("    ·    Purchase complete");
-        Text(Status,X+67*S,Y+59*S,.93f,Blue);
-        E Action=E::Buy;
-        const TCHAR* Caption=TEXT("Buy   ·   1 coin");
-        if(Mage)
-        {
-            const bool Offer=!Lesson.Learned() || Lesson.CanRest();
-            Action=Offer?E::Teach:E::Practise;
-            Caption=!Lesson.Learned()?TEXT("Learn Waylight"):Lesson.CanRest()?TEXT("Restore mana"):TEXT("Practise");
-        }
-        else if(!Lesson.Coins()) { Action=E::None; Caption=TEXT("No coins left"); }
-        Button(Action,Caption,X+438*S,Y+20*S,164);
+        const float X=W*.5f-292*S, Y=PanelTop;
+        Frame(X,Y,584,74,Bronze,Ink);
+        Text(TEXT("Waylight"),X+16*S,Y+19*S,1.2f,Gold);
+        Text(TEXT("Light a route through Sunwell for one minute."),X+16*S,Y+39*S,.97f,Ivory);
+        Text(!Notice.IsEmpty()?Notice:Lesson.Learned()?Mana:FString(TEXT("Free lesson with one cast")),X+16*S,Y+57*S,.93f,Blue);
+        Button(!Lesson.Learned() || Lesson.CanRest()?E::Teach:E::Practise,
+            !Lesson.Learned()?TEXT("Learn Waylight"):Lesson.CanRest()?TEXT("Restore mana"):TEXT("Practise"),
+            X+404*S,Y+19*S,164);
         return;
     }
-
     const float X=W-380*S, Y=H-103*S;
     Frame(X,Y,356,79,Bronze,Ink);
-    Text(!Lesson.Learned()?TEXT("Untrained"):Lesson.Charged()?TEXT("Mana   1 / 1"):TEXT("Mana   0 / 1"),
+    Text(!Lesson.Learned()?TEXT("Untrained"):Mana,
         X+16*S,Y+18*S,1,Blue);
-    Text(Stock,X+184*S,Y+18*S,.99f,Ivory);
+    Text(FString::Printf(TEXT("%d draughts"),Lesson.Bottles()),X+184*S,Y+18*S,.99f,Ivory);
     Button(Lesson.Learned()?E::Choose:E::FindTeacher,Lesson.Learned()?TEXT("Waylight"):TEXT("Find Anselm"),
         X+10*S,Y+34*S,164);
     if(Lesson.Bottles())
@@ -128,11 +84,6 @@ void AMarketHUD::DrawLesson(const AMarketController& Controller,FVector2D Cursor
         Text(TEXT("Choose a destination    /    1 mana"),X+178*S,Y-65*S,.96f,Gold,true);
         Button(E::Fountain,TEXT("Market fountain"),X+10*S,Y-49*S,164);
         Button(E::Gate,TEXT("Sun Gate"),X+182*S,Y-49*S,164);
-    }
-    else if(!Notice.IsEmpty())
-    {
-        Frame(X-30*S,Y-43*S,386,39,Bronze,Ink);
-        Text(Notice,X+163*S,Y-24*S,.98f,Ivory,true);
     }
 }
 

@@ -4,49 +4,73 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Waylight.generated.h"
 
-// Single-player practice purse. Travelling between maps retains the lesson.
-// Starting a new game instance gives the traveller a fresh purse.
+enum class ETradeItem : uint8
+{
+    Life, Mana, Endurance, Boots, Belt, Clasp, SunClasp, Bread, Sunstone, Count
+};
+enum class ETradeAction : uint8
+{
+    None, Bag, Select, Apply, Buy, Sell, Preview, Forge, CancelForge, FindReto, FindLukas, FindSilvan
+};
+struct FTradeInfo
+{
+    const TCHAR *Name, *Icon, *Effect;
+    int Cost;
+};
+const FTradeInfo& TradeInfo(ETradeItem Item);
+
+// One single-player inventory across level changes. Equipment stays in
+// the bag, with at most one copy per slot. The clasp can be reforged once.
 UCLASS()
 class PRISTON_API UWaylightSession : public UGameInstanceSubsystem
 {
     GENERATED_BODY()
 public:
     bool Learned() const { return bLearned; }
-    bool Charged() const { return bCharged; }
+    bool Charged() const { return Mana>0; }
     int Coins() const { return Copper; }
-    int Bottles() const { return Draughts; }
-    bool CanRest() const { return bLearned && !bCharged && !Copper && !Draughts; }
+    int Bottles() const { return Quantity(ETradeItem::Mana); }
+    int ManaNow() const { return Mana; }
+    int ManaLimit() const;
+    int Health() const;
+    int MaxHealth() const;
+    int Stamina() const { return FMath::CeilToInt(Reserve); }
+    int Limit() const { return Equipped(ETradeItem::Belt)?6:2; }
+    bool CanRest() const { return bLearned && !Mana && !Copper && !Bottles(); }
     void Teach()
     {
-        if(!bLearned || CanRest()) bCharged=true;
+        if(!bLearned || CanRest()) Mana=1;
         bLearned=true;
     }
-    bool Buy()
-    {
-        if(!Copper) return false;
-        --Copper;
-        ++Draughts;
-        return true;
-    }
-    bool Drink()
-    {
-        if(!bLearned || bCharged || !Draughts) return false;
-        --Draughts;
-        bCharged=true;
-        return true;
-    }
+    bool Buy() { return Purchase(ETradeItem::Mana); }
+    bool Drink() { return Apply(ETradeItem::Mana); }
     bool SpendMana()
     {
-        if(!bLearned || !bCharged) return false;
-        bCharged=false;
+        if(!Mana) return false;
+        --Mana;
         return true;
     }
+    int Quantity(ETradeItem Item) const { return Item<ETradeItem::Count?Stock[int(Item)]:0; }
+    bool Equipped(ETradeItem Item) const { return Item<ETradeItem::Count && Worn[int(Item)]; }
+    static bool Gear(ETradeItem Item) { return Item>=ETradeItem::Boots && Item<=ETradeItem::SunClasp; }
+    const TCHAR* PurchaseBlock(ETradeItem Item) const;
+    const TCHAR* ApplyBlock(ETradeItem Item) const;
+    const TCHAR* ForgeBlock() const;
+    bool Purchase(ETradeItem Item);
+    bool Sell(ETradeItem Item);
+    bool Apply(ETradeItem Item);
+    bool Forge();
+    float UpdatePace(float Dt,bool Sprint,bool Moving);
+    static constexpr int ForgeCost=2;
 private:
-    bool bLearned=false, bCharged=false;
-    int Copper=2, Draughts=0;
+    bool bLearned=false, bWinded=false;
+    int Copper=12, Mana=0;
+    float Reserve=100;
+    int Stock[int(ETradeItem::Count)]{1,0,1,0,0,0,0,0,1};
+    bool Worn[int(ETradeItem::Count)]{};
 };
 
 enum class EWaylightAction : uint8
 {
-    None, Teach, Practise, Buy, Drink, Choose, Fountain, Gate, FindTeacher, FindMerchant
+    None, Teach, Practise, Drink, Choose, Fountain, Gate, FindTeacher, FindMerchant
 };

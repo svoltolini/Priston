@@ -22,22 +22,22 @@ Watch from a few steps away. Mira waves near the fountain. In the detailed local
 
 1. **Learn Waylight** at Priston University. Use **Walk to university**, then click Master Anselm or his name. The first lesson is free and includes one cast.
 2. Choose **Practise**, then **Market fountain**. A trail of sparks marks a walkable route for up to a minute. Steer as usual. **Escape** closes the destination list without spending mana.
-3. Choose **Find Silvan** or click the apothecary, his name or the flask sign. Spend one of two trial coins on a small mana draught. **Hear again** only replays the greeting.
+3. Choose **Find Silvan** or click the apothecary, his name or the flask sign. Spend one of twelve trial coins on a small mana draught. **Hear again** only replays the greeting.
 4. Choose **Farewell** and **Drink draught**. A full mana reserve leaves the bottle untouched. Use **Waylight** from the street and select **Sun Gate**.
 5. The skill and supplies last for this session. When the purse and bag are empty and the last cast is spent, **Find Anselm** and ask him to **Restore mana**. You can also buy a draught before the lesson and use **Find Anselm** from the street.
 
-## Proposed first expansion before multiplayer
+## Market trades
 
-Add the outfitter and smith next. That takes Sunwell from seven speaking residents to nine. The miller, bell ringer and innkeeper bring the total to twelve. Further lessons could add skill ranks with explicit costs and level requirements. Silvan could sell health potions and stronger draughts.
+Nine residents now speak in Sunwell. Press **V** to visit a trader from the bag. Silvan sells three potions for one coin each. The red cross marks life, the blue gem marks mana and the green leaf marks stamina.
 
 ### Preparing for a journey
 
 | Resident | Where to find them | What to come back for |
 | --- | --- | --- |
-| Reto, outfitter | Ochre awning across the fountain. Keep a tray of loaves and hang a pair of travelling boots from the rail. | **Buy supplies**. Offer bread, basic boots, belts and a plain cloak clasp. Buy spare goods from returning travellers once trading is available. Rowan keeps the fresh produce trade. |
-| Lukas, guild smith | A new covered forge just inside Sun Gate, off the orchard road. Hang an anvil sign facing travellers coming home. | **Forge items**. Make rings and clasps from gathered materials. Offer an upgrade from Reto’s plain clasp to a Sunwell clasp. Show the finished item, materials and fee before the player commits. |
+| Reto, outfitter | Ochre awning across the fountain. Look for boots beside the bread. | Buy trail boots, a belt, a plain clasp or rye bread. Sell unworn goods from his stall for one coin each. |
+| Lukas, guild smith | Covered forge with a sun emblem inside Sun Gate. | Upgrade Reto’s cloak clasp using the starter sunstone and two coins. Cancel for free or confirm once. |
 
-Mira can give directions from the fountain. Let players recognise each trade by its sign and a short label beside the name on hover. Keep all four at their posts after dark. Use a distinct work gesture and a short British English greeting for each. These lines are drafts.
+Mira can give directions from the fountain. Let players recognise each trade by its sign and a short label beside the name on hover. Keep all four at their posts after dark. Use a distinct work gesture and a short British English greeting for each. Reto and Lukas use local presets 17 and 20 respectively.
 
 | Resident | At work | Day | Night |
 | --- | --- | --- | --- |

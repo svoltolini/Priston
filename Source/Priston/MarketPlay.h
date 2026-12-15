@@ -43,6 +43,9 @@ public:
     FVector Marker() const { return MarkerPoint; }
     bool Steering() const { return bSteering; }
     int32 GraphicsChoice() const { return Graphics; }
+    bool BagOpen() const { return bBag; }
+    bool PreviewingForge() const { return bForgePreview; }
+    ETradeItem Selection() const { return ChosenItem; }
     bool GraphicsOpen() const { return bGraphicsOpen; }
     bool GraphicsSaved() const { return bGraphicsSaved; }
     double MusicNotice() const { return MusicNoticeUntil; }
@@ -67,6 +70,7 @@ private:
     FString NoticeText;
     float NoticeLeft=0, TrailLeft=0;
     double NextServiceClick=0;
+    ETradeItem LastTrade=ETradeItem::Count;
     UPROPERTY() TObjectPtr<UInputMappingContext> Controls;
     TWeakObjectPtr<ATownGuide> LocalGuide;
     TArray<FVector> Path;
@@ -80,6 +84,11 @@ private:
     void Visit(int NextRoom);
     void CapturePointerInput(EInputEvent Event);
     void Click();
+    void ToggleBag();
+    void QuickUse(ETradeItem Item);
+    void Trade(ETradeAction Action,ETradeItem Item);
+    bool bBag=false, bForgePreview=false;
+    ETradeItem ChosenItem=ETradeItem::Life;
     void ReleaseGround();
     void FollowPointer(float Dt);
     void GroundClick(const FVector& Target);
@@ -173,9 +182,17 @@ public:
     FVector2D HallCenter() const { return HallBounds.GetCenter(); }
     FVector RouteTarget() const { return Destination; }
     FVector2D CloseCenter() const { return (CloseMin+CloseMax)*.5; }
+    struct FTradeButton { ETradeAction Action; ETradeItem Item; FBox2D Bounds; };
+    const FTradeButton* TradeAt(FVector2D Cursor) const;
+    TOptional<FVector2D> TradeButton(ETradeAction Action,ETradeItem Item=ETradeItem::Count) const;
     EWaylightAction LessonAt(FVector2D Cursor) const;
     TOptional<FVector2D> LessonButton(EWaylightAction Action) const;
 private:
+    friend struct FTradeCanvas;
+    TArray<FTradeButton> TradeButtons;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UTexture2D>> TradeIcons;
+    void DrawTrade(const AMarketController& Controller,FVector2D Cursor,float S,bool ShowRoutes);
     struct FLessonButton { EWaylightAction Action; FBox2D Bounds; };
     TArray<FLessonButton> LessonButtons;
     void DrawLesson(const AMarketController& Controller,FVector2D Cursor,float S,float PanelTop);

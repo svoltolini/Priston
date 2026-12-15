@@ -3,6 +3,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Facets.h"
 #include "Apothecary.h"
+#include "TradeArt.h"
 #include "SunwellCast.h"
 #include "Components/BoxComponent.h"
 
@@ -129,7 +130,13 @@ void ATownGuide::PrepareWork()
         Item.Gem(V(0,0,16),V(2.2),Dye(0x67edff),12);
         break;
     case 6:
-        ManaFlask(Item,V(0,0,-3),.86,Dye(0x268ef4));
+        PotionFlask(Item,V(0,0,-3),.86,0,Dye(0x268ef4));
+        break;
+    case 7:
+        TrailBoot(Item,V(0,0,-3),.86);
+        break;
+    case 8:
+        SunPin(Item,V(0,0,5),1.14);
         break;
     default: return;
     }
@@ -147,7 +154,7 @@ void ATownGuide::PrepareWork()
 
 void ATownGuide::WorkAtPost(float Dt,double Range)
 {
-    constexpr float Rate[]={1.43f,1.92f,1.38f,1.07f,2.36f,1.26f,1.62f};
+    constexpr float Rate[]={1.43f,1.92f,1.38f,1.07f,2.36f,1.26f,1.62f,1.85f,1.13f};
     Beat+=Dt*Rate[Trade];
     const float Aim=FMath::SmoothStep(TalkRadius+17.f,382.f,float(Range));
     Work=FMath::FInterpConstantTo(Work,Aim,Dt,3.9f);
@@ -212,6 +219,8 @@ void UResidentMesh::FinalizeBoneTransform()
             if(Trade==4) Grip+=V(-6-16*Lift,-3,-7-13*Turn);
             if(Trade==5) Grip+=V(-8+6*Turn,2,11+2*FMath::Sin(Beat*2));
             if(Trade==6) Grip+=V(-6,-3,-5-12*Lift);
+            if(Trade==7) Grip+=V(-6,-3,9+10*Lift);
+            if(Trade==8) Grip+=V(-3,2+4*Turn,6+4*Lift);
             Aim(TEXT("lowerarm_r"),TEXT("hand_r"),Grip-Pose[Elbow].GetTranslation());
             const int Hand=GetBoneIndex(TEXT("hand_r"));
             if(Pose.IsValidIndex(Hand))

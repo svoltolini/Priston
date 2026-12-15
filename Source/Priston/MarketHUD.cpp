@@ -65,16 +65,23 @@ void AMarketHUD::DrawHUD()
     };
     const float S = Scale;
     LessonButtons.Reset();
+    TradeButtons.Reset();
     GraphicsButton.Init();
     for(auto& Bounds:ProfileBounds) Bounds.Init();
     auto FinishPointer=[&]()
     {
         if(!bPointer || !Controller->DrawCursorOnCanvas()) return;
         const bool Hover=Controller->InDialogue() ? OverClose(Cursor.X,Cursor.Y) || OverReplay(Cursor) ||
-            LessonAt(Cursor)!=EWaylightAction::None :
+            LessonAt(Cursor)!=EWaylightAction::None || TradeAt(Cursor) :
             OverControl(Cursor);
         DrawPointer(Cursor,S,Hover,Controller->IsInputKeyDown(EKeys::LeftMouseButton));
     };
+    if(Controller->BagOpen())
+    {
+        DrawTrade(*Controller,Cursor,S,!Controller->Hall());
+        FinishPointer();
+        return;
+    }
     const float Margin = 24*S;
     const FVector Place=Controller->GetPawn() ? Controller->GetPawn()->GetActorLocation() : FVector::ZeroVector;
     const bool bCivic=CivicSquare::Contains(Place);
@@ -158,7 +165,6 @@ void AMarketHUD::DrawHUD()
     }
     NameTags.Reset();
     ReplayBounds.Init();
-    ATownGuide* Guide=Controller->Guide();
     if (!Controller->InDialogue())
     {
         if(!Room)
@@ -200,8 +206,8 @@ void AMarketHUD::DrawHUD()
         if(Controller->MusicNotice()>GetWorld()->GetTimeSeconds())
         {
             TActorIterator<AMarketSquare> Town(GetWorld());
-            DrawRect(Ink,W*.5f-95*S,H-67*S,190*S,38*S);
-            Label(Town && Town->MusicEnabled() ? TEXT("City music on") : TEXT("City music off"),W*.5f,H-59*S,1.f,Gold);
+            DrawRect(Ink,W*.5f-95*S,H-143*S,190*S,38*S);
+            Label(Town && Town->MusicEnabled() ? TEXT("City music on") : TEXT("City music off"),W*.5f,H-135*S,1.f,Gold);
         }
         else if(!Room && MarketPortal::Near(Place))
         {
@@ -215,12 +221,13 @@ void AMarketHUD::DrawHUD()
         }
         else if (GetWorld()->GetTimeSeconds()<18 &&
                  !GetGameInstance()->GetSubsystem<UWaylightSession>()->Learned() &&
-                 !GetGameInstance()->GetSubsystem<UWaylightSession>()->Bottles())
+                 !GetGameInstance()->GetSubsystem<UWaylightSession>()->Bottles() &&
+                 Controller->LessonNotice().IsEmpty())
         {
             const FString Hint=TEXT("Click or hold to move     /     A D to orbit     /     W S to tilt     /     Scroll to zoom     /     N time     /     F season     /     R rain or snow     /     M music");
             float Bar=Width(Hint,1.f)+44*S;
-            DrawRect(Ink,(W-Bar)/2,H-60*S,Bar,36*S);
-            Label(Hint,W*.5f,H-51*S,1.f,Ivory);
+            DrawRect(Ink,(W-Bar)/2,H-136*S,Bar,36*S);
+            Label(Hint,W*.5f,H-127*S,1.f,Ivory);
         }
         // Draw after nameplates. The hit test uses these same canvas rectangles.
         const float Right=W-Margin;
@@ -265,61 +272,12 @@ void AMarketHUD::DrawHUD()
                 X+144*S,Y+205*S,.88f,Ivory);
         }
         if(!Open && !Room) DrawLesson(*Controller,Cursor,S,0);
+        if(!Open) DrawTrade(*Controller,Cursor,S,false);
         FinishPointer();
         return;
     }
 
-    const float PanelWidth = FMath::Min(W-32*S,665*S);
-    const float X=(W-PanelWidth)/2;
-    TArray<FString> Words,Lines;
-    Controller->Line().ToString().ParseIntoArrayWS(Words);
-    FString Line;
-    for (const auto& Word:Words)
-    {
-        FString Candidate=Line.IsEmpty()?Word:Line+TEXT(" ")+Word;
-        if (!Line.IsEmpty() && Width(Candidate,1.18f)>PanelWidth-64*S)
-        {
-            Lines.Add(Line);
-            Line=Word;
-        }
-        else Line=Candidate;
-    }
-    Lines.Add(Line);
-    const bool Service=SunwellCast::All()[Guide->ResidentIndex].Service!=SunwellCast::EService::None;
-    const float Height=(119+Lines.Num()*25+(Service?83:0))*S;
-    const float Y=H-Height-36*S;
-    const FLinearColor Edge(.26f,.154f,.064f), Walnut(.019f,.011f,.009f,.965f);
-    DrawRect(FLinearColor(0,0,0,.46f),X-5*S,Y-5*S,PanelWidth+10*S,Height+10*S);
-    DrawRect(Edge,X,Y,PanelWidth,Height);
-    DrawRect(Walnut,X+2*S,Y+2*S,PanelWidth-4*S,Height-4*S);
-    DrawRect(Gold,X+18*S,Y,PanelWidth-36*S,1.5f*S);
-    for(float End:{X,X+PanelWidth})
-        for(float Top:{Y,Y+Height}) Diamond(End,Top,5*S);
-    const float Middle=X+PanelWidth*.5f;
-    const FString Name=Guide->DisplayName.ToString();
-    const FString Trade=SunwellCast::All()[Guide->ResidentIndex].Trade.ToString();
-    const float Span=Width(Name,1.48f)+Width(Trade,1.f)+42*S;
-    const float Left=Middle-Span*.5f;
-    DrawText(Name,Gold,Left,Y+14*S,Font,1.48f*S);
-    Diamond(Left+Width(Name,1.48f)+21*S,Y+28*S,4*S);
-    DrawText(Trade,Ivory,Left+Width(Name,1.48f)+42*S,Y+20*S,Font,S);
-    for(int I=0;I<Lines.Num();++I)
-        Label(Lines[I],Middle,Y+(55+25*I)*S,1.18f,Ivory);
-    if(Service) DrawLesson(*Controller,Cursor,S,Y+Height-139*S);
-    auto Button=[&](float Start,const TCHAR* Caption)
-    {
-        const float Top=Y+Height-49*S;
-        FBox2D Box(FVector2D(Start,Top),FVector2D(Start+128*S,Top+34*S));
-        const bool Over=Box.IsInside(Cursor);
-        DrawRect(Over?Gold:Edge,Start,Top,128*S,34*S);
-        DrawRect(Over?Edge:Ink,Start+S,Top+S,126*S,32*S);
-        Label(Caption,Start+64*S,Top+7*S,1.03f,Over?Ivory:Gold);
-        return Box;
-    };
-    ReplayBounds=Button(Middle-134*S,TEXT("Hear again"));
-    const FBox2D Close=Button(Middle+6*S,TEXT("Farewell"));
-    CloseMin=Close.Min;
-    CloseMax=Close.Max;
+    DrawTrade(*Controller,Cursor,S,false);
     FinishPointer();
 }
 
@@ -332,7 +290,7 @@ int32 AMarketHUD::ProfileAt(FVector2D P) const
 
 bool AMarketHUD::OverControl(FVector2D P) const
 {
-    if(OverGraphics(P)) return true;
+    if(TradeAt(P) || OverGraphics(P)) return true;
     const auto* Controller=Cast<AMarketController>(PlayerOwner);
     if(Controller && Controller->GraphicsOpen()) return ProfileAt(P)!=INDEX_NONE;
     return LessonAt(P)!=EWaylightAction::None || OverRoute(P) || OverCollege(P) || OverBank(P) || OverMill(P) || OverPortal(P) || OverHall(P) || PersonAt(P);

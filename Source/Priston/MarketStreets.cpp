@@ -2,6 +2,7 @@
 #include "MarketPlaces.h"
 #include "MarketRoutes.h"
 #include "Apothecary.h"
+#include "TradeArt.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace MarketArt;
@@ -523,15 +524,26 @@ void FMarketBuilder::Stall(V P, double Yaw, C Canvas, int Ware)
             Town.Plank(B+V(0,51*S,7),V(90,4,13),Oak);
             for(int J : {-1,1}) Town.Gem(B+V(-45,S*44,8+J*3),V(1.6),Brass,5);
         }
-        if(Ware==5)
+        if(Ware==9 && K)
+        {
+            for(int J:{-1,1})
+            {
+                TrailBoot(Town,B+V(12,J*24,4),1.38);
+                const V Coil=B+V(-21,J*23,4);
+                Town.Ring(Coil,15,15,11,24,Bronze);
+                Town.Ring(Coil+V(0,0,11),10,10,1,24,Dark);
+                Town.RoundedBox(Coil+V(-15,0,5),V(3,12,9),Gold,1);
+            }
+        }
+        else if(Ware==5)
         {
             // Graduated shelves below the valance. Leave the front row
             // low enough to see the blue bottles from the square.
             Town.RoundedBox(B+V(17,0,13),V(39,96,18),Oak,2);
             for(int J=-1;J<=1;++J)
             {
-                ManaFlask(Town,B+V(16,J*31,22),J==0?2.1:1.72,Dye(0x1a72cc));
-                ManaFlask(Town,B+V(-21,J*28,4),1.32,Dye(K==0?0x2ca4da:0x268e90));
+                PotionFlask(Town,B+V(16,J*31,22),J==0?2.1:1.72,K,Dye(K<0?0xc82019:K>0?0x0f9447:0x1a72cc));
+                PotionFlask(Town,B+V(-21,J*28,4),1.32,K,Dye(K<0?0xdb312c:K>0?0x158e51:0x2ca4da));
             }
         }
         else if(Ware%3==0)
@@ -685,7 +697,8 @@ void FMarketBuilder::Build()
     Stall(V(913,-1610,0),-70,Poppy,1);
     Stall(V(250,-1770,0),-90,Jade,2);
     Stall(Apothecary::Stall,Apothecary::Yaw,Dye(0x9b603b),5);
-    Stall(V(1080,1640,0),73,Dye(0xb57e34),3);
+    Stall(V(1080,1640,0),73,Dye(0xb57e34),9);
+    Smithy();
     Stall(V(-704,1610,0),106,Dye(0x8b4351),1);
     Starwater();
     Cart(V(3490,-1334,0),-73);

@@ -15,6 +15,8 @@ SPEAKERS = {
     "Tobin": ("bm_lewis", .98),
     "Anselm": ("bm_george", .92),
     "Silvan": ("bm_fable", 1.04),
+    "Reto": ("bm_daniel", 1.05),
+    "Lukas": ("bm_lewis", .94),
 }
 
 
@@ -38,6 +40,10 @@ def main(folder, residents=()):
             speaker = .57*engine.get_voice_style(speaker) + .43*engine.get_voice_style("bm_lewis")
         elif name == "Silvan":
             speaker = .54*engine.get_voice_style(speaker) + .46*engine.get_voice_style("bm_george")
+        elif name == "Reto":
+            speaker = .64*engine.get_voice_style(speaker) + .36*engine.get_voice_style("bm_george")
+        elif name == "Lukas":
+            speaker = .61*engine.get_voice_style(speaker) + .39*engine.get_voice_style("bm_daniel")
         samples, rate = engine.create(text, voice=speaker, speed=speed, lang="en-gb",
                                       sentence_pause=.22, clause_pause=.09)
         samples -= samples.mean()

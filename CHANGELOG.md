@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.20 · The outfitter and the forge
+
+- Meet Reto at the ochre stall and Lukas at his covered forge. Listen to their day and night greetings.
+- Open the traveller’s bag with **V** or **I**. Buy, equip and sell supplies. Reforge a cloak clasp with a sunstone and two coins.
+- Inspect goods alongside the speaker. Use **1**, **2** and **3** for life, mana and stamina. Hold **Space** while moving to sprint.
+
 ## 0.1.19 · Anselm’s first lesson
 
 - Meet Master Anselm at the university and Silvan beside the green pottery stall. Both have work gestures, local outfits, original fallback figures and British day and evening greetings.

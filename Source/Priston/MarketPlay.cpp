@@ -110,7 +110,7 @@ void AMarketController::CapturePointerInput(EInputEvent Event)
     FVector2D Pixel;
     if(!Pointer(Pixel)) return;
     PressPixel=Pixel;
-    if(!InDialogue() && !bGraphicsOpen)
+    if(!InDialogue() && !bGraphicsOpen && !bBag)
     {
         FHitResult Hit;
         GetHitResultAtScreenPosition(Pixel,ECC_Visibility,false,Hit);
@@ -135,6 +135,11 @@ void AMarketController::SetupInputComponent()
     Input->BindAction(Map(EKeys::S), ETriggerEvent::Triggered, this, &AMarketController::OrbitKey, FVector2D(-1,0));
     Input->BindAction(Map(EKeys::D), ETriggerEvent::Triggered, this, &AMarketController::OrbitKey, FVector2D(0,1));
     Input->BindAction(Map(EKeys::A), ETriggerEvent::Triggered, this, &AMarketController::OrbitKey, FVector2D(0,-1));
+    for(auto Key:{EKeys::I,EKeys::V})
+        Input->BindAction(Map(Key),ETriggerEvent::Started,this,&AMarketController::ToggleBag);
+    Input->BindAction(Map(EKeys::One),ETriggerEvent::Started,this,&AMarketController::QuickUse,ETradeItem::Life);
+    Input->BindAction(Map(EKeys::Two),ETriggerEvent::Started,this,&AMarketController::QuickUse,ETradeItem::Mana);
+    Input->BindAction(Map(EKeys::Three),ETriggerEvent::Started,this,&AMarketController::QuickUse,ETradeItem::Endurance);
     auto* Select=Map(EKeys::LeftMouseButton);
     Input->BindAction(Select,ETriggerEvent::Started,this,&AMarketController::Click);
     Input->BindAction(Select,ETriggerEvent::Completed,this,&AMarketController::ReleaseGround);
@@ -202,7 +207,9 @@ void AMarketController::ClearRoute()
 
 void AMarketController::Back()
 {
-    if(bGraphicsOpen) bGraphicsOpen=false;
+    if(bForgePreview) Trade(ETradeAction::CancelForge,ETradeItem::Count);
+    else if(bBag) ToggleBag();
+    else if(bGraphicsOpen) bGraphicsOpen=false;
     else if(bPickingLight) bPickingLight=false;
     else Cancel();
 }
@@ -216,6 +223,8 @@ void AMarketController::ToggleGraphics()
 
 void AMarketController::Cancel()
 {
+    bBag=false;
+    bForgePreview=false;
     bPickingLight=false;
     NoticeText.Reset();
     ReleaseGround();
@@ -260,7 +269,7 @@ EMouseCursor::Type AMarketController::GetMouseCursor() const
     if(!Pointer(Pixel)) return EMouseCursor::Default;
     const FVector2D P=UI->LocalPixel(Pixel);
     const bool Hover=InDialogue() ? UI->OverReplay(P) || UI->OverClose(P.X,P.Y) ||
-        UI->LessonAt(P)!=EWaylightAction::None : UI->OverControl(P);
+        UI->LessonAt(P)!=EWaylightAction::None || UI->TradeAt(P) : UI->OverControl(P);
     return Hover ? EMouseCursor::Hand : EMouseCursor::Default;
 }
 
@@ -313,6 +322,13 @@ void AMarketController::Click()
         }
         return;
     }
+    if(UI)
+        if(const auto* Button=UI->TradeAt(Cursor))
+        {
+            Trade(Button->Action,Button->Item);
+            return;
+        }
+    if(bBag) return;
     if(UI && UI->LessonAt(Cursor)!=EWaylightAction::None)
     {
         UseWaylight(UI->LessonAt(Cursor));
@@ -531,7 +547,11 @@ void AMarketController::UpdateTravel(float Dt)
 {
     auto* Player = Cast<ATraveler>(GetPawn());
     if (!Player) return;
-    Player->SetRunning(!(IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift)));
+    const bool Run=!(IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift));
+    Player->SetRunning(Run);
+    Player->GetCharacterMovement()->MaxWalkSpeed*=GetGameInstance()->GetSubsystem<UWaylightSession>()->UpdatePace(
+        Dt,Run && IsInputKeyDown(EKeys::SpaceBar),Player->GetVelocity().SizeSquared2D()>25);
+    if(bBag) return;
     if(bTalking && (!Guide() || !Guide()->CanTalkTo(Player))) Cancel();
     if(bTalking) return;
     // Camera input is independent of navigation, including approaches to an NPC.
