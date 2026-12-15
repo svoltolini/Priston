@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.16 · Sunwell in colour
+
+- Brought back the warmer daylight, brighter paving, painted houses, spring greens and turquoise water of 0.1.14. Kept the Alpine skyline, weather, controls and graphics presets.
+- Rounded the stonework, door hardware, shutters and timber edges on the original Blender models. The arch follows the curve of the door even at middle distance.
+- Shaped the fountain rim into sixteen curved stones. Smoothed the market awnings, barrels, bridge railings, signs, benches, towers and the temporary traveller's outfit.
+- Added a fixed camera walk along the inn lane and checks for the dimensions, lighting normals and face orientation of the rounded geometry.
+
 ## 0.1.15 · Alpine Sunwell
 
 - Added Low, Medium and High graphics presets. Open Graphics with G or the top-right button. Changes apply immediately and persist on the device.

@@ -154,8 +154,8 @@ def craft_material(leaves=False):
     return mat
 
 
-def import_model(name, folder):
-    fbx = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Blender" / (name+".fbx")
+def import_model(name, folder, source="Blender"):
+    fbx = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / source / (name+".fbx")
     assert fbx.is_file(), fbx
     options = ue.FbxImportUI()
     options.set_editor_property("automated_import_should_detect_type", False)
@@ -166,6 +166,9 @@ def import_model(name, folder):
     data.set_editor_property("combine_meshes", True)
     data.set_editor_property("auto_generate_collision", False)
     data.set_editor_property("generate_lightmap_u_vs", False)
+    # The craft exporter weights corner normals across the rounded mouldings.
+    if name not in ("SM_SunGate", "SM_Cathedral"):
+        data.set_editor_property("normal_import_method", ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     data.set_editor_property("vertex_color_import_option", ue.VertexColorImportOption.REPLACE)
     task = ue.AssetImportTask()
     task.set_editor_property("automated", True)
@@ -178,6 +181,26 @@ def import_model(name, folder):
     meshes = [o for o in task.get_objects() if isinstance(o, ue.StaticMesh)]
     assert len(meshes) == 1, meshes
     return meshes[0]
+
+
+def refresh_crafts():
+    # Preserve asset paths, references and materials. The working packages
+    # are transient inputs, never saved or attached to BP_Sunwell.
+    editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+    for key in ("SunBell", "Guildhall", "Weaver", "Malthouse", "CountingHouse", "Dyers", "KilnRoof", "FishingSkiff"):
+        name = "SM_" + key
+        mesh = ASSETS.load_asset("/Game/Art/" + name)
+        assert mesh and editor.get_lod_count(mesh) == 3, name
+        original = mesh.get_bounds().box_extent
+        levels = [import_model(name + suffix, "/Game/Art/Working", "Lane/Models")
+                  for suffix in ("", "_LOD1", "_LOD2")]
+        assert (levels[0].get_bounds().box_extent - original).length() < 5, name
+        for i, model in enumerate(levels):
+            assert editor.set_lod_from_static_mesh(mesh, i, model, 0, True) == i
+        assert editor.set_lod_screen_sizes(mesh, [1., .40, .16])
+        assert editor.get_lod_count(mesh) == 3
+        assert ASSETS.save_loaded_asset(mesh, False)
+        ue.log("Smoothed " + name)
 
 
 def landmark_mesh(name, width_cm, height_cm, lods=False):
@@ -293,7 +316,9 @@ def build():
 
 
 if "-MarketAlpine" in ue.SystemLibrary.get_command_line():
-    # Only shared surfaces change. Leave the map, Blueprints and cast intact.
+    # Leave the map, Blueprints and cast intact.
+    if "-MarketSmooth" in ue.SystemLibrary.get_command_line():
+        refresh_crafts()
     material()
     weather_materials(create, craft_texture, craft_material(), craft_material(True))
     ue.log("PRISTON_MARKET_SAVED")

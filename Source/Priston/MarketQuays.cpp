@@ -42,14 +42,14 @@ void FMarketBuilder::Canal()
             for(int J=0;J<=N;++J)
             {
                 const double Y=A+Step*J;
-                Town.Box(V(X,Y,43),V(42,38,93),Stone);
-                Town.Box(V(X,Y,91),V(51,49,13),Light);
+                Town.RoundedBox(V(X,Y,43),V(42,38,93),Stone,1.55);
+                Town.RoundedBox(V(X,Y,91),V(51,49,13),Light,2.5);
                 if(J==N) continue;
-                for(int Z : {44,79}) Town.Box(V(X,Y+Step/2,Z),V(8,Step,7),Iron);
+                for(int Z : {44,79}) Town.RoundedBox(V(X,Y+Step/2,Z),V(8,Step,7),Iron,1.1);
                 for(int I=0;I<2;++I)
                 {
                     const V P(X,Y+Step*(I+.5)/2,8);
-                    Town.Box(P,V(61,Step*.5-2,18),Light);
+                    Town.RoundedBox(P,V(61,Step*.5-2,18),Light,1.55);
                     for(int K=0;K<4;++K)
                         Town.Box(P+V(-9*S,10*(K%2),-29-43*K),V(49,Step*.5-2,40),Stone*River.FRandRange(.6f,.95f));
                 }
@@ -105,11 +105,11 @@ void FMarketBuilder::Canal()
                 Town.Quad(A+Edge,B+Edge,V(B.X,Edge.Y,-12),V(A.X,Edge.Y,-12),Stone);
                 Town.Quad(B+Edge,A+Edge,V(A.X,Edge.Y,-12),V(B.X,Edge.Y,-12),Stone);
                 Town.Beam(A+Edge,B+Edge,32,Light);
-                Town.Box(V(25+50*J,W*S,28),V(49,45,64),Stone*River.FRandRange(.78f,1.15f));
-                Town.Box(V(25+50*J,W*S,65),V(49,56,12),Light);
+                Town.RoundedBox(V(25+50*J,W*S,28),V(49,45,64),Stone*River.FRandRange(.78f,1.15f),1.55);
+                Town.RoundedBox(V(25+50*J,W*S,65),V(49,56,12),Light,2.5);
                 if (J%4==0)
                 {
-                    Town.Box(V(50*J,W*S,41),V(65,67,93),Light);
+                    Town.RoundedBox(V(50*J,W*S,41),V(65,67,93),Light,2.5);
                     Town.Plank(V(50*J,W*S,91),V(76,78,11),Bronze);
                 }
             }
@@ -220,8 +220,8 @@ void FMarketBuilder::Garden(V P, double Yaw, int Count)
         for(int K=0;K<Count;++K)
         {
             const V Edge((K+.5)*68-Length*.5,S*68,16);
-            Town.Box(Edge,V(66,19,37),Stone*GardenSeed.FRandRange(.68f,1.09f));
-            Town.Box(Edge+V(0,0,21),V(66,23,8),Light);
+            Town.RoundedBox(Edge,V(66,19,37),Stone*GardenSeed.FRandRange(.68f,1.09f),1.55);
+            Town.RoundedBox(Edge+V(0,0,21),V(66,23,8),Light,1.55);
         }
         Town.Box(V(S*(Length*.5-10),0,19),V(20,115,39),Stone);
     }

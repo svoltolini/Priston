@@ -19,7 +19,7 @@ struct FFacets
     TArray<V> Points, Normals;
     TArray<int32> Indices;
     TArray<C> Colors;
-    struct FGrain { int32 Start; V Axis; };
+    struct FGrain { int32 Start, End; V Axis; };
     struct FStrip { int32 Start; FVector2D From, Span; };
     TArray<FStrip> Strips;
     TArray<FGrain> Grains;
@@ -29,11 +29,17 @@ struct FFacets
     TArray<FChart> Charts;
     void RoundQuad(V A,V B,V D,V E,C Tint,V NA,V NB)
     {
+        RoundQuad(A,B,D,E,Tint,NA,NB,NB,NA);
+    }
+    void RoundQuad(V A,V B,V D,V E,C Tint,V NA,V NB,V ND,V NE)
+    {
         const int Start=Points.Num();
         Quad(A,B,D,E,Tint);
         Charts.Add({Start,Start+4,Normals[Start]});
-        Normals[Start]=Normals[Start+3]=Frame.TransformVectorNoScale(NA);
-        Normals[Start+1]=Normals[Start+2]=Frame.TransformVectorNoScale(NB);
+        Normals[Start]=Frame.TransformVectorNoScale(NA);
+        Normals[Start+1]=Frame.TransformVectorNoScale(NB);
+        Normals[Start+2]=Frame.TransformVectorNoScale(ND);
+        Normals[Start+3]=Frame.TransformVectorNoScale(NE);
     }
     FTransform Frame = FTransform::Identity;
 
@@ -76,14 +82,70 @@ struct FFacets
         Quad(P-X+Y-Z, P-X-Y-Z, P-X-Y+Z, P-X+Y+Z, Color);
     }
 
+    // Inset the eight corners and wrap a round-over around them. Each broad
+    // face stays flat right up to its tangent line. Small bevels share the
+    // same 24 vertices as a box, larger ones add a sample at 45 degrees.
+    void RoundedBox(V P, V Size, C Color, double Radius, FRotator Rotation = FRotator::ZeroRotator)
+    {
+        const V Half=Size*.5;
+        const double R=FMath::Min(Radius,Half.GetMin()*.82);
+        if(R<=.001) { Box(P,Size,Color,Rotation); return; }
+        const FQuat Q=Rotation.Quaternion();
+        const int Base=Points.Num(), Stride=R>1.65 ? 6 : 3;
+        for(int Corner=0;Corner<8;++Corner)
+        {
+            const V Sign(Corner&1 ? 1 : -1,Corner&2 ? 1 : -1,Corner&4 ? 1 : -1);
+            const V Center=(Half-V(R))*Sign;
+            for(int Axis=0;Axis<Stride;++Axis)
+            {
+                V N=Axis<3 ? V::ZeroVector : Sign;
+                N[Axis%3]=Axis<3 ? Sign[Axis%3] : 0.;
+                if(Axis>=3) N*=UE_DOUBLE_INV_SQRT_2;
+                Vertex(P+Q.RotateVector(Center+N*R),Q.RotateVector(N),Color);
+            }
+        }
+        auto Id=[&](int K,int A){return Base+Stride*K+A;};
+        auto Tri=[&](int A,int B,int D)
+        {
+            if((((Points[B]-Points[A])^(Points[D]-Points[A]))|Normals[A])>0.) Swap(B,D);
+            Indices.Append({A,B,D});
+        };
+        auto Patch=[&](int A,int B,int D,int E){Tri(A,B,D); Tri(A,D,E);};
+        for(int Axis=0;Axis<3;++Axis)
+        {
+            const int U=(Axis+1)%3, W=(Axis+2)%3;
+            for(int K : {0,1<<Axis})
+                Patch(Id(K,Axis),Id(K|(1<<U),Axis),Id(K|(1<<U)|(1<<W),Axis),Id(K|(1<<W),Axis));
+            for(int K=0;K<8;++K) if(!(K&(1<<Axis)))
+            {
+                const int Other=K|(1<<Axis);
+                auto Edge=[&](int A,int B){Patch(Id(K,A),Id(Other,A),Id(Other,B),Id(K,B));};
+                if(Stride==3) Edge(U,W);
+                else { Edge(U,3+Axis); Edge(3+Axis,W); }
+            }
+        }
+        for(int K=0;K<8;++K)
+        {
+            const int A=Id(K,0);
+            if(Stride==3) Tri(A,A+1,A+2);
+            else
+            {
+                Tri(A,A+4,A+5); Tri(A+1,A+5,A+3);
+                Tri(A+2,A+3,A+4); Tri(A+3,A+4,A+5);
+            }
+        }
+    }
+
     // Hold the long grain parallel to the plank even on sloping rafters.
     void Plank(V P, V Size, C Color, FRotator Rotation = FRotator::ZeroRotator)
     {
         const V Axis = Size.Z >= FMath::Max(Size.X,Size.Y) ? V::UpVector :
             Size.X >= Size.Y ? V::ForwardVector : V::RightVector;
-        Grains.Add({Points.Num(),Frame.TransformVectorNoScale(Rotation.RotateVector(Axis))});
-        Box(P,Size,Color,Rotation);
-        FinishSince(Grains.Last().Start,EFinish::Timber);
+        const int Start=Points.Num();
+        if(Size.GetMin()>=8) RoundedBox(P,Size,Color,FMath::Min(1.35,Size.GetMin()*.12),Rotation);
+        else Box(P,Size,Color,Rotation);
+        Grains.Add({Start,Points.Num(),Frame.TransformVectorNoScale(Rotation.RotateVector(Axis))});
+        FinishSince(Start,EFinish::Timber);
     }
 
     // M_Sunwell reads vertex alpha as a surface tag on opaque sections.
@@ -144,7 +206,7 @@ struct FFacets
     {
         // Ellipsoid normals come from its gradient. Reuse each ring
         // across the two adjacent bands, with single vertices at the poles.
-        const int Loops=N>=9?9:5;
+        const int Loops=N>=16?14:N>=9?9:5;
         const int Base=Points.Num();
         const int Bands=(Loops-1)*N;
         Vertex(P-V(0,0,Radius.Z),-V::UpVector,Color);
@@ -219,8 +281,8 @@ struct FFacets
             }
             for (const auto& Grain : Grains)
             {
-                // A box has six quads. Leave end grain in the stone projection.
-                for (int32 I=Grain.Start; I<Grain.Start+24; ++I)
+                // Leave end grain in the stone projection.
+                for (int32 I=Grain.Start; I<Grain.End; ++I)
                 {
                     const V Cross=Normals[I]^Grain.Axis;
                     if (Cross.SizeSquared()>.5)

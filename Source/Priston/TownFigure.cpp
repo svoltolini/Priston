@@ -50,41 +50,45 @@ void ATownFigure::BeginPlay()
     const C Skin = Dye(0xefab78), Boot = Dye(0x552f2a), Gold = Dye(0xffbd4e);
     const C Cream = Dye(0xffe3ae), Ink = Dye(0x241d29);
     FFacets Body;
-    Body.Ring(V(0,0,62), bGuide ? 42 : 33, 22, 31, 9, Cloth, .74);
-    Body.Ring(V(0,0,61), bGuide ? 43 : 34, bGuide ? 42 : 33, 4, 9, Gold, .74);
-    Body.Ring(V(0,0,88), 23, 30, 34, 9, Cloth, .72);
-    Body.Ring(V(0,0,86), 27, 26, 9, 9, Boot, .77);
-    Body.Box(V(21,0,91), V(5,14,9), Gold);
-    Body.Beam(V(18,-19,121), V(19,18,92), 7, Boot);
-    Body.Gem(V(0,0,148), V(28,30,31), Skin, 10);
+    auto Fabric=[&](V A,V B,double Width,C Tint)
+    {
+        Body.RoundedBox((A+B)*.5,V((B-A).Size(),Width,Width*.78),Tint,Width*.31,(B-A).Rotation());
+    };
+    Body.Ring(V(0,0,62), bGuide ? 42 : 33, 22, 31, 24, Cloth, .74);
+    Body.Ring(V(0,0,61), bGuide ? 43 : 34, bGuide ? 42 : 33, 4, 24, Gold, .74);
+    Body.Ring(V(0,0,88), 23, 30, 34, 24, Cloth, .72);
+    Body.Ring(V(0,0,86), 27, 26, 9, 24, Boot, .77);
+    Body.RoundedBox(V(21,0,91), V(5,14,9), Gold,1.3);
+    Fabric(V(18,-19,121), V(19,18,92), 7, Boot);
+    Body.Gem(V(0,0,148), V(28,30,31), Skin, 28);
     for (int Sign : {-1,1})
     {
-        Body.Gem(V(24,Sign*11,146), V(3,3.8,6), Ink);
-        Body.Gem(V(26,Sign*11,148), V(1.5), Cream);
-        Body.Gem(V(0,Sign*28,145), V(6,6,8), Skin);
-        Body.Gem(V(-3,Sign*22,160), V(22,13,19), Hair);
-        Body.Gem(V(14,Sign*15,164), V(15,17,12), Hair);
+        Body.Gem(V(24,Sign*11,146), V(3,3.8,6), Ink, 14);
+        Body.Gem(V(26,Sign*11,148), V(1.5), Cream, 14);
+        Body.Gem(V(0,Sign*28,145), V(6,6,8), Skin, 14);
+        Body.Gem(V(-3,Sign*22,160), V(22,13,19), Hair, 20);
+        Body.Gem(V(14,Sign*15,164), V(15,17,12), Hair, 20);
     }
-    Body.Gem(V(-13,0,154), V(22,33,29), Hair, 9);
-    Body.Gem(V(0,0,170), V(34,33,18), Hair, 9);
-    Body.Ring(V(0,0,117), 32, 29, 12, 9, Trim, .85);
-    Body.Gem(V(25,0,121), V(5,7,8), Gold);
+    Body.Gem(V(-13,0,154), V(22,33,29), Hair, 20);
+    Body.Gem(V(0,0,170), V(34,33,18), Hair, 20);
+    Body.Ring(V(0,0,117), 32, 29, 12, 24, Trim, .85);
+    Body.Gem(V(25,0,121), V(5,7,8), Gold, 14);
     if (bGuide)
     {
-        Body.Ring(V(0,0,170), 49, 44, 5, 10, Trim);
-        Body.Ring(V(0,0,175), 36, 18, 31, 10, Cloth);
-        Body.Ring(V(0,0,176), 37, 33, 7, 10, Gold);
-        Body.Gem(V(6,26,202), V(5,7,18), Cream);
-        Body.Box(V(-21,0,93), V(10,43,53), Trim, FRotator(-10,0,0));
+        Body.Ring(V(0,0,170), 49, 44, 5, 24, Trim);
+        Body.Ring(V(0,0,175), 36, 18, 31, 24, Cloth);
+        Body.Ring(V(0,0,176), 37, 33, 7, 24, Gold);
+        Body.Gem(V(6,26,202), V(5,7,18), Cream, 14);
+        Body.RoundedBox(V(-21,0,93), V(10,43,53), Trim, 3, FRotator(-10,0,0));
     }
     else
     {
-        Body.Gem(V(-18,5,182), V(20,17,15), Hair);
-        Body.Box(V(-25,0,93), V(18,43,45), Boot, FRotator(-8,0,0));
-        Body.Box(V(-36,0,99), V(5,40,18), Dye(0xaf6334));
-        Body.Box(V(-39,0,92), V(3,7,7), Gold);
-        Body.Beam(V(-22,-14,122), V(-50,-35,81), 12, Trim);
-        Body.Beam(V(-24,-12,124), V(-53,-5,102), 10, Trim);
+        Body.Gem(V(-18,5,182), V(20,17,15), Hair, 20);
+        Body.RoundedBox(V(-25,0,93), V(18,43,45), Boot, 5, FRotator(-8,0,0));
+        Body.RoundedBox(V(-36,0,99), V(5,40,18), Dye(0xaf6334),1.95);
+        Body.RoundedBox(V(-39,0,92), V(3,7,7), Gold,1);
+        Fabric(V(-22,-14,122), V(-50,-35,81), 12, Trim);
+        Fabric(V(-24,-12,124), V(-53,-5,102), 10, Trim);
     }
     Body.Upload(Torso, Paint);
     Torso->SetRelativeLocation(V(0,0,-92));
@@ -95,18 +99,18 @@ void ATownFigure::BeginPlay()
         FFacets Limb;
         if (I<2)
         {
-            Limb.Ring(V(0,0,-52), 10, 13, 51, 7, Ink);
-            Limb.Ring(V(0,0,-66), 12, 13, 26, 7, Boot);
-            Limb.Ring(V(0,0,-42), 14, 14, 5, 7, Dye(0xae6943));
-            Limb.Box(V(6,0,-63), V(33,21,13), Boot);
+            Limb.Ring(V(0,0,-52), 10, 13, 51, 16, Ink);
+            Limb.Ring(V(0,0,-66), 12, 13, 26, 16, Boot);
+            Limb.Ring(V(0,0,-42), 14, 14, 5, 16, Dye(0xae6943));
+            Limb.RoundedBox(V(6,0,-63), V(33,21,13), Boot,4.8);
             Limbs[I]->SetRelativeLocation(V(0,S*13,-21));
         }
         else
         {
-            Limb.Gem(V(0,0,-8), V(14,13,18), Cloth);
-            Limb.Ring(V(0,0,-40), 9, 12, 28, 7, Cream);
-            Limb.Ring(V(0,0,-43), 10, 10, 7, 7, Boot);
-            Limb.Gem(V(2,0,-48), V(9,9,11), Skin);
+            Limb.Gem(V(0,0,-8), V(14,13,18), Cloth, 14);
+            Limb.Ring(V(0,0,-40), 9, 12, 28, 16, Cream);
+            Limb.Ring(V(0,0,-43), 10, 10, 7, 16, Boot);
+            Limb.Gem(V(2,0,-48), V(9,9,11), Skin, 14);
             Limbs[I]->SetRelativeLocation(V(0,S*29,23));
         }
         Limb.Upload(Limbs[I], Paint);

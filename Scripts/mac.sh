@@ -130,6 +130,11 @@ build_editor() {
 
 case "${1:-}" in
   build) build_editor; check_content ;;
+  smooth)
+    check_content
+    "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" --background --factory-startup --disable-autoexec \
+      --python-exit-code 1 --python "$PWD/Scripts/craft_models.py" -- "$PWD/Saved/Lane/Models"
+    generate_market -MarketSmooth -MarketAlpine -RefreshWeather -ExitTimeout=420 -NoProgressTimeout=150 ;;
   alpine)
     generate_market -MarketAlpine -RefreshWeather -ExitTimeout=210 -NoProgressTimeout=120
     check_content ;;
@@ -181,5 +186,5 @@ case "${1:-}" in
     "$APP/Contents/MacOS/Priston" -windowed "-ResX=${resolution%x*}" "-ResY=${resolution#*x}" -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep -F "PristonTour PASS $resolution " "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|model|alpine|lighting|portal|voices|cobbles|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|smooth|alpine|lighting|portal|voices|cobbles|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

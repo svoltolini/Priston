@@ -65,6 +65,7 @@ void AMarketController::BeginPlay()
     if (bTour && bCapture && (FParse::Param(FCommandLine::Get(),TEXT("TownViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("LakeViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("CourtViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("LaneViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("AlpineViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("DetailViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("CollegeViews")) ||

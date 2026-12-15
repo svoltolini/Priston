@@ -1,18 +1,17 @@
 # Sunwell at walking height
 
-## Proposed next street
+## Colour and shape
 
-Start at the [Sun & Bell](Views/SunBell.jpg), walk past the [casks](Views/Cooper.jpg) and follow the lane to the water. This short route puts oak, iron, plaster, stone and planting within reach of the camera. A turn towards the [lake](Views/AlpineLake.jpg) brings the tree line and mountain silhouette into the same shot. Keep the inn sign, the street width and the distant clock tower easy to recognise from the normal play camera.
+Keep the warm light, jade paint, cream stone, red tiles and spring blossoms of 0.1.14. The newer wooded slopes and snow line still frame the lake. Let rain, snow and time of day change the mood. A change to the surface of a building should leave its paint recognisable in clear daylight.
 
-## What to build first
+Keep straight timber faces and the distinctive stepped roofs. Round edges where light catches them, follow the curve through each arch stone, and preserve the seams between individual blocks. Leave the cut faces on the hexagonal lantern glass. The silhouette should still read from the normal play camera.
 
-1. **A working doorway.** In Blender, use an adult resident as the scale reference. Recess the door into the stone footing, model the threshold and hinges, and round the raised edges just enough to catch the light. Keep the threshold collision smooth. Give the door a worn patch at the latch and the bottom step a shallow hollow from foot traffic.
-2. **Two different neighbours.** Give one house a projecting upper floor and the other a heavy stone base with a deep timber eave. Vary ridge heights, tile courses, window depths and shutter angles. First check the silhouettes in a plain grey material from across the water.
-3. **Wear with a cause.** Build tileable oak, split slate, lime plaster and fieldstone materials with matching base colour, normal and roughness maps. Align grain with each timber. Let plaster flake near the splash line, darken stone at the drain and put moss on damp, sheltered faces. Keep rain and snow driven by the town calendar.
-4. **A planted verge.** Sink small stones into the bank, gather weeds around posts and leave the walked track bare. Mix young firs, broad crowns and shrubs with gaps for the view. Use individual leaf and branch geometry within reach of the camera. Reserve the current crossed fir profiles for distant slopes.
+## A short walk
 
-## How to decide whether to expand
+1. Start at the [fountain](Views/Coping.jpg). Look along the inside of the rim as the water catches the light. Check the thin joints, round lip and gold studs.
+2. Face the [Sun & Bell](Views/SunBell.jpg). Move in past the [barrel rack](Views/Cooper.jpg) and look at the door ring, the plank tops and the shadow at the edge of the stonework. Back away through the market to check the change to simpler models.
+3. Cross the canal. Follow the railings towards [Lake Sunwell](Views/AlpineLake.jpg) and look back at the painted shutters. Keep the skyline and the location of the clock tower clear.
 
-Compare the same views at walking height and at normal zoom in morning light, rain and evening firelight. Check for shadows under the eaves, contact at the base of the barrels, readable paths and a clear outline around the traveller. Review the temporary traveller and Mira alongside a realistically proportioned resident before choosing a final figure style.
+## Reviewing a change
 
-Run the [packaged walks](DEVELOPMENT.md) on Apple Silicon at 2560 × 1440. Compare average and 95th percentile frame time with the 16.67 ms budget. Repeat the turn to the water while steering with the mouse. If this street holds up, reuse its building parts and materials for the next block. Keep the first set of models and textures original so the public checkout can rebuild the street.
+Compare the same view and time of day first, then check the materials again in rain and evening firelight. Use the [packaged walks](DEVELOPMENT.md) at 2560 × 1440 on Apple Silicon. Check the 95th percentile frame time against 16.67 ms and test steering while turning the camera.

@@ -32,6 +32,8 @@ Run `./Scripts/mac.sh model` to regenerate the working files in `Saved/Blender`.
 - `Scripts/blender_parts.py` handles shared geometry and export. The craft models project their UVs along each face's longest edge into four padded regions for oak, limestone, plaster and tile.
 - `Scripts/craft_maps.py` creates four linear TGA maps. The 2048 × 2048 `T_CraftDetail` stores tangent normal X and Y in red and green, colour variation in blue and roughness in alpha. `M_Craft` combines the texture with vertex colour. The 1024 × 1024 `T_LeafSpray` uses an alpha mask for a twig with leaves. `MarketStreets.cpp` grows the trunk and branches from a seed and arranges the leaf clusters around their tips. `M_Leaves` draws both sides.
 
+To rebuild the eight craft models in an existing checkout, checkpoint any local art edits, close Unreal and run `./Scripts/mac.sh build` followed by `./Scripts/mac.sh smooth`. The second command exports three levels per model into `Saved/Lane/Models`, imports the weighted normals and vertex colours, updates the existing static mesh assets in place and refreshes six shared materials. It keeps the level and Blueprint intact. The packaged game uses the cooked assets and has no Blender dependency.
+
 BP_Sunwell references the models and materials. The first import embeds each model's distance levels in a single static mesh. To apply later changes, reimport the affected mesh, its two lower levels where applicable and any changed textures in Unreal. Check vertex colours, normals, scale and roof coverage at all distances. Collision uses separate shapes in C++ so individual tiles and timbers stay out of the navigation mesh.
 
 A 0.1.8 Git LFS checkout includes the open Sun Gate mesh, revised cathedral, navigation bounds and materials. For a previously generated source-only town, back up custom art and the level, close the editor, then regenerate the gate and cathedral with `./Scripts/mac.sh model`. Reimport `Saved/Blender/SM_Cathedral.fbx` and `Saved/Blender/SM_SunGate.fbx` in the editor, preserving vertex colours, save and close it. Run `./Scripts/mac.sh weather` to update the material graphs, BP_Sunwell and navigation bounds. Older cathedral and gate meshes include fixed cloth. Older gate meshes also have a solid centre. A new source-only build generates all of these changes automatically.
@@ -182,6 +184,8 @@ git lfs fsck
 ./Scripts/mac.sh tour -RenderOffScreen -NoSound -PointerWalk -GraphicsPreset=Medium
 ./Scripts/mac.sh tour -RenderOffScreen -NoSound -PointerWalk -GraphicsPreset=High
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -AlpineViews -MarketHour=9
+./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -LaneViews -MarketHour=9
+./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -LaneViews -MarketHour=21 -RoomWalk
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -CourtViews
 ./Scripts/mac.sh tour -RenderOffScreen -NoSound -MillWalk
 PRISTON_TOUR_SIZE=1728x1117 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PointerWalk
@@ -190,6 +194,8 @@ PRISTON_TOUR_SIZE=1728x1117 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSou
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PortalWalk -MarketHour=11
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PortalWalk -MarketHour=22
 ```
+
+Use `-LaneViews` for seventeen fixed views of the inn lane, nearby workshops, fountain, bridge and temporary traveller. Compare `Carving`, `Casks`, `Coping` and `Satchel` at the same hour between builds. The normal tour checks that the compact and wider bevels keep their bounds, unit normals and outward-facing triangles. It also checks the craft models, their three distance levels and the materials on every instance.
 
 Use `-MarketRain`, `-MarketSnow`, `-MarketHour=22` or `-MarketSeason=Autumn` for isolated tours. Use `-ClimateSeed=4292` in a normal development run to reproduce a forecast without using the local save.
 
@@ -264,6 +270,8 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.15 | 15:00 clear, Low, sound disabled | 22.08 ms | 30.54 ms | 45.3 |
 | 0.1.15 | 15:00 clear, Medium, sound disabled | 24.77 ms | 32.61 ms | 40.4 |
 | 0.1.15 | 15:00 clear, High, sound disabled | 32.69 ms | 45.34 ms | 30.6 |
+| 0.1.16 | 15:00 clear, High, sound disabled | 27.00 ms | 33.81 ms | 37.0 |
+| 0.1.16 | 22:00 clear, High, offline mixer | 27.63 ms | 32.79 ms | 36.2 |
 
 All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
 
@@ -346,3 +354,9 @@ The Mac package registered the native pointer pair. During the 1440p sweep the n
 The three preset runs were consecutive offscreen Metal walks. Each missed the 16.67 ms budget for 60 FPS. The Mac reported a low battery on a 30 W adapter. The same art ran much faster in earlier tests before the menu landed. Power and load were uncontrolled, so repeat these walks at a normal charge before estimating sustained performance. Injected input cannot measure hardware input latency or desktop presentation.
 
 The packaged graphics walk passed at 2560 × 1440 in daylight and 3410 × 2130 at sunset. Both runs switched all three profiles, read back the saved test preferences and checked keyboard and mouse dismissal.
+
+### Sunwell in colour in 0.1.16
+
+The packaged lane and lake walks ran on High. The PNG files measured 2560 × 1440. The camera checks covered the inn doorway, cooper’s rack, curved fountain rim, quay, flags and both sides of the traveller. The evening walk also entered the bank, library and inn and returned to the street. The tour found 76 houses, three levels per craft model and all six bridge crossings.
+
+The table records the final arm64 build. The same day and night tests before the small scarf and camera adjustment averaged 105.7 and 102.6 FPS. The Mac reported 5% charge and a 30 W adapter during the final tests. Neither power nor background load was controlled. The final tests missed the 16.67 ms target. Repeat on stable power before drawing conclusions about the cost of the new meshes.

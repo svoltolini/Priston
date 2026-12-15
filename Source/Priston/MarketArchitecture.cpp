@@ -12,18 +12,27 @@ void FMarketBuilder::Arch(V P, double Radius, double Thickness, C Tint, int Ston
 {
     for (int I=0; I<Stones; ++I)
     {
-        const double A = (I+.018)*UE_DOUBLE_PI/Stones, B = (I+.982)*UE_DOUBLE_PI/Stones;
-        const V R(0,FMath::Cos(A),FMath::Sin(A)), S(0,FMath::Cos(B),FMath::Sin(B));
         const double Depth = Thickness*(I==Stones/2 ? 1.35 : 1);
         const V X(Depth,0,0);
-        const V A0=P+R*Radius-X, B0=P+S*Radius-X;
-        const V A1=A0+R*Depth, B1=B0+S*Depth;
         const C Block=Tint*Dice.FRandRange(.77f,1.1f);
-        Town.Quad(A0,B0,B1,A1,Block);
-        Town.Quad(A1,B1,B1+X,A1+X,Block);
-        Town.Quad(B0,A0,A0+X,B0+X,Block);
-        Town.Quad(A0,A1,A1+X,A0+X,Block);
-        Town.Quad(B1,B0,B0+X,B1+X,Block);
+        // Sample inside each stone so the course and keystone stay in place.
+        constexpr int Cuts=3;
+        auto Radial=[&](int J)
+        {
+            const double A=(I+.018+.964*J/Cuts)*UE_DOUBLE_PI/Stones;
+            return V(0,FMath::Cos(A),FMath::Sin(A));
+        };
+        for(int J=0;J<Cuts;++J)
+        {
+            const V R=Radial(J), S=Radial(J+1);
+            const V A0=P+R*Radius-X, B0=P+S*Radius-X;
+            const V A1=A0+R*Depth, B1=B0+S*Depth;
+            Town.Quad(A0,B0,B1,A1,Block);
+            Town.RoundQuad(A1,B1,B1+X,A1+X,Block,R,S);
+            Town.RoundQuad(B0,A0,A0+X,B0+X,Block,-S,-R);
+            if(J==0) Town.Quad(A0,A1,A1+X,A0+X,Block);
+            if(J==Cuts-1) Town.Quad(B1,B0,B0+X,B1+X,Block);
+        }
     }
 }
 
@@ -71,7 +80,7 @@ void FMarketBuilder::Entry(V P, C Wood, int Style)
         }
     }
     Arch(P+V(-9,0,158),68,25,Stone,11);
-    Town.Gem(P+V(-26,14,107),V(7,6,8),Gold,6);
+    Town.Gem(P+V(-26,14,107),V(7,6,8),Gold,14);
     Town.Box(P+V(-25,0,6),V(85,219,12),Stone);
     Town.Box(P+V(-24,0,15),V(49,184,8),Light);
     TradeSign(P,Style);
@@ -86,17 +95,17 @@ void FMarketBuilder::TradeSign(V P, int Style)
     for(int S : {-1,1})
     {
         Town.Beam(Sign+V(S*23,0,27),Sign+V(S*23,0,52),3,Brass);
-        Town.Box(Sign+V(0,6*S,0),V(70,3,49),Style%2 ? Jade : Dye(0x803d30));
-        Town.Box(Sign+V(0,0,S*28),V(84,14,6),Brass);
+        Town.RoundedBox(Sign+V(0,6*S,0),V(70,3,49),Style%2 ? Jade : Dye(0x803d30),1.0);
+        Town.RoundedBox(Sign+V(0,0,S*28),V(84,14,6),Brass,1.0);
         const V Center=Sign+V(0,S*9,0);
         if(Style%3==0) // tankard
         {
-            Town.Box(Center,V(24,4,29),Gold);
-            Town.Box(Center+V(0,0,14),V(27,5,6),Linen);
-            Town.Box(Center+V(14,0,0),V(9,3,15),Brass);
+            Town.RoundedBox(Center,V(24,4,29),Gold,1.0);
+            Town.RoundedBox(Center+V(0,0,14),V(27,5,6),Linen,1.0);
+            Town.RoundedBox(Center+V(14,0,0),V(9,3,15),Brass,1.0);
         }
         else if(Style%3==1)
-            Town.Gem(Center,V(13,3,21),Gold,4);
+            Town.Gem(Center,V(13,3,21),Gold,10);
         else
             for(int K=-1; K<=1; ++K) Town.Gem(Center+V(K*14,0,K?0:7),V(8,4,11),Sand,6);
     }
@@ -175,8 +184,8 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
     else Pane(V(-341,0,Type==2 ? 877 : 661));
     if(Tavern)
     {
-        Town.Box(V(-463,0,293),V(24,359,51),Jade);
-        for(int S : {-1,1}) Town.Box(V(-466,0,293+S*27),V(27,379,6),Brass);
+        Town.RoundedBox(V(-463,0,293),V(24,359,51),Jade,3.8);
+        for(int S : {-1,1}) Town.RoundedBox(V(-466,0,293+S*27),V(27,379,6),Brass,2.0);
         Inscribe(V(-478,0,293),TEXT("SUN & BELL"),313,Linen);
         LightAt(V(-515,0,330),Dye(0xffc380),435,39400,EMarketGlow::Lantern);
     }
@@ -196,22 +205,22 @@ void FMarketBuilder::Spire(V P, double Radius, double Height, C Slate)
     for (int K=0; K<12; ++K)
     {
         auto R = [Radius](double T){ return 7 + Radius*FMath::Pow(1.-T,1.45); };
-        Town.Ring(P+V(0,0,K*Height/12),R(K/12.)+6,R((K+1)/12.),Height/12,12,Slate*Dice.FRandRange(.74f,1.1f));
+        Town.Ring(P+V(0,0,K*Height/12),R(K/12.)+6,R((K+1)/12.),Height/12,36,Slate*Dice.FRandRange(.74f,1.1f));
     }
     Town.Ring(P+V(0,0,Height),9,4,75,8,Brass);
-    Town.Gem(P+V(0,0,Height+21),V(19),Gold,8);
+    Town.Gem(P+V(0,0,Height+21),V(19),Gold,14);
 }
 
 void FMarketBuilder::Tower(V P, double Radius, double Height, bool Belfry)
 {
     Frame(P);
     Solid(V(0,0,Height*.5),V(Radius*1.77,Radius*1.77,Height));
-    Town.Ring(V::ZeroVector,Radius*1.08,Radius,61,12,Stone);
-    Town.Ring(V(0,0,61),Radius,Radius*.96,Height-61,12,Belfry?Light:Stone);
+    Town.Ring(V::ZeroVector,Radius*1.08,Radius,61,36,Stone);
+    Town.Ring(V(0,0,61),Radius,Radius*.96,Height-61,36,Belfry?Light:Stone);
     for (int I=1; I<8; ++I)
-        Town.Ring(V(0,0,I*Height/8),Radius+3,Radius,13,12,Stone*.81f);
-    Town.Ring(V(0,0,Height-42),Radius,Radius*1.13,43,12,Oak);
-    Town.Ring(V(0,0,Height),Radius*1.14,Radius*1.14,22,12,Sand);
+        Town.Ring(V(0,0,I*Height/8),Radius+3,Radius,13,36,Stone*.81f);
+    Town.Ring(V(0,0,Height-42),Radius,Radius*1.13,43,36,Oak);
+    Town.Ring(V(0,0,Height),Radius*1.14,Radius*1.14,22,36,Sand);
     if (Belfry)
     {
         Frame(P,180);

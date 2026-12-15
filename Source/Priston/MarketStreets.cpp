@@ -34,8 +34,8 @@ void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bo
                 const double Distance=MarketRoutes::Verge(X,Y);
                 const double R=P.Size2D();
                 const float Wear=FMath::PerlinNoise2D(FVector2D(X,Y)*.0031);
-                C Tint=Distance<0 ? Dye(0xa8a198) : Distance<39 ? Dye(0x786f61) :
-                    Distance<81 ? Dye(0x998d80) : Dye(0x80796b);
+                C Tint=Distance<0 ? Dye(0xb8a992) : Distance<39 ? Dye(0x5e5854) :
+                    Distance<81 ? Dye(0xb4a38a) : Dye(0x887e71);
                 if (R<514) Tint=Dye(0xb8a58b);
                 else if (R<565) Tint=Dye(0x655043);
                 if (Distance>80 && Wear>.26f) Tint=FMath::Lerp(Tint,Dye(0x646137),Wear);
@@ -127,8 +127,8 @@ void FMarketBuilder::Planter(V P, int Count, C Bloom)
     for (int I=0;I<Count;++I)
     {
         V Sprig=P+V(Dice.FRandRange(-15,5),(I-(Count-1)*.5)*18,21);
-        Town.Gem(Sprig,V(18,16,12),I%2 ? Leaf:Moss,4);
-        Town.Gem(Sprig+V(-6,0,Dice.FRandRange(8,19)),V(7,8,7),I%3 ? Bloom:Gold,4);
+        Town.Gem(Sprig,V(18,16,12),I%2 ? Leaf:Moss,10);
+        Town.Gem(Sprig+V(-6,0,Dice.FRandRange(8,19)),V(7,8,7),I%3 ? Bloom:Gold,8);
     }
 }
 
@@ -227,7 +227,7 @@ void FMarketBuilder::Tree(V P, float Size, ETree Kind)
         // Evergreen boughs are overlapping, forked sprays. Use the town
         // surface for snow on the upper needles and no autumn leaf drop.
         const V Peak(Habit.FRandRange(-33,33),Habit.FRandRange(-25,25),Size*Habit.FRandRange(645,817));
-        const C Needles=FMath::Lerp(Dye(0x1c3324),Dye(0x3b5033),Habit.FRand());
+        const C Needles=FMath::Lerp(Dye(0x184537),Dye(0x325e51),Habit.FRand());
         Limb(Foot,Peak,23*Size,3,14);
         FFacets Sprays;
         Sprays.Frame=Town.Frame;
@@ -396,7 +396,11 @@ void FMarketBuilder::Barrel(V P,double Scale)
         {
             const V Q=P+V(0,0,16*K*Scale), T=Q+V(0,0,16*Scale);
             const double R=Radius(16*K)*Scale, S=Radius(16*K+16)*Scale;
-            Town.RoundQuad(Q+A*R,Q+B*R,T+B*S,T+A*S,Stave,A,B);
+            // The stave normal follows the derivative of the bowed profile.
+            auto Normal=[](V D,double Z) {return (D+V(0,0,13.6*(Z-48.)/(48.*48.))).GetSafeNormal();};
+            const double Z=16.*K;
+            Town.RoundQuad(Q+A*R,Q+B*R,T+B*S,T+A*S,Stave,
+                Normal(A,Z),Normal(B,Z),Normal(B,Z+16),Normal(A,Z+16));
             // Unroll each curved stave independently of its shading normals.
             const int I=Town.Points.Num()-4;
             const FVector2D From(J*31+K*16,J*13);
@@ -437,10 +441,10 @@ void FMarketBuilder::Crate(V P)
     for(int S : {-1,1})
     {
         for(int J : {-1,1}) Town.Plank(P+V(36*S,36*J,33),V(8,8,70),Oak);
-        for (int H : {7,56}) Town.Box(P+V(0,0,H),V(79,79,8),Dye(0xb28252));
+        for (int H : {7,56}) Town.RoundedBox(P+V(0,0,H),V(79,79,8),Dye(0xb28252),1.2);
         Town.Beam(P+V(40*S,-30,6),P+V(40*S,30,57),8,Sand*.64f);
     }
-    for(int J=-2;J<=2;++J) Town.Box(P+V(0,15*J,65),V(76,14,6),Dye(0xa47747));
+    for(int J=-2;J<=2;++J) Town.RoundedBox(P+V(0,15*J,65),V(76,14,6),Dye(0xa47747),1.2);
 }
 
 void FMarketBuilder::Cart(V P, double Yaw)
@@ -453,7 +457,7 @@ void FMarketBuilder::Cart(V P, double Yaw)
         Town.Plank(V(89,S*51,51),V(342,11,12),Bronze,FRotator(-5,0,0));
         for(int J=0;J<3;++J)
         {
-            Town.Box(V(0,S*70,77+J*18),V(214,9,16),J%2 ? Bronze:Oak);
+            Town.RoundedBox(V(0,S*70,77+J*18),V(214,9,16),J%2 ? Bronze:Oak,1.2);
             Town.Plank(V(103*S,0,77+J*18),V(8,141,16),Bronze);
         }
         V Hub(-16,S*84,53);
@@ -487,24 +491,24 @@ void FMarketBuilder::Stall(V P, double Yaw, C Canvas, int Ware)
     Town.Beam(V(-123,-183,200),V(-150,-183,187),6,Iron);
     Lantern(V(-150,-183,151),.42,362,24200);
     Town.Plank(V(-64,0,46),V(94,372,92),Bronze);
-    for (int I=-9;I<=9;++I) Town.Box(V(-114,I*19,46),V(6,17,84),Sand*.68f);
-    Town.Box(V(-57,0,94),V(134,388,12),Sand*.73f);
+    for (int I=-9;I<=9;++I) Town.RoundedBox(V(-114,I*19,46),V(6,17,84),Sand*.68f,1.2);
+    Town.RoundedBox(V(-57,0,94),V(134,388,12),Sand*.73f,2.4);
     // A suspended canvas between the two rails, with a scalloped valance.
     for(int I=-4;I<=4;++I)
     {
         const C Stripe=I%2 ? Canvas : (Ware%2 ? Linen*.78f : Canvas*1.27f);
         auto Edge=[I](double T,int Side) {
             return V(-158+268*T,48*I+24*Side,214+81*T-20*FMath::Sin(T*UE_DOUBLE_PI)); };
-        for(int J=0; J<8; ++J)
+        for(int J=0; J<16; ++J)
         {
-            const V A=Edge(J/8.,-1),B=Edge((J+1)/8.,-1),D=Edge((J+1)/8.,1),E=Edge(J/8.,1);
+            const V A=Edge(J/16.,-1),B=Edge((J+1)/16.,-1),D=Edge((J+1)/16.,1),E=Edge(J/16.,1);
             auto Weave=[](double T){return V(-81.+20.*UE_DOUBLE_PI*FMath::Cos(T*UE_DOUBLE_PI),0,268).GetSafeNormal();};
-            const V Left=Weave(J/8.),Right=Weave((J+1)/8.);
+            const V Left=Weave(J/16.),Right=Weave((J+1)/16.);
             Town.RoundQuad(A,B,D,E,Stripe,Left,Right);
             Town.RoundQuad(E,D,B,A,Stripe,-Left,-Right);
         }
-        Town.Box(V(-158,I*48,202),V(6,48,26),Stripe);
-        Town.Gem(V(-158,I*48,188),V(4,25,13),Stripe,7);
+        Town.RoundedBox(V(-158,I*48,202),V(6,48,26),Stripe,1.2);
+        Town.Gem(V(-158,I*48,188),V(4,25,13),Stripe,14);
         Town.Beam(V(-163,I*48-24,193),V(-163,I*48+24,193),3,Gold);
     }
     for(int K=-1;K<=1;++K)

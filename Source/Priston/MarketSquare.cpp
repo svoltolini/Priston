@@ -27,25 +27,55 @@ void FMarketBuilder::Solid(V P, V Size, bool bCamera, bool bWalkable, FName Site
     Box->RegisterComponent();
 }
 
+// Sweep a stone with 4 cm rounded lips around one sixteenth of the basin.
+// Retain a fine mortar joint and flat cut ends between neighbouring stones.
+static void CopingStone(FFacets& Town, double Angle, C Tint)
+{
+    constexpr int Count=12, Steps=6;
+    V Section[Count], Normal[Count];
+    for(int I=0;I<Count;++I)
+    {
+        const int Corner=I/3;
+        Normal[I]=V::ForwardVector.RotateAngleAxis(90.-90.*Corner-45.*(I%3),V::RightVector);
+        Section[I]=V(Corner<2 ? 222.5 : 193.5,0,Corner==0 || Corner==3 ? 74 : 86)+Normal[I]*4;
+    }
+    const V Center(208,0,80);
+    auto Slice=[Angle](int I){return FRotator(0,Angle-11.16+22.32*I/Steps,0).Quaternion();};
+    for(int I=0;I<Steps;++I)
+    {
+        const FQuat A=Slice(I), B=Slice(I+1);
+        for(int J=0;J<Count;++J)
+        {
+            const int K=(J+1)%Count;
+            const V Start=A.RotateVector(Section[J]), End=B.RotateVector(Section[J]);
+            const V Next=A.RotateVector(Section[K]), Far=B.RotateVector(Section[K]);
+            Town.RoundQuad(Start,End,Far,Next,Tint,
+                A.RotateVector(Normal[J]),B.RotateVector(Normal[J]),B.RotateVector(Normal[K]),A.RotateVector(Normal[K]));
+            if(I==0) Town.Face(A.RotateVector(Center),Start,Next,Tint);
+            if(I==Steps-1) Town.Face(B.RotateVector(Center),Far,End,Tint);
+        }
+    }
+}
+
 void FMarketBuilder::Fountain()
 {
     Solid(V(0,0,46),V(424,424,92),false);
-    Town.Ring(V(0,0,0),265,260,13,48,Stone);
-    Town.Ring(V(0,0,13),239,231,17,48,Light);
-    Town.Ring(V(0,0,30),213,216,44,48,Dye(0x898778));
+    Town.Ring(V(0,0,0),265,260,13,96,Stone);
+    Town.Ring(V(0,0,13),239,231,17,96,Light);
+    Town.Ring(V(0,0,30),213,216,44,96,Dye(0x898778));
     // A dark lip below the coping makes the water line readable.
-    Town.Ring(V(0,0,74),208,207,1,48,Dark);
+    Town.Ring(V(0,0,74),208,207,1,96,Dark);
     for (int I=0; I<16; ++I)
     {
         const double A=I*22.5;
         const V Out=V::ForwardVector.RotateAngleAxis(A,V::UpVector);
-        Town.Box(Out*208+V(0,0,80),V(37,81,20),I%2?Stone:Light,FRotator(0,A,0));
-        if (I%2==0) Town.Gem(Out*215+V(0,0,52),V(12),Gold,5);
+        CopingStone(Town,A,I%2?Stone:Light);
+        if (I%2==0) Town.Gem(Out*215+V(0,0,52),V(12),Gold,16);
     }
-    Town.Ring(V(0,0,76),70,48,23,32,Stone);
-    Town.Ring(V(0,0,99),43,33,70,32,Light);
-    Town.Ring(V(0,0,169),42,96,31,36,Stone);
-    Town.Ring(V(0,0,200),100,100,9,36,Light);
+    Town.Ring(V(0,0,76),70,48,23,64,Stone);
+    Town.Ring(V(0,0,99),43,33,70,64,Light);
+    Town.Ring(V(0,0,169),42,96,31,64,Stone);
+    Town.Ring(V(0,0,200),100,100,9,64,Light);
     for(int J=0;J<96;++J)
     {
         const V A=V::ForwardVector.RotateAngleAxis(3.75*J,V::UpVector);
@@ -74,9 +104,9 @@ void FMarketBuilder::Fountain()
             Town.Gem(A*102+V(0,0,206),V(9,9,10),Gold);
         }
     }
-    Town.Ring(V(0,0,212),30,16,51,24,Sand);
-    Town.Ring(V(0,0,263),24,20,10,24,Gold);
-    Glass(EMarketGlow::Fountain).Gem(V(0,0,301),V(25,25,44),Jade,5);
+    Town.Ring(V(0,0,212),30,16,51,64,Sand);
+    Town.Ring(V(0,0,263),24,20,10,64,Gold);
+    Glass(EMarketGlow::Fountain).Gem(V(0,0,301),V(25,25,44),Jade,20);
     LightAt(V(0,0,289),Dye(0x7beaff),803,23200,EMarketGlow::Fountain);
 
 }
@@ -87,11 +117,11 @@ void FMarketBuilder::Bench(V P, double Yaw)
     Solid(V(0,0,42),V(68,208,84),false);
     for (int S:{-1,1})
     {
-        Town.Box(V(0,S*80,21),V(61,20,42),Stone);
-        Town.Box(V(26,S*80,60),V(9,10,80),Dark);
+        Town.RoundedBox(V(0,S*80,21),V(61,20,42),Stone,2.8);
+        Town.RoundedBox(V(26,S*80,60),V(9,10,80),Dark,1.85);
     }
-    for(int I=-1;I<2;++I) Town.Box(V(I*21,0,46),V(19,207,9),Bronze);
-    for(int H:{73,93}) Town.Box(V(20,0,H),V(7,207,17),Oak);
+    for(int I=-1;I<2;++I) Town.RoundedBox(V(I*21,0,46),V(19,207,9),Bronze,1.85);
+    for(int H:{73,93}) Town.RoundedBox(V(20,0,H),V(7,207,17),Oak,1.85);
 }
 
 void FMarketBuilder::Lantern(V P, double Scale, float Radius, float Peak)
@@ -115,7 +145,7 @@ void FMarketBuilder::Lantern(V P, double Scale, float Radius, float Peak)
     Band(29,43,43,6,Brass);
     Band(35,45,22,17,Iron);
     Band(52,22,8,20,Bronze);
-    Town.Gem(At(76),V(8,8,13)*Scale,Gold,6);
+    Town.Gem(At(76),V(8,8,13)*Scale,Gold,12);
     LightAt(P,Dye(0xffae50),Radius,Peak,EMarketGlow::Lantern);
 }
 
@@ -124,10 +154,10 @@ void FMarketBuilder::Lamp(V P)
     Drift(P,121.);
     Frame(P);
     Solid(V(0,0,150),V(41,41,300),false);
-    Town.Ring(V(0,0,0),36,28,23,8,Stone);
-    Town.Ring(V(0,0,23),22,16,41,8,Iron);
-    Town.Ring(V(0,0,64),13,8,185,8,Iron);
-    for (int Z : {23,60,74,218,238}) Town.Ring(V(0,0,Z),Z>100?15:21,Z>100?15:21,5,8,Brass);
+    Town.Ring(V(0,0,0),36,28,23,16,Stone);
+    Town.Ring(V(0,0,23),22,16,41,16,Iron);
+    Town.Ring(V(0,0,64),13,8,185,16,Iron);
+    for (int Z : {23,60,74,218,238}) Town.Ring(V(0,0,Z),Z>100?15:21,Z>100?15:21,5,16,Brass);
     Lantern(V(0,0,289),1,675,55400);
 }
 
@@ -136,28 +166,28 @@ void FMarketBuilder::Torch(V P)
     Drift(P,111.);
     Frame(P);
     Solid(V(0,0,112),V(47,47,224),false);
-    Town.Ring(V(0,0,0),44,40,16,8,Stone);
-    Town.Ring(V(0,0,16),35,24,39,8,Light);
-    Town.Ring(V(0,0,55),28,28,8,8,Iron);
-    Town.Ring(V(0,0,63),15,10,113,10,Oak);
-    for(int Z : {67,80,139,154}) Town.Ring(V(0,0,Z),17,17,6,10,Iron);
+    Town.Ring(V(0,0,0),44,40,16,16,Stone);
+    Town.Ring(V(0,0,16),35,24,39,16,Light);
+    Town.Ring(V(0,0,55),28,28,8,16,Iron);
+    Town.Ring(V(0,0,63),15,10,113,16,Oak);
+    for(int Z : {67,80,139,154}) Town.Ring(V(0,0,Z),17,17,6,16,Iron);
     FireBasket(P);
 }
 
 void FMarketBuilder::FireBasket(V P)
 {
     Frame(P);
-    Town.Ring(V(0,0,160),13,27,23,10,Iron);
-    Town.Ring(V(0,0,182),27,27,5,10,Brass);
+    Town.Ring(V(0,0,160),13,27,23,16,Iron);
+    Town.Ring(V(0,0,182),27,27,5,16,Brass);
     for(int I=0;I<7;++I)
     {
         const V D=V::ForwardVector.RotateAngleAxis(360*I/7.,V::UpVector);
         Town.Beam(D*22+V(0,0,179),D*26+V(0,0,218),5,Iron);
         Town.Gem(D*26+V(0,0,219),V(4,4,9),Brass,5);
         Town.Beam(D*8+V(0,0,180),D*13+V(0,0,222-I%3*4),10,Dark);
-        Town.Ring(V(0,0,187+4*I),20,21,3.8,10,Bronze);
+        Town.Ring(V(0,0,187+4*I),20,21,3.8,16,Bronze);
     }
-    Town.Ring(V(0,0,203),28,28,5,10,Iron);
+    Town.Ring(V(0,0,203),28,28,5,16,Iron);
     LightAt(V(0,0,257),Dye(0xff8c37),581,75200,EMarketGlow::Fire);
 }
 

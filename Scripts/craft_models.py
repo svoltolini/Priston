@@ -15,7 +15,13 @@ lime, oxblood, indigo = 0xd9c8a5, 0x8c4333, 0x394a56
 
 
 def group(label, surface, bevel=0):
-    finish(label, bevel if level==0 else 0)
+    # Keep the rounded reveal on the portal from normal camera distance.
+    # Distant houses retain the inexpensive silhouettes.
+    close = level == 0
+    radius = bevel if close or (level == 1 and label == "Portal and threshold") else 0
+    finish(label, radius)
+    if radius and close and label not in ("Dressed limestone and corner quoins", "Capped chimney pots"):
+        parts[-1].modifiers[0].segments = 2
     parts[-1]["surface"] = surface
 
 
@@ -23,6 +29,16 @@ def unwrap(obj):
     # Each material has a padded quadrant of the packed relief atlas. Project
     # along the longest edge of the solid so grain follows diagonal timbers.
     mesh = obj.data
+    if level < 2:
+        # Shade only across the fillets and turned pieces. Area weighting
+        # keeps broad faces flat all the way to the tangent of a moulding.
+        mesh.shade_smooth()
+        mesh.set_sharp_from_angle(angle=math.radians(56))
+        weight = obj.modifiers.new("Planar faces and soft shoulders", 'WEIGHTED_NORMAL')
+        weight.keep_sharp = True
+        weight.mode = 'FACE_AREA_WITH_ANGLE'
+        bpy.ops.object.modifier_apply(modifier=weight.name)
+        mesh = obj.data
     layer = mesh.uv_layers.new(name="Craft")
     kind = obj["surface"]
     offset = Vector((.25+.5*(kind % 2), .75-.5*(kind//2)))
@@ -99,7 +115,7 @@ def tile_roof(x,y,z,span,depth,rise,tint,across=False):
     for i in range(caps):
         step=2*depth/caps
         a=-depth+i*step
-        rod(point(0,a,rise+1),point(0,a+step+1,rise+1),15,tint,10)
+        rod(point(0,a,rise+1),point(0,a+step+1,rise+1),15,tint,18 if not level else 10)
     group("Overlapping roof tiles",CLAY)
 
 
@@ -124,19 +140,30 @@ def masonry():
         for j in (-1,1):
             for i in range(9):
                 box(s*316,j*257,15+i*31,54 if i%2 else 39,39 if i%2 else 54,29,sandstone)
-    group("Dressed limestone and corner quoins",STONE,1.24)
+    group("Dressed limestone and corner quoins",STONE,1.75)
 
 
 def doorcase():
     for side in (-1,1):
         for i in range(6):
             box(side*77,-288,13+26*i,24,32,25,sandstone)
-    arch(0,-304,156,65,24,15,sandstone)
+    # Keep the fifteen dressed stones, but follow the curve within each one.
+    slices=(3,2,1)[level]
+    for j in range(15):
+        angles=[pi*(j+.014+.972*i/slices)/15 for i in range(slices+1)]
+        rim=96 if j==7 else 89
+        arc=[(rim*cos(t),156+rim*sin(t)) for t in angles]
+        arc.extend((65*cos(t),156+65*sin(t)) for t in reversed(angles))
+        slab(arc,-310 if j==7 else -304,37,chalk if j==7 else sandstone)
     box(0,-309,6,197,72,12,stone)
-    group("Portal and threshold",STONE,1.4)
+    group("Portal and threshold",STONE,2.15)
     for j in range(-5,6):
-        h=157+math.sqrt(65**2-(j*11.6)**2)
-        box(j*11.6,-283,h/2,11,12,h,endgrain)
+        x=j*11.6
+        board=[(x-5.5,0),(x+5.5,0)]
+        for i in range(slices+1):
+            edge=x+5.5-11*i/slices
+            board.append((edge,157+math.sqrt(65**2-edge**2)))
+        slab(board,-289,12,endgrain)
     for s in (-1,1):
         for z in (40,139):
             box(s*40,-291,z,46,6,7,iron)
@@ -144,11 +171,22 @@ def doorcase():
         box(s*61,-291,77,4,5,153,soot)
     box(0,-292,152,122,5,6,iron)
     box(0,-291,78,4,6,148,walnut)
-    for i in range(12):
-        def arc(t):
-            return (24+8*cos(t*pi/6),-299,93+8*sin(t*pi/6))
-        rod(arc(i),arc(i+1),1.6,gold,5)
-    group("Planked door and ironwork",WOOD)
+    group("Planked door and ironwork",WOOD,.72)
+    count=(32,16,10)[level]
+    sides=8 if level==0 else 5
+    loop=[]
+    for i in range(count):
+        t=2*pi*i/count
+        for k in range(sides):
+            u=2*pi*k/sides
+            r=8+1.6*cos(u)
+            loop.append((24+r*cos(t),-299+1.6*sin(u),93+r*sin(t)))
+    def idx(i,k):
+        return i%count*sides+k%sides
+    solid(loop,[(idx(i,k),idx(i,k+1),idx(i+1,k+1),idx(i+1,k))
+                for i in range(count) for k in range(sides)],gold)
+    rod((24,-289,101),(24,-301,101),3.3,gold,12)
+    group("Cast ring pull",WOOD)
 
 
 def casement(x,y,z,paint,shutters=True):
@@ -178,9 +216,10 @@ def chimney(x,y,base):
             box(x+s*23,y,base+10+20*j,44,81,19,rng.choice((stone,0x8d5340,0x915640)))
     box(x,y,base+282,110,101,14,stone)
     for s in (-1,1):
-        lathe(x+s*24,y,base+287,17,15,44,10,oxblood)
-        lathe(x+s*24,y,base+328,19,19,11,10,oxblood)
-        lathe(x+s*24,y,base+338,13,13,2,10,soot)
+        sides=20 if not level else 10
+        lathe(x+s*24,y,base+287,17,15,44,sides,oxblood)
+        lathe(x+s*24,y,base+328,19,19,11,sides,oxblood)
+        lathe(x+s*24,y,base+338,13,13,2,sides,soot)
     group("Capped chimney pots",STONE,.72)
 
 
@@ -191,7 +230,7 @@ def dormer(x,y,z,tint,paint):
     for s in (-1,1):
         box(x+79*s,y-7,z+88,13,19,176,walnut)
         brace((x+79*s,y-9,z+174),(x,y-9,z+261),12)
-    group("Dormer window",WOOD)
+    group("Dormer window",WOOD,.8)
     tile_roof(x,y+88,z+155,106,127,119,tint)
 
 
@@ -209,7 +248,7 @@ def balcony():
         lathe(s*236,-436,400,14,2,26,6,trim)
     for z in (302,323,380):
         box(0,-437,z,503,16,14,endgrain)
-    group("Cantilevered oak gallery",WOOD,.7)
+    group("Cantilevered oak gallery",WOOD,1.4)
 
 
 def counting_house(h):
@@ -308,14 +347,14 @@ def house(style):
                 brace((0,y,h+pitch),(s*331,y,h-5),22)
                 brace((s*295,y,h+22),(0,y,h+pitch*.49),13)
                 box(s*136,y,h+.27*pitch,16,23,pitch*.54,walnut)
-    group("Timber frame and pegged joints",WOOD,.82)
+    group("Timber frame and pegged joints",WOOD,1.42)
     if style!=1:
         for y in (-315,275):
             box(0,y,h+pitch/2,17,27,pitch,walnut)
             box(0,y,h+pitch*.46,361,23,16,walnut)
         if style!=3:
             casement(0,-332,h+83,paint,False)
-        group("Attic window",WOOD)
+        group("Attic window",WOOD,.8)
     for s in (-1,1):
         casement(s*207,-282,148,paint)
         # Side casements use the same recessed joinery rotated onto each return.
@@ -333,7 +372,7 @@ def house(style):
             for i in range(start,len(verts)):
                 a,b,c=verts[i]
                 verts[i]=(-a,-b,c)
-    group("Leaded lights and shutters",WOOD)
+    group("Leaded lights and shutters",WOOD,.86)
     if style==0:
         balcony()
     elif style==1:
@@ -404,7 +443,7 @@ def sun_bell():
     for i in range(12):
         a=2*pi*i/12
         rod((34*cos(a),-391,821+34*sin(a)),(61*cos(a),-391,821+61*sin(a)),4,cream,5)
-    group("Painted gallery and sundial",WOOD)
+    group("Painted gallery and sundial",WOOD,.65)
     for side in (-1,1):
         box(61*side,-159,1052,19,100,190,walnut)
         box(61*side,-159,1114,26,116,14,trim)
@@ -471,6 +510,7 @@ for index, base in enumerate(buildings):
             house(index if index<3 else index-1)
         name = base if not level else base+"_LOD"+str(level)
         export_model(name, unwrap, editable=level==0)
+        print(name, sum(len(o.data.loop_triangles) for o in parts), "triangles", flush=True)
         for obj in parts:
             bpy.data.objects.remove(obj, do_unlink=True)
         parts.clear()

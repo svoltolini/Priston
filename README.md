@@ -51,11 +51,11 @@ Try **Medium** first if turning the camera feels uneven. The percentages apply t
 | Escape while walking | Cancel the route |
 | Command + Q | Quit |
 
-### See the Alpine changes
+### Explore Sunwell
 
 Choose **Walk to lake** and turn towards [the silver firs](Docs/Views/AlpineLake.jpg) on the opposite bank. For a closer look at the materials, visit [the barrel rack](Docs/Views/Cooper.jpg) beside the door of the Sun & Bell and the [weathered houses](Docs/Views/Gallery.jpg) on the Upper River. The mountains, plaster and paving all respond to the same calendar. The player and guide are still temporary figures.
 
-The proposed [next art pass](Docs/ART_DIRECTION.md) starts at the inn and follows the street to the water.
+Look along the [curved fountain stones](Docs/Views/Coping.jpg), then walk to the [Sun & Bell](Docs/Views/SunBell.jpg) to see the rounded arch and ironwork. The [art guide](Docs/ART_DIRECTION.md) follows this route to the water.
 
 ### Meet the neighbours
 

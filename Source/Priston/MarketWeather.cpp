@@ -279,7 +279,7 @@ void AMarketSquare::UpdateBunting()
         {
             const V A=MarketRoutes::Bunting(Side,I/14.);
             const V B=MarketRoutes::Bunting(Side,(I+1)/14.);
-            Standard(7,[&](double U,double T)
+            Standard(10,[&](double U,double T)
             {
                 const double Sway=Wind*T*(.49+.22*FMath::Sin(4.3*WeatherTime-.67*I-2*T+Side)
                     +.12*FMath::Sin(6.9*WeatherTime+T*4+U));

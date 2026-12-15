@@ -26,10 +26,39 @@
 #include "NavigationSystem.h"
 
 #if !UE_BUILD_SHIPPING
+#include "Facets.h"
 #include "NavMesh/RecastNavMesh.h"
 
 namespace
 {
+bool CheckRoundOvers()
+{
+    for(double Radius : {1.,4.})
+    {
+        const FVector Size(28,87,17);
+        const FRotator Rotation(11,81,26);
+        MarketArt::FFacets Part;
+        Part.RoundedBox(FVector::ZeroVector,Size,FLinearColor::White,Radius,Rotation);
+        const int Count=Part.Points.Num();
+        if(Count!=(Radius==1. ? 24 : 48) || Part.Indices.Num()!=(2*Count-4)*3) return false;
+        FBox Bounds(ForceInit);
+        for(int K=0;K<Count;++K)
+        {
+            if(!Part.Normals[K].IsUnit()) return false;
+            Bounds+=Rotation.UnrotateVector(Part.Points[K]);
+        }
+        if(!Bounds.GetSize().Equals(Size,.001)) return false;
+        // The exterior must be front-facing, including all mirrored corners.
+        for(int I=0;I<Part.Indices.Num();I+=3)
+        {
+            const int A=Part.Indices[I], B=Part.Indices[I+1], D=Part.Indices[I+2];
+            const FVector Cross=(Part.Points[B]-Part.Points[A])^(Part.Points[D]-Part.Points[A]);
+            if((Cross|Part.Points[A])>=0. || (Cross|Part.Normals[A])>=0.) return false;
+        }
+    }
+    return true;
+}
+
 // Flood only traversable polygons connected to the actual player start.
 // Area is in cm². The old 119 m square included water and buildings, so
 // four times its entire footprint gives a conservative walkable target.
@@ -430,8 +459,26 @@ void AMarketController::AdvanceTour(float Dt)
             {TEXT("Summits"),{4761,7880,481},{8500,21000,1890},62},
             {TEXT("Shore"),{-334,5840,530},{2160,11900,620},65},
             {TEXT("Grain"),{3012,-10449,110},{3420,-10153,66},52},
-            {TEXT("Landing"),{6130,13500,910},{8785,8312,430},65}
+            {TEXT("Landing"),{6130,13500,910},{8785,8312,430},65},
+            {TEXT("BellLane"),{1848,-1378,417},{667,-2410,476},83},
+            {TEXT("InnDoor"),{1463,-1835,137},{1270,-2400,164},77},
+            {TEXT("Carving"),{1486,-2038,132},{1331,-2400,138},55},
+            {TEXT("Casks"),{1080,-1855,135},{1165,-2325,102},56},
+            {TEXT("BellGable"),{1789,-1229,511},{1260,-2590,601},90},
+            {TEXT("Workshops"),{-851,-1637,525},{-129,-2520,479},86},
+            {TEXT("LaneWalk"),{-1212,-1996,163},{228,-2110,166},74},
+            {TEXT("Jetty"),{555,-1987,145},{267,-2342,276},80},
+            {TEXT("AtTheCut"),{1830,-1940,167},{1102,-2450,260},79},
+            {TEXT("FromTheQuay"),{2487,-1491,582},{1043,-2390,485},77},
+            {TEXT("BellRoofs"),{1072,-760,1751},{545,-2425,234},76},
+            {TEXT("AlongTheStalls"),{1517,-2026,163},{275,-2028,209},75},
+            {TEXT("Coping"),{335,-181,147},{143,16,86},66},
+            {TEXT("Parapet"),{2255,-152,126},{2599,-227,92},68},
+            {TEXT("Awning"),{544,-1123,161},{224,-1760,163},64},
+            {TEXT("Traveller"),{-320,44,106},{-555,-136,95},70},
+            {TEXT("Satchel"),{-845,-309,122},{-555,-136,101},68}
         };
+        const bool bLane=FParse::Param(FCommandLine::Get(),TEXT("LaneViews"));
         const bool bAlpine=FParse::Param(FCommandLine::Get(),TEXT("AlpineViews"));
         const bool bCourt=FParse::Param(FCommandLine::Get(),TEXT("CourtViews"));
         const bool bDetail=FParse::Param(FCommandLine::Get(),TEXT("DetailViews"));
@@ -439,9 +486,9 @@ void AMarketController::AdvanceTour(float Dt)
         const bool bCivic=FParse::Param(FCommandLine::Get(),TEXT("CivicViews"));
         const bool bGate=FParse::Param(FCommandLine::Get(),TEXT("GateViews"));
         const bool bLake=FParse::Param(FCommandLine::Get(),TEXT("LakeViews"));
-        if (TownView==0 && (bAlpine || bCourt || bDetail || bCollege || bCivic || bGate || bLake))
+        if (TownView==0 && (bLane || bAlpine || bCourt || bDetail || bCollege || bCivic || bGate || bLake))
         {
-            const TCHAR* First=bAlpine ? TEXT("Cellar") : bCourt ? TEXT("StarwaterCourt") : bDetail ? TEXT("SunBell") : bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
+            const TCHAR* First=bLane ? TEXT("BellLane") : bAlpine ? TEXT("Cellar") : bCourt ? TEXT("StarwaterCourt") : bDetail ? TEXT("SunBell") : bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
             while(TownView<UE_ARRAY_COUNT(Views) && FCString::Strcmp(Views[TownView].Name,First)!=0)
                 ++TownView;
         }
@@ -453,6 +500,7 @@ void AMarketController::AdvanceTour(float Dt)
         }
         else if (TownView > 0 && Elapsed < 1.6f) return;
         if (TownView == UE_ARRAY_COUNT(Views) ||
+                 (!bLane && FCString::Strcmp(Views[TownView].Name,TEXT("BellLane"))==0) ||
                  (!bAlpine && FCString::Strcmp(Views[TownView].Name,TEXT("Cellar"))==0) ||
                  (bDetail && !bCourt && FCString::Strcmp(Views[TownView].Name,TEXT("StarwaterCourt"))==0) ||
                  (bLake && !bGate && !bCivic && FCString::Strcmp(Views[TownView].Name,TEXT("GateFront"))==0) ||
@@ -560,6 +608,7 @@ void AMarketController::AdvanceTour(float Dt)
             // Measure the complete connected surface, never a partial build.
             if (Elapsed < 4 || UNavigationSystemV1::IsNavigationBeingBuiltOrLocked(GetWorld())) break;
             if(!PristonGraphics::Matches(Graphics)) { Fail(TEXT("initial graphics preset")); return; }
+            if(!CheckRoundOvers()) { Fail(TEXT("rounded edges, normals or bounds")); return; }
             if (!Guide()) { Fail(TEXT("missing guide")); return; }
             if(FParse::Param(FCommandLine::Get(),TEXT("SoundCheck")) && !FSunwellSound::Check())
                 { Fail(TEXT("sound zones or waveform levels")); return; }
