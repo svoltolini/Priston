@@ -463,13 +463,15 @@ void FMarketBuilder::Build()
     Stall(V(-460,-1730,0),-104,Dye(0x9b603b),3);
     Stall(V(1080,1640,0),73,Dye(0xb57e34),3);
     Stall(V(-704,1610,0),106,Dye(0x8b4351),1);
-    Cart(V(-1620,1020,0),48);
+    Starwater();
     Cart(V(3490,-1334,0),-73);
     for(int S : {-1,1})
     {
         Tree(V(1368,S*987,0),1.21f);
         Tree(V(-1038,S*1283,0),1.39f);
-        Tree(V(-2140,S*810,0),.97f);
+        // Leave an unobstructed view of the carved seal on the market side.
+        if(S>0) Tree(V(-2260,694,0),.72f);
+        else Tree(V(-2140,-810,0),.97f);
         Tree(V(3374,S*856,0),1.13f);
         Bench(V(1172,S*803,0), S*26.);
         Bench(V(-838,S*1128,0), S*128.);

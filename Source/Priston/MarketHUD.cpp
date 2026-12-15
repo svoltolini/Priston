@@ -1,5 +1,8 @@
 #include "MarketPlay.h"
 #include "MarketRoutes.h"
+#include "MarketPortal.h"
+#include "MarketSquare.h"
+#include "EngineUtils.h"
 #include "MarketPlaces.h"
 #include "CivicSquare.h"
 #include "TownFigure.h"
@@ -92,6 +95,7 @@ void AMarketHUD::DrawHUD()
 
     // A mouse destination uses the ordinary walking path. Re-clicking
     // the ground or pressing Escape cancels the trip at any point.
+    PortalBounds.Init();
     HallBounds.Init();
     RouteBounds.Init();
     BankBounds.Init();
@@ -119,9 +123,10 @@ void AMarketHUD::DrawHUD()
             if(!bCivic) Link(Margin+88*S,BankBounds,TEXT("Walk to bank"));
             if(!bCollege) Link(Margin+(bCivic?88:122)*S,CampusBounds,TEXT("Walk to university"));
             const int Door=MarketPlaces::Nearby(Place);
-            if(Door || Place.Size2D()<4800)
-                Link(Margin+(bCivic||bCollege?122:156)*S,HallBounds,
-                    Door ? MarketPlaces::Prompt(Door) : TEXT("Walk to tavern"));
+            const bool ShowInn=Door || Place.Size2D()<4800;
+            const float Top=Margin+(bCivic||bCollege?122:156)*S;
+            if(ShowInn) Link(Top,HallBounds,Door ? MarketPlaces::Prompt(Door) : TEXT("Walk to tavern"));
+            if(!MarketPortal::Near(Place)) Link(Top+(ShowInn?34*S:0),PortalBounds,TEXT("Walk to portal"));
         }
     }
     NameBounds.Init();
@@ -141,9 +146,25 @@ void AMarketHUD::DrawHUD()
                 Diamond(Tag.X,Tag.Y+7*S,4*S);
             }
         }
-        if (GetWorld()->GetTimeSeconds()<18)
+        if(Controller->MusicNotice()>GetWorld()->GetTimeSeconds())
         {
-            const FString Hint=TEXT("Click to move     /     A D to orbit     /     W S to tilt     /     Scroll to zoom     /     N time     /     F season     /     R rain or snow");
+            TActorIterator<AMarketSquare> Town(GetWorld());
+            DrawRect(Ink,W*.5f-95*S,H-67*S,190*S,38*S);
+            Label(Town && Town->MusicEnabled() ? TEXT("City music on") : TEXT("City music off"),W*.5f,H-59*S,1.f,Gold);
+        }
+        else if(!Room && MarketPortal::Near(Place))
+        {
+            const float X=W*.5f;
+            DrawRect(Ink,X-167*S,Margin,334*S,70*S);
+            DrawRect(Gold,X-167*S,Margin,334*S,1.5f*S);
+            Diamond(X-125*S,Margin+23*S,7*S);
+            Diamond(X+125*S,Margin+23*S,7*S);
+            Label(TEXT("STARWATER PORTAL"),X,Margin+11*S,1.15f,Gold);
+            Label(TEXT("No other cities are linked yet."),X,Margin+40*S,1.f,Ivory);
+        }
+        else if (GetWorld()->GetTimeSeconds()<18)
+        {
+            const FString Hint=TEXT("Click to move     /     A D to orbit     /     W S to tilt     /     Scroll to zoom     /     N time     /     F season     /     R rain or snow     /     M music");
             float Bar=Width(Hint,1.f)+44*S;
             DrawRect(Ink,(W-Bar)/2,H-60*S,Bar,36*S);
             Label(Hint,W*.5f,H-51*S,1.f,Ivory);

@@ -50,8 +50,9 @@ void AMarketSquare::MixAmbience()
     const auto* PC=GetWorld()->GetFirstPlayerController();
     const auto* Player=PC ? Cast<ATraveler>(PC->GetPawn()):nullptr;
     const FVector Place=Player ? Player->GetActorLocation() : FVector::ZeroVector;
-    const FSunwellMix Mix=FSunwellMix::At(GetActorTransform().InverseTransformPosition(Place),
+    FSunwellMix Mix=FSunwellMix::At(GetActorTransform().InverseTransformPosition(Place),
         Player ? Player->Heading():0,*Calendar,RainVolume,TwilightLights.Fire,ActiveRoom,InsidePottery(Place));
+    Mix.SetMusicLevel(bMusicEnabled ? MusicVolume : 0.f);
     const int Frames=Block*FMath::DivideAndRoundUp(Missing,4*Block);
     Samples.SetNumUninitialized(2*Frames,EAllowShrinking::No);
     Soundscape->Render(Mix,Samples.GetData(),Frames);

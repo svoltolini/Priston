@@ -4,7 +4,7 @@ import unreal as ue
 import sys
 
 sys.path.insert(0, str(Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())) / "Scripts"))
-from weather_art import Surface, cobbles, weather_materials, winter_paint
+from weather_art import Surface, cobbles, weather_materials, winter_paint, starwater
 
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
@@ -211,7 +211,7 @@ def landmarks():
     timber = craft_material()
     leaves = craft_material(True)
     weather = weather_materials(create, craft_texture, timber, leaves)
-    return dict(**weather, **waterside(), sun_gate=landmark_mesh("SM_SunGate", 1312, 1235),
+    return dict(**weather, **waterside(), portal_paint=starwater(create, craft_texture), sun_gate=landmark_mesh("SM_SunGate", 1312, 1235),
                 cathedral=landmark_mesh("SM_Cathedral", 1916, 2182),
                 craft_paint=timber, leaf_paint=leaves,
                 guildhall=landmark_mesh("SM_Guildhall", 788, 1051, True),
@@ -292,7 +292,10 @@ def build():
     ue.log("PRISTON_MARKET_SAVED")
 
 
-if "-MarketRefine" in ue.SystemLibrary.get_command_line():
+if "-MarketPortal" in ue.SystemLibrary.get_command_line():
+    blueprint("BP_Sunwell", ue.MarketSquare, portal_paint=starwater(create, craft_texture, True))
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-MarketRefine" in ue.SystemLibrary.get_command_line():
     material()
     weather_materials(create, craft_texture, craft_material(), craft_material(True))
     blueprint("BP_Sunwell", ue.MarketSquare, **waterside())

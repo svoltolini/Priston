@@ -28,6 +28,7 @@ public:
     virtual void BeginPlay() override;
     virtual void PlayerTick(float DeltaSeconds) override;
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+    double MusicNotice() const { return MusicNoticeUntil; }
     int Hall() const { return Room; }
     ATownGuide* Guide() const { return LocalGuide.Get(); }
     bool InDialogue() const { return bTalking && LocalGuide.IsValid(); }
@@ -52,6 +53,9 @@ private:
     void SetOrbit(bool bActive) { bOrbit = bActive; }
     void Wheel(const FInputActionValue& Value);
     void Cancel();
+    void ToggleMusic();
+    double MusicNoticeUntil=0;
+    bool bFramePortal=false;
     void PreviewLighting();
     void PreviewRain();
     void PreviewSeason();
@@ -88,11 +92,14 @@ public:
     FVector2D CollegeCenter() const { return CampusBounds.GetCenter(); }
     bool OverBank(FVector2D Cursor) const { return BankBounds.bIsValid && BankBounds.IsInside(Cursor); }
     FVector2D BankCenter() const { return BankBounds.GetCenter(); }
+    bool OverPortal(FVector2D Cursor) const { return PortalBounds.bIsValid && PortalBounds.IsInside(Cursor); }
+    FVector2D PortalCenter() const { return PortalBounds.GetCenter(); }
     bool OverHall(FVector2D Cursor) const { return HallBounds.bIsValid && HallBounds.IsInside(Cursor); }
     FVector2D HallCenter() const { return HallBounds.GetCenter(); }
     FVector RouteTarget() const { return Destination; }
     FVector2D CloseCenter() const { return (CloseMin+CloseMax)*.5; }
 private:
+    FBox2D PortalBounds = FBox2D(ForceInit);
     FBox2D HallBounds = FBox2D(ForceInit);
     FBox2D CampusBounds = FBox2D(ForceInit);
     FBox2D BankBounds = FBox2D(ForceInit);

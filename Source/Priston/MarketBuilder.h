@@ -48,6 +48,7 @@ struct FMarketBuilder
     void Build();
     void Interiors();
     UProceduralMeshComponent* Flush(UMaterialInterface* Surface=nullptr, const TArray<FVector2D>* UV=nullptr);
+    void Starwater();
     void Paving();
     void Fountain();
     void Lantern(V P, double Scale, float Radius, float Peak);

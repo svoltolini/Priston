@@ -6,6 +6,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Engine/GameInstance.h"
 #include "MarketRoutes.h"
+#include "MarketPortal.h"
 #include "CivicSquare.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/PointLightComponent.h"
@@ -649,7 +650,7 @@ void AMarketController::AdvanceTour(float Dt)
                 if (!Crossing || Crossing->IsPartial() || Crossing->PathPoints.Num()<2 || Crossing->GetPathLength()>1790)
                     { Fail(TEXT("bridge crossing")); return; }
             }
-            for (const FVector& Goal : {AMarketSquare::PotteryOrigin(),FVector(0,-3550,0),
+            for (const FVector& Goal : {AMarketSquare::PotteryOrigin(),MarketPortal::Landing(),FVector(0,-3550,0),
                 FVector(-5030,0,0),FVector(3500,0,0),FVector(3250,-3600,0),FVector(3250,3600,0)})
             {
                 const auto* LanePath = UNavigationSystemV1::FindPathToLocationSynchronously(
@@ -787,6 +788,20 @@ void AMarketController::AdvanceTour(float Dt)
                 Player->Orbit(90-Player->Heading(),-52-Player->Tilt());
                 Player->Zoom(4);
                 Next();
+                break;
+            }
+            if(FParse::Param(FCommandLine::Get(),TEXT("PortalWalk")))
+            {
+                if(Elapsed<.4f) break;
+                const auto* UI=CastChecked<AMarketHUD>(GetHUD());
+                if(!UI->OverPortal(UI->PortalCenter())) { Fail(TEXT("portal link")); return; }
+                // Reproduce the default heading, facing away from the seal.
+                Player->Orbit(6-Player->Heading(),-37-Player->Tilt());
+                TestCursor=UI->PortalCenter();
+                Key(EKeys::LeftMouseButton,IE_Pressed);
+                Key(EKeys::M,IE_Pressed);
+                Stage=30;
+                Elapsed=0;
                 break;
             }
             if (FParse::Param(FCommandLine::Get(),TEXT("CollegeWalk")))
@@ -929,6 +944,80 @@ void AMarketController::AdvanceTour(float Dt)
             TestCursor=CastChecked<AMarketHUD>(GetHUD())->RouteCenter();
             Key(EKeys::LeftMouseButton,IE_Pressed);
             Next();
+            break;
+        case 30:
+        {
+            if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if(IsInputKeyDown(EKeys::M)) Key(EKeys::M,IE_Released);
+            if(Elapsed<.45f) break;
+            TActorIterator<AMarketSquare> Town(GetWorld());
+            if(!Town || !Town->PortalPaint || Town->MusicEnabled() || Path.IsEmpty())
+                { Fail(TEXT("music mute, portal material or route")); return; }
+            Key(EKeys::M,IE_Pressed);
+            Next();
+            break;
+        }
+        case 31:
+        {
+            if(IsInputKeyDown(EKeys::M)) Key(EKeys::M,IE_Released);
+            if(!Path.IsEmpty() || Elapsed<1.f || Player->GetVelocity().Size2D()>2) break;
+            TActorIterator<AMarketSquare> Town(GetWorld());
+            if(!Town || !Town->MusicEnabled() || !MarketPortal::Near(Here) || Room ||
+               FMath::Abs(Player->Heading()-MarketPortal::Yaw)>3 ||
+               FVector::Dist2D(Here,MarketPortal::Landing())>58)
+                { Fail(TEXT("music or portal landing")); return; }
+            if(bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketPortalApproach.png"),true,false);
+            UE_LOG(LogTemp,Display,TEXT("PristonTour portal reached and music off/on passed"));
+            Next();
+            break;
+        }
+        case 32:
+        {
+            if(Elapsed<.55f) break;
+            const FVector Eye=MarketPortal::Local(-1245,-218,395);
+            const FVector Focus=MarketPortal::Local(0,0,280);
+            auto* Camera=GetWorld()->SpawnActor<ACameraActor>(Eye,(Focus-Eye).Rotation());
+            Camera->GetCameraComponent()->SetFieldOfView(61);
+            GetHUD()->bShowHUD=false;
+            SetViewTarget(Camera);
+            Next();
+            break;
+        }
+        case 33:
+            if(Elapsed<1.1f) break;
+            if(bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketStarwater.png"),true,false);
+            Next();
+            break;
+        case 34:
+        {
+            if(Elapsed<1.6f) break;
+            if(bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketStarwaterLater.png"),true,false);
+            FHitResult Seal;
+            const FVector A=MarketPortal::Local(-455,0,265),B=MarketPortal::Local(235,0,265);
+            if(!GetWorld()->LineTraceSingleByChannel(Seal,A,B,ECC_Visibility) ||
+               !Seal.GetComponent() || !Seal.GetComponent()->ComponentHasTag(MarketPortal::Tag) ||
+               !GetWorld()->LineTraceTestByChannel(A,B,ECC_Pawn))
+                { Fail(TEXT("sealed portal collision or tag")); return; }
+            GoTo(MarketPortal::Local(-712,0,0),false);
+            Next();
+            break;
+        }
+        case 35:
+            if(Elapsed<1.2f || !Path.IsEmpty()) break;
+            if(MarketPortal::Near(Here)) { Fail(TEXT("leave portal")); return; }
+            ClickWorld(MarketPortal::Local(0,0,276));
+            Next();
+            break;
+        case 36:
+            if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if(Elapsed<1.1f || !Path.IsEmpty()) break;
+            if(Room || FVector::Dist2D(Here,MarketPortal::Landing())>58)
+                { Fail(TEXT("click on portal")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour sealed portal click returned to landing"));
+            GetHUD()->bShowHUD=true;
+            SetViewTarget(Player);
+            Stage=15;
+            Elapsed=0;
             break;
         case 29:
             if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);

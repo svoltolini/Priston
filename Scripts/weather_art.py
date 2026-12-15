@@ -439,3 +439,57 @@ return max(.17,Grain.x-Weather.y*(.21+.29*step(.5,Coord.y)*step(.5,Coord.x)));
 """)
         house.finish()
     return mats
+
+
+def starwater(create, texture, refresh=False):
+    """The sealed waystone. UVs are signed distance from the centre in radii."""
+    mat = create("/Game/Art", "M_Starwater", ue.Material, ue.MaterialFactoryNew())
+    if edit.get_num_material_expressions(mat) and not refresh:
+        return mat
+    edit.delete_all_material_expressions(mat)
+    mat.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("blend_mode", ue.BlendMode.BLEND_TRANSLUCENT)
+    g = Surface(mat, texture("T_Current"))
+    g.output("EMISSIVE_COLOR", 3, "Coord Seconds LightState Atlas", """
+// A drifting sky seen through a whirlpool. Rotate the sampling plane in
+// Cartesian space to keep the field continuous across the angular seam.
+float2 p=Coord;
+float r=length(p);
+float t=Seconds;
+float phase=2.7*r-.24*t+.24*sin(4*r-.37*t);
+float2 d=float2(cos(phase),sin(phase));
+float2 q=float2(dot(d,p),dot(float2(-d.y,d.x),p));
+float4 mist=Texture2DSample(Atlas,AtlasSampler,q*.34+t*float2(.014,-.022));
+float4 curl=Texture2DSample(Atlas,AtlasSampler,q.yx*.79+(mist.rg-.5)*.11-.018*t);
+float foam=saturate(.35*mist.b+.27*curl.a+.48*mist.a);
+float a=atan2(p.y,p.x+.00001);
+float tide=sin(a*3.+10.*r-.91*t+mist.a*1.9);
+float silk=.5+.5*cos(23.*r+3.*a-.53*t+2.*curl.a+tide);
+float veil=smoothstep(.10,.94,r)*(.13+foam*.57+.35*tide)*(.34+silk*.66);
+float3 sky=lerp(float3(300,730,2850),float3(1800,5810,12300),foam);
+sky+=float3(1200,23800,25300)*veil;
+float rift=r+.016*tide+.021*(curl.a-.5);
+float lip=exp(-42.*abs(rift-.965))+.36*exp(-18.*abs(rift-.936));
+sky+=float3(16000,85000,92000)*lip;
+float2 field=q*13.+float2(1.17,.07*t);
+float2 id=floor(field);
+float h=frac(52.982*frac(dot(id,float2(.06711,.00583))));
+float2 dotPos=frac(field)-.5+.27*sin(float2(31.,84.)*h);
+float glint=exp(-470.*dot(dotPos,dotPos))*(.5+.5*sin(1.8*t+h*41.))*step(.72,h);
+sky+=float3(102000,131000,143000)*glint;
+// The town compass floats at the centre. Eight long points, a gilt halo
+// and a slowly revolving outer dial surround a still pool of dark blue.
+float star=.072+.17*pow(abs(cos(4.*a)),8.)*(.67+.33*cos(4.*a));
+float emblem=1.-smoothstep(star-.008,star+.008,r);
+float dial=smoothstep(.88,.989,cos(48.*a+t*.69))*smoothstep(.53,.54,r)*(1.-smoothstep(.565,.57,r));
+float haloRing=exp(-340.*abs(r-.32))+exp(-260.*abs(r-.58));
+sky+=float3(82400,47000,14200)*(emblem+haloRing*.57+dial*.75)*(.84+.14*cos(t*1.2));
+return sky*lerp(.54,1.16,LightState.x);
+""")
+    g.output("OPACITY", 1, "Coord", """
+float r=length(Coord);
+return (.945+.05*smoothstep(.65,1.,r))*(1.-smoothstep(1.,1.04,r));
+""")
+    g.finish()
+    return mat

@@ -75,6 +75,8 @@ public:
     TObjectPtr<UMaterialInterface> LeafPaint;
     UPROPERTY(EditDefaultsOnly, Category="Town|Weather")
     TObjectPtr<UMaterialInterface> RiverPaint;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Portal")
+    TObjectPtr<UMaterialInterface> PortalPaint;
     UPROPERTY(EditDefaultsOnly, Category="Town|Weather")
     TObjectPtr<UMaterialInterface> SprayPaint;
     UPROPERTY(EditDefaultsOnly, Category="Town|Weather")
@@ -99,6 +101,10 @@ public:
     }
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town", meta=(ClampMin="0",ClampMax="1"))
     float AmbienceVolume = .38f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Sound", meta=(ClampMin="0",ClampMax="1"))
+    float MusicVolume = .48f;
+    bool MusicEnabled() const { return bMusicEnabled; }
+    void ToggleMusic() { bMusicEnabled=!bMusicEnabled; }
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0",ClampMax="24"))
     float StartingHour = 15.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0.5"))
@@ -159,6 +165,7 @@ private:
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Showers;
     TSharedPtr<class FSunwellSound> Soundscape;
     int64 FramesQueued=0;
+    bool bMusicEnabled=true;
     int LastChime=INDEX_NONE;
     float ChimeTime=-45;
     UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UProceduralMeshComponent>> Halls;

@@ -12,6 +12,8 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | --- | --- |
 | Click the paving | Follow a route around obstacles |
 | Click either door of Sun Gate | Approach the gate and cross to the opposite side |
+| Click Walk to portal or the portal itself | Approach Starwater in the market |
+| M | Fade the city music out or back in |
 | Click Walk to university | Follow the road to the reading court across town |
 | Click Walk to tavern near the market | Find the Sun & Bell |
 | Click Enter when you reach the door | Explore the bank, university library or tavern |
@@ -29,6 +31,16 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | Click Mira or her name | Approach her and open the conversation |
 | Close or Escape | Dismiss dialogue or cancel a route |
 | Command + Q | Quit |
+
+### Find the Starwater Portal
+
+Choose **Walk to portal** under the clock. A ring of limestone and bronze frames a pool of moving stars, just off the road towards Sun Gate. The camera turns to face the portal as you arrive. You can take over by orbiting at any time. Clicking the seal directly also walks you there and keeps your current camera angle. The portal has no linked cities yet. You can walk around it without leaving Sunwell.
+
+[Starwater by day](Docs/Views/Starwater.jpg) · [Starwater at night](Docs/Views/StarwaterNight.jpg)
+
+### Listen to Sunwell
+
+*Lanterns of Sunwell* is the town’s original theme for plucked and bowed strings. The melody thins after dusk and the music softens beside the lake. Listen for passing hoofbeats in the daytime market, the church bell on the hour from 07:00 to 21:00 and a low chord when you approach the portal. Press **M** to toggle music for this visit. The bell, street sounds, wildlife and water stay audible.
 
 ### Find the fire court
 
@@ -87,7 +99,7 @@ git lfs fsck
 open Builds/Mac/Priston.app
 ```
 
-Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the twenty-eight assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, five house designs, the inn, fishing skiff, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
+Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the twenty-nine assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, five house designs, the inn, fishing skiff, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
 
 Run `./Scripts/mac.sh tour` to test the standalone build and print frame times at 2560 × 1440. See [development notes](Docs/DEVELOPMENT.md) for instructions on editing the market and testing changes.
 

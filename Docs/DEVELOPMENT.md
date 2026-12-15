@@ -21,7 +21,7 @@ If the compiler is missing, use `xcodebuild -downloadComponent MetalToolchain`. 
 
 MarketSquare.cpp assembles the town, lighting groups and collision. MarketStreets.cpp lays out the blocks and street furniture. MarketArchitecture.cpp places the Blender houses, fits the illuminated panes and trade signs, and builds the walls and towers. MarketQuays.cpp builds the canal, walkable bridges and pottery interior. The pottery roof is attached to the shop sign. Both hide when the local player approaches the doorway and return when the player leaves. Each building has a separate mesh for visibility culling. Facets.h projects centimetre-scale coordinates onto weathered surfaces. TownFigure.cpp animates the temporary cast. MarketPlay.cpp handles local Enhanced Input, navigation and interaction requests. MarketHUD.cpp draws the prompts and dialogue. The guide's range check belongs to the character. A future networked version will need server validation, replication and client testing.
 
-The level, ten static meshes, nine materials, four textures and four Blueprints use Git LFS when versioned. A clean source-only checkout generates them automatically on the first build. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
+The level, ten static meshes, ten materials, four textures and four Blueprints use Git LFS when versioned. A clean source-only checkout generates them automatically on the first build. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
 
 ### Blender buildings and vegetation
 
@@ -99,7 +99,13 @@ Use `./Scripts/mac.sh refine` with the editor closed to upgrade an existing 0.1.
 - `MarketPlaces.h` defines local doors and three disconnected walkable floors within the existing navigation bounds. `MarketInteriors.cpp` creates the rooms during play. Only the active room renders. Keep street and interior polygons separate. Route to a landing, check the player's distance on entry, cancel movement, and preserve the outdoor camera. The tavern hearth uses the same moving flame geometry as the town torches. These are local exploration spaces with no account, currency or training state.
 - `MarketShore.h` supplies bank extents to construction, ambient sound and trout placement. Keep the jetty and headland clearances aligned with the boats. `MarketFish.cpp` places jumps only near a player at the lake. A one-second arc uses gravity of 980 cm/s². The stream gets its splash event just before landing to allow for buffered audio. A separate random stream keeps this independent of the forecast.
 - `MarketMeadow.cpp` batches grass blades, reeds, flowers and snow caps. In M_Leaves the U coordinates 4, 6 and 8 select grass, petals and lamp caps. V represents the inverse bend weight on blades and the lift in centimetres on caps. Keep the roots fixed and exclude all these sections from navigation. M_Cobbles combines the existing T_Sett channels at different scales for pasture, damp soil and stone.
-- `MarketSound.cpp` queues stereo PCM in 25 ms blocks with about 120 ms of headroom. The game thread samples the player position and camera yaw. `SunwellSound.cpp` smooths gains per sample and schedules original sounds at 24 kHz. The river follows its centreline, the lake follows the nearest shore and the fountain and fire court use point sources. The pottery shop and the three rooms reduce the outdoor mix. Wind, season, cloud and solar altitude shape the wildlife and background. The clock bell rings on the hour from 07:00 to 21:00, with a cooldown for time previews.
+- `MarketSound.cpp` queues stereo PCM in 25 ms blocks with about 120 ms of headroom. The game thread samples the player position and camera yaw. `SunwellSound.cpp` smooths gains per sample and schedules original sounds at 24 kHz. The river follows its centreline, the lake follows the nearest shore and the fountain and fire court use point sources. The pottery shop and the three rooms reduce the outdoor mix. Wind, season, cloud and solar altitude shape the wildlife and background. The church bell rings on the hour from 07:00 to 21:00, with a cooldown for time previews.
+
+### Starwater and the city theme
+
+With the editor closed, use `./Scripts/mac.sh portal` to regenerate only M_Starwater and its BP_Sunwell reference in an existing 0.1.11 town. The normal build uses the tracked assets. The seal is a two-sided disc with local UVs ranging from −1 to 1. Its custom material rotates the coordinates of T_Current and draws the compass, stars and water. Both the tagged collision and the HUD route use the approach point in `MarketPortal.h`. The HUD route frames the seal within 22 m of the approach point. Manual orbit cancels this adjustment. The seal has no destination or level-loading code.
+
+The original D Dorian melody in `SunwellMusic.cpp` uses six pulses per bar and a quieter night arrangement. The score and its four delay lines advance in audio samples. Their random timing is separate from the weather. BP_Sunwell’s Music Volume defaults to 0.48 before the shared Ambience Volume gain. M mutes only the music bus for this visit. The hourly church bell has a separate bus. Its two strikes lower the target music gain to 37% for five seconds.
 
 ## Verify a change
 
@@ -126,6 +132,8 @@ git lfs fsck
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -RoomWalk -MarketSnow
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -LakeWalk -FishWatch
 ./Scripts/mac.sh tour -RenderOffScreen -DeterministicAudio -SoundCheck
+./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PortalWalk -MarketHour=11
+./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PortalWalk -MarketHour=22
 ```
 
 Use `-MarketRain`, `-MarketSnow`, `-MarketHour=22` or `-MarketSeason=Autumn` for isolated tours. Use `-ClimateSeed=4292` in a normal development run to reproduce a forecast without using the local save.
@@ -134,7 +142,7 @@ Use `-MarketRain`, `-MarketSnow`, `-MarketHour=22` or `-MarketSeason=Autumn` for
 
 The separate `-ClimateTravel` tour requests a winter shower and reloads the market. It checks that the same calendar survives the world change, snowfall builds and the clock continues once. Run this test on its own with the standard starting conditions.
 
-The lighting cycle samples a full clear day at one-second steps for each season. It also starts a live check at 15:00 and presses R twice to check the shower and its drying period. It then presses N four times, checks lamp states and torch flicker, and samples the wind. Seven captures cover the sequence. The optional TownViews pass adds the full set of inspection angles and clicks into and out of the pottery shop to check the sign and roof. Every tour checks the street posts against the road edges and verifies that each new model is placed, uses the craft material and contains all three detail levels. It also validates the scale of the two landmarks, tests a direct crossing on each bridge and checks paths to six destinations. Use tours without screenshots for frame timings.
+The lighting cycle samples a full clear day at one-second steps for each season. It also starts a live check at 15:00 and presses R twice to check the shower and its drying period. It then presses N four times, checks lamp states and torch flicker, and samples the wind. Seven captures cover the sequence. The optional TownViews pass adds the full set of inspection angles and clicks into and out of the pottery shop to check the sign and roof. Every tour checks the street posts against the road edges and verifies that each new model is placed, uses the craft material and contains all three detail levels. It also validates the scale of the two landmarks, tests a direct crossing on each bridge and checks paths to seven destinations. Use tours without screenshots for frame timings.
 
 The tour sums horizontal triangle areas across Recast polygons connected to the starting position. The acceptance floor is 56,644 m², four times the full 119 × 119 m footprint of the original square. Route checks include both outer banks, the upper river and all five piers. `-LakeViews` isolates the ten lake and orchard camera positions, including two exposures of the cathedral flags. Use `-LakeWalk` separately from `-TownViews` to exercise the two HUD route clicks after the normal dialogue test. This extra journey is excluded from the market frame-time sample.
 
@@ -152,7 +160,9 @@ Use `-CollegeViews` to inspect seven angles of the university, reading desks and
 
 Use `-DetailViews` to inspect the inn, fishing boat, reeds, grass, balconies, lanterns and rooftops. `-RoomWalk` places the player at the bank and university landings, then walks to the tavern from the market. It presses the HUD buttons, clicks the central aisle and checks the exit location, weather and camera. `-LakeWalk -FishWatch` takes the normal path to the pier and adds a controlled close-up of a trout jumping and landing before the return walk.
 
-`-SoundCheck` validates source direction, seasonal gains, waveform peaks and RMS levels. It writes `SunwellMix.pcm` under the packaged app’s Saved directory. This is 48 seconds of signed 16-bit little-endian stereo at 24 kHz before the master volume. The six eight-second sections are the fountain, river, lake with a splash, summer lake at night, winter lake at night and tavern. Use `-DeterministicAudio` to exercise Unreal’s offline audio device and check that the procedural stream is consumed. With `-NoSound` only the generator is checked.
+`-SoundCheck` validates source direction, seasonal gains, waveform peaks and RMS levels. It writes `SunwellMix.pcm` under the packaged app’s Saved directory. This is 64 seconds of signed 16-bit little-endian stereo at 24 kHz before the master volume. The eight-second sections are the fountain, river, lake with a splash, summer lake at night, winter lake at night, tavern, portal and market with the music off. Use `-DeterministicAudio` to exercise Unreal’s offline audio device and check that the procedural stream is consumed. With `-NoSound` only the generator is checked.
+
+Use `-PortalWalk` alone or with `-SoundCheck`. It tests the HUD route, M key in both directions, landing distance, click target and blocked passage. Screenshot mode also captures the approach and two views of the animated seal.
 
 ### Market performance
 
@@ -186,6 +196,8 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.10 | 15:00 snow | 8.33 ms | 11.42 ms | 120.0 |
 | 0.1.11 | 15:00 clear | 15.69 ms | 23.50 ms | 63.7 |
 | 0.1.11 | 22:00 snow | 15.19 ms | 18.54 ms | 65.8 |
+| 0.1.12 | 15:00 clear, sound disabled | 8.34 ms | 8.97 ms | 120.0 |
+| 0.1.12 | 22:00 clear, offline mixer | 8.72 ms | 9.23 ms | 114.7 |
 
 All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
 
@@ -236,3 +248,9 @@ The nighttime snow tour entered and left all three rooms and restored the outdoo
 The seasonal run checked accumulation, settlement and thaw, including 0.997 cover just after the flakes stopped, 0.741 partway through settling and 0.480 at the winter base. The eight-day forecast matched across a save and reload. The map travel test now checks clock progress against elapsed game time while navigation loads. A 4.010-second sample advanced the calendar by the expected 0.026736 game hours.
 
 The generator rendered six eight-second scenes. Both channels carried signal in each. The largest absolute sample was 18,270 out of 32,768 during the lake scene with a splash. The tour reached the pier in 20.7 seconds and walked back in 22.0 seconds. Unreal’s non-realtime mixer consumed 149.867 seconds of stereo audio during this test. Its audio clock runs independently of wall time. Listening through speakers and tuning the perceived balance remain playtest tasks.
+
+### Starwater checks in 0.1.12
+
+The signed arm64 package completed three portal walks at 2560 × 1440 in daylight, at night and during snowfall. Each walk reached the landing from the HUD, toggled the theme off and back on, checked the camera heading and collision, then walked away and clicked the seal to return. The approach and two close views showed the moving surface in each lighting condition.
+
+The eight stereo scenes peaked at 12,098 out of 32,768 during the lake splash. In the isolated check, music measured 836.8 RMS before the chime, 269.2 while ducked and 0.0 after the mute fade. The bell alone measured 418.5 with music off. These are 16-bit sample levels before master gain. Both timing walks used offscreen Metal rendering. The offline mixer runs independently of wall time, so these measurements exclude desktop presentation and speaker playback.

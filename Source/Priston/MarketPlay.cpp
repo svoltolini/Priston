@@ -1,5 +1,6 @@
 #include "MarketPlay.h"
 #include "MarketRoutes.h"
+#include "MarketPortal.h"
 #include "MarketSquare.h"
 #include "MarketPlaces.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -78,6 +79,7 @@ void AMarketController::SetupInputComponent()
     Input->BindAction(Map(EKeys::D), ETriggerEvent::Triggered, this, &AMarketController::OrbitKey, FVector2D(0,1));
     Input->BindAction(Map(EKeys::A), ETriggerEvent::Triggered, this, &AMarketController::OrbitKey, FVector2D(0,-1));
     Input->BindAction(Map(EKeys::LeftMouseButton), ETriggerEvent::Started, this, &AMarketController::Click);
+    Input->BindAction(Map(EKeys::M),ETriggerEvent::Started,this,&AMarketController::ToggleMusic);
     Input->BindAction(Map(EKeys::Escape), ETriggerEvent::Started, this, &AMarketController::Cancel);
 #if !UE_BUILD_SHIPPING
     Input->BindAction(Map(EKeys::R), ETriggerEvent::Started, this, &AMarketController::PreviewRain);
@@ -124,11 +126,17 @@ void AMarketController::Wheel(const FInputActionValue& Value)
     if (auto* Player = Cast<ATraveler>(GetPawn())) Player->Zoom(Value.Get<float>());
 }
 
+void AMarketController::ToggleMusic()
+{
+    for(TActorIterator<AMarketSquare> Town(GetWorld());Town;++Town) Town->ToggleMusic();
+    MusicNoticeUntil=GetWorld()->GetTimeSeconds()+2.;
+}
+
 void AMarketController::Cancel()
 {
     Path.Reset();
     Waypoint = 0;
-    bApproaching = bTalking = false;
+    bApproaching = bTalking = bFramePortal = false;
 }
 
 void AMarketController::Visit(int NextRoom)
@@ -157,6 +165,12 @@ void AMarketController::Click()
     if (InDialogue())
     {
         if (UI && UI->OverClose(Cursor.X,Cursor.Y)) Cancel();
+        return;
+    }
+    if(UI && !Room && UI->OverPortal(Cursor))
+    {
+        GoTo(MarketPortal::Landing(),false);
+        bFramePortal=!Path.IsEmpty();
         return;
     }
     if(UI && UI->OverHall(Cursor))
@@ -191,6 +205,11 @@ void AMarketController::Click()
     if(Room)
     {
         if(Hit.ImpactNormal.Z>.65) GoTo(Hit.ImpactPoint,false);
+        return;
+    }
+    if(Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(MarketPortal::Tag))
+    {
+        GoTo(MarketPortal::Landing(),false);
         return;
     }
     if(Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(MarketPlaces::InnTag))
@@ -257,6 +276,16 @@ void AMarketController::UpdateTravel(float Dt)
     if (OrbitSpeed.SizeSquared() < .01) OrbitSpeed = FVector2D::ZeroVector;
     const FVector2D Turn = OrbitSpeed*Dt + (bOrbit ? OrbitDelta*FVector2D(.32,.20) : FVector2D::ZeroVector);
     if (!Turn.IsNearlyZero()) Player->Orbit(Turn.X,Turn.Y);
+    // The portal is behind the spawn camera. Ease towards its front only
+    // on an explicit HUD trip. The first manual orbit always takes over.
+    if(!Turn.IsNearlyZero() || bOrbit) bFramePortal=false;
+    if(bFramePortal && FVector::Dist2D(Player->GetActorLocation(),MarketPortal::Landing())<2200)
+    {
+        const double Yaw=FRotator::NormalizeAxis(MarketPortal::Yaw-Player->Heading());
+        const double Tilt=-39.-Player->Tilt();
+        const double Ease=1.-FMath::Exp(-3.2*Dt);
+        Player->Orbit(FMath::Clamp(Yaw*Ease,-105.*Dt,105.*Dt),Tilt*Ease);
+    }
 
     if (bTalking && (!Guide() || !Guide()->CanTalkTo(Player))) Cancel();
     if (bApproaching && Guide() && Guide()->CanTalkTo(Player))

@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.12 · Starwater
+
+- Added the Starwater Portal beside the market with a bronze compass, shifting water and a local sound. The route button and the seal lead to the same landing. Intercity travel remains inactive.
+- Composed *Lanterns of Sunwell* for the city. The nighttime arrangement is sparser, and the music softens when the church bell rings. Press M to toggle the theme independently of the soundscape.
+- Softened the fountain, current, fish splashes, birds and crickets. Added subdued street noise and occasional hoofbeats on market days.
+
 ## 0.1.11 · Sunwell from the market to the lake
 
 - Gave the Sun & Bell its own bell tower and sundial. Added walkable interiors at the tavern, Priston National Bank and university library. The entrances and return links work locally. Shops and training are still future work.
