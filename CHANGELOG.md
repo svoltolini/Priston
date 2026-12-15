@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.17 · Along the Upper River
+
+- Kept the two low lanterns on Sun Mill bridge and extended their light across the cobbles. The other five bridges now have one post per landing, on opposite corners.
+- Alternated posts along the upper towpath. The river has 18 fewer lamp posts overall.
+- Restored the deeper lake colour and softer reflections from 0.1.15. The river and fountain keep their brighter finish.
+- Added eight fixed camera views and a check for crowded or missing bridge lights.
+
 ## 0.1.16 · Sunwell in colour
 
 - Brought back the warmer daylight, brighter paving, painted houses, spring greens and turquoise water of 0.1.14. Kept the Alpine skyline, weather, controls and graphics presets.

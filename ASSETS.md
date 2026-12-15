@@ -2,6 +2,8 @@
 
 The [MIT license](LICENSE) covers original project code in Source and Scripts, build configuration and accompanying technical documentation. Code that generates meshes or audio is included.
 
+The 0.1.17 lake uses the original `T_Current` wave texture and the earlier Priston lake palette, blended at the river mouth in `Scripts/weather_art.py`. The bridge lanterns reuse Priston’s procedural fixtures. The updated harbour, lake and Sun Mill views are captures of the Mac game.
+
 The 0.1.16 meshes reuse Priston’s original Blender designs and palettes. `Scripts/craft_models.py` generates the edge bevels, stone arches and door fittings. `Facets.h`, `MarketSquare.cpp` and the town builders generate the curved street furniture, fountain stones and clothing. The refreshed harbour, lake, inn, barrel and fountain views are in-game captures. No new external artwork or textures were added.
 
 The 0.1.15 fir sprays and limewash relief are original numerical textures from `Scripts/alpine_maps.py`. The reference screenshots informed the art direction. All surface fields, terrain and casks were generated from project code. `Scripts/compass_cursor.py` renders Priston’s compass design into the two PNGs in `Content/Cursors`. The new documentation views are captures from the Mac game. The licensed wardrobe remains local.

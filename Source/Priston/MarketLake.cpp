@@ -612,8 +612,12 @@ void FMarketBuilder::LakeWard()
             else Home(V(X,Y,0),Y==-9650 ? 90 : -90);
         }
     }
-    for(int Y : {-12350,-9890,-8620,-6460})
-        for(int X : {2050,2850}) Lamp(V(X,Y,0));
+    // Alternate banks along the upper towpath. Leave the east bank by the
+    // wheel to the mill's own lanterns, and the nearest bridge corner clear.
+    Lamp(V(2850,-12350,0));
+    Lamp(V(2050,-9890,0));
+    Lamp(V(2850,-8620,0));
+    Lamp(V(2050,-6460,0));
     for(int S : {-1,1})
     {
         Tower(V(S*10750,-5750,0),274,983,false);

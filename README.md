@@ -65,7 +65,7 @@ The public build uses Priston's original figures. A local installation of Quantu
 
 ### Follow the Upper River
 
-Choose **Walk to mill** to visit [Sun Mill](Docs/Views/SunMill.jpg). The road climbs a [stone arch](Docs/Views/SunMillArch.jpg) by the city wall. Look over the parapet for the turning waterwheel. A striped awning marks the bread stall across the road. On the other bank, a bench overlooks the canal.
+Choose **Walk to mill** to visit [Sun Mill](Docs/Views/SunMill.jpg). The road climbs a [stone arch](Docs/Views/SunMillArch.jpg) by the city wall. At dusk, two low lanterns light the top of the arch. Look over the parapet for the turning waterwheel. A striped awning marks the bread stall across the road. On the other bank, a bench overlooks the canal.
 
 ### Find the Starwater Portal
 

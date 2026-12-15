@@ -668,7 +668,7 @@ void FMarketBuilder::Build()
         Bench(V(1172,S*803,0), S*26.);
         Bench(V(-838,S*1128,0), S*128.);
         // Torch pairs mark thresholds. Lamps continue the two verges at
-        // regular intervals. The parapets hold the next pair on each bridge.
+        // regular intervals. Each bridge has one lamp per landing.
         for(int X : {-3860,-2760,-760,760,1440,3450})
         {
             const V Edge(X,MarketRoutes::Bend(X)+S*(MarketRoutes::Width(X)+88.),0);

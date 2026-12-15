@@ -133,7 +133,8 @@ void FMarketBuilder::Canal()
                     Town.Gem(Pole+Bar*107,V(7),Gold,8);
                 }
             }
-            for(int End : {-1,1}) Lamp(V(Mid+End*Half,Y+S*W,0));
+            // One post per landing, on opposite corners across the deck.
+            Lamp(V(Mid+S*Half,Y+S*W,0));
             Frame(V(Mid,Y,0));
         }
         Flush();

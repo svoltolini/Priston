@@ -476,8 +476,17 @@ void AMarketController::AdvanceTour(float Dt)
             {TEXT("Parapet"),{2255,-152,126},{2599,-227,92},68},
             {TEXT("Awning"),{544,-1123,161},{224,-1760,163},64},
             {TEXT("Traveller"),{-320,44,106},{-555,-136,95},70},
-            {TEXT("Satchel"),{-845,-309,122},{-555,-136,101},68}
+            {TEXT("Satchel"),{-845,-309,122},{-555,-136,101},68},
+            {TEXT("MillDeck"),{3240,-10956,645},{2385,-10800,119},74},
+            {TEXT("MillLanding"),{1412,-10700,450},{2850,-10800,145},75},
+            {TEXT("Towpath"),{2090,-9445,870},{2480,-10980,110},75},
+            {TEXT("RiverCrossing"),{1410,-3760,560},{2500,-3600,80},73},
+            {TEXT("MarketCrossing"),{3477,44,565},{2450,0,100},78},
+            {TEXT("RiverMouth"),{2350,5244,923},{2460,7240,53},71},
+            {TEXT("LakeShore"),{-388,5907,633},{2038,10100,145},79},
+            {TEXT("LakePier"),{6780,10900,605},{8530,7840,368},74}
         };
+        const bool bRiver=FParse::Param(FCommandLine::Get(),TEXT("RiverViews"));
         const bool bLane=FParse::Param(FCommandLine::Get(),TEXT("LaneViews"));
         const bool bAlpine=FParse::Param(FCommandLine::Get(),TEXT("AlpineViews"));
         const bool bCourt=FParse::Param(FCommandLine::Get(),TEXT("CourtViews"));
@@ -486,9 +495,9 @@ void AMarketController::AdvanceTour(float Dt)
         const bool bCivic=FParse::Param(FCommandLine::Get(),TEXT("CivicViews"));
         const bool bGate=FParse::Param(FCommandLine::Get(),TEXT("GateViews"));
         const bool bLake=FParse::Param(FCommandLine::Get(),TEXT("LakeViews"));
-        if (TownView==0 && (bLane || bAlpine || bCourt || bDetail || bCollege || bCivic || bGate || bLake))
+        if (TownView==0 && (bRiver || bLane || bAlpine || bCourt || bDetail || bCollege || bCivic || bGate || bLake))
         {
-            const TCHAR* First=bLane ? TEXT("BellLane") : bAlpine ? TEXT("Cellar") : bCourt ? TEXT("StarwaterCourt") : bDetail ? TEXT("SunBell") : bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
+            const TCHAR* First=bRiver ? TEXT("MillDeck") : bLane ? TEXT("BellLane") : bAlpine ? TEXT("Cellar") : bCourt ? TEXT("StarwaterCourt") : bDetail ? TEXT("SunBell") : bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
             while(TownView<UE_ARRAY_COUNT(Views) && FCString::Strcmp(Views[TownView].Name,First)!=0)
                 ++TownView;
         }
@@ -500,6 +509,7 @@ void AMarketController::AdvanceTour(float Dt)
         }
         else if (TownView > 0 && Elapsed < 1.6f) return;
         if (TownView == UE_ARRAY_COUNT(Views) ||
+                 (!bRiver && FCString::Strcmp(Views[TownView].Name,TEXT("MillDeck"))==0) ||
                  (!bLane && FCString::Strcmp(Views[TownView].Name,TEXT("BellLane"))==0) ||
                  (!bAlpine && FCString::Strcmp(Views[TownView].Name,TEXT("Cellar"))==0) ||
                  (bDetail && !bCourt && FCString::Strcmp(Views[TownView].Name,TEXT("StarwaterCourt"))==0) ||
@@ -721,6 +731,21 @@ void AMarketController::AdvanceTour(float Dt)
             UE_LOG(LogTemp,Display,TEXT("PristonTour %d craft houses and pottery roof, three LODs each"),Homes);
             for (int Y : {MarketRoutes::MillBridge,-7200,-3600,0,3600,6230})
             {
+                // Count all fittings, even in daylight when the bulbs are off.
+                // Each parapet gets one light. Only Sun Mill uses the crown.
+                int RailLights[2]={};
+                for(const auto* Point:Fixtures)
+                {
+                    const FVector Offset=Point->GetRelativeLocation()-FVector(2450,Y,0);
+                    if(FMath::Abs(Offset.X)>430 || FMath::Abs(Offset.Y)>440) continue;
+                    const int Side=Offset.Y<0 ? -1 : 1;
+                    const double Along=Y==MarketRoutes::MillBridge ? 0. : 400.*Side;
+                    if(FMath::Abs(Offset.X-Along)>1. || FMath::Abs(Offset.Y)<290)
+                        { Fail(TEXT("unexpected light on bridge deck or landing")); return; }
+                    ++RailLights[Side>0 ? 1 : 0];
+                }
+                if(RailLights[0]!=1 || RailLights[1]!=1)
+                    { Fail(TEXT("bridge lantern spacing")); return; }
                 const auto* Crossing = UNavigationSystemV1::FindPathToLocationSynchronously(
                     GetWorld(),FVector(1660,Y,0),FVector(3380,Y,0),Player);
                 if (!Crossing || Crossing->IsPartial() || Crossing->PathPoints.Num()<2 || Crossing->GetPathLength()>1790)

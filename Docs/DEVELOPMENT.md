@@ -44,6 +44,8 @@ A 0.1.8 Git LFS checkout includes the open Sun Gate mesh, revised cathedral, nav
 
 ### Lake Sunwell
 
+The fountain, river and lake share `M_River` and the original `T_Current` wave texture. The lake mask rises smoothly from zero at Y = 6700 cm to one at 7140 cm, spanning the mouth at 6900 cm. It controls the depth tint, reflected sky, swell and highlights. Keep the river and fountain at the zero end of that blend. To refresh just this material from `Scripts/weather_art.py`, checkpoint edits, close the editor and run `./Scripts/mac.sh water`.
+
 `MarketLake.cpp` defines the inland boundary and shoreline in eight adjacent plots plus the civic peninsula. The two central plots extend the existing market paving and leave an eight-metre channel. Keep the pier deck flush at Z = 0 and the rail openings aligned with the dock. The water plane at Z = −168 cm has no navigation. The outer wall follows the exposed plot edges. Update `resize_navigation` in `Scripts/build_market.py` before expanding beyond the current 390 × 330 m navigation volume.
 
 The new houses use variations in storeys, roof pitch, façade colour, shutters and window bays. Their glazed panes share the market lighting groups. The cathedral cloth anchors sit at (4068, ±658, 2223) cm. The spire flags, bank standard, market bunting and bridge standards share a 45 Hz mesh update. Sun Gate has bare stone towers with short gilded tips and no flags. UV0 between U = 2 and U = 3 identifies the blossom clusters on terminal shoots. Spring weight controls the petal radius. Rain and snow recycle a 120 m field around the camera, outside the visible fade.
@@ -130,7 +132,7 @@ Run `python3 Scripts/compass_cursor.py` to regenerate the two 64-pixel cursors. 
 
 The camera eases toward a zoom target. The boom retracts immediately when blocked and eases out along the current trace after the obstruction clears. Camera lag is limited to 28 cm. Mouse drag deltas are conserved across frames, including the brief tail after release.
 
-`MarketRoutes::MillBridge` marks the upper crossing. Its crown function drives the individual stones and the sloped collision slabs in `MarketMill.cpp`. Keep the canal rails open between the lamp pairs. The hoist sits above the towpath. The only rotating part is a single mesh at its hub.
+`MarketRoutes::MillBridge` marks the upper crossing. Its crown function drives the individual stones and the sloped collision slabs in `MarketMill.cpp`. The two low lanterns on the arch share a 720 cm light radius. The other five bridges each have one lamp per bank on opposite corners. The tour checks the positions of both lights at every crossing even in daylight. The hoist sits above the towpath. The only rotating part is a single mesh at its hub.
 
 `MarketPortal::QuayEnd` extends the eastern bank for the court, which shares the shoreline calculations used for lake sound and trout. The resident, floor click, ambient chord and camera use the same portal origin. Eight transient materials animate the compass letters using the visitor’s foot position.
 
@@ -188,12 +190,16 @@ git lfs fsck
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -LaneViews -MarketHour=21 -RoomWalk
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -CourtViews
 ./Scripts/mac.sh tour -RenderOffScreen -NoSound -MillWalk
+./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -RiverViews -MarketHour=13
+./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -RiverViews -MarketHour=22 -MillWalk
 PRISTON_TOUR_SIZE=1728x1117 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PointerWalk
 ./Scripts/mac.sh screenshots -RenderOffScreen -DeterministicAudio -ResidentsWalk -MarketHour=11
 ./Scripts/mac.sh screenshots -RenderOffScreen -DeterministicAudio -ResidentsWalk -MarketHour=21
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PortalWalk -MarketHour=11
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PortalWalk -MarketHour=22
 ```
+
+Use `-RiverViews` to compare the mill deck, its landing, the towpath, two other crossings, the river mouth, the open lake and the harbour. Add `-MillWalk` to test the route in both directions after the camera pass.
 
 Use `-LaneViews` for seventeen fixed views of the inn lane, nearby workshops, fountain, bridge and temporary traveller. Compare `Carving`, `Casks`, `Coping` and `Satchel` at the same hour between builds. The normal tour checks that the compact and wider bevels keep their bounds, unit normals and outward-facing triangles. It also checks the craft models, their three distance levels and the materials on every instance.
 
@@ -272,6 +278,7 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.15 | 15:00 clear, High, sound disabled | 32.69 ms | 45.34 ms | 30.6 |
 | 0.1.16 | 15:00 clear, High, sound disabled | 27.00 ms | 33.81 ms | 37.0 |
 | 0.1.16 | 22:00 clear, High, offline mixer | 27.63 ms | 32.79 ms | 36.2 |
+| 0.1.17 | 15:00 clear, High, sound disabled | 9.46 ms | 10.96 ms | 105.8 |
 
 All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
 
@@ -360,3 +367,7 @@ The packaged graphics walk passed at 2560 × 1440 in daylight and 3410 × 2130 a
 The packaged lane and lake walks ran on High. The PNG files measured 2560 × 1440. The camera checks covered the inn doorway, cooper’s rack, curved fountain rim, quay, flags and both sides of the traveller. The evening walk also entered the bank, library and inn and returned to the street. The tour found 76 houses, three levels per craft model and all six bridge crossings.
 
 The table records the final arm64 build. The same day and night tests before the small scarf and camera adjustment averaged 105.7 and 102.6 FPS. The Mac reported 5% charge and a 30 W adapter during the final tests. Neither power nor background load was controlled. The final tests missed the 16.67 ms target. Repeat on stable power before drawing conclusions about the cost of the new meshes.
+
+### Upper River in 0.1.17
+
+The packaged tour counted 113 lamp posts, 63 torches and one hearth. All six bridges passed the two-light check and path search. The night walk reached the mill and crossed the arch in both directions. The day and night river captures measured 2560 × 1440. The separate 15:00 run sampled 726 frames on High. Power conditions differed from the previous release, so the frame times do not isolate the effect of the lighting changes.

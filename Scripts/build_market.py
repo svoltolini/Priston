@@ -4,7 +4,7 @@ import unreal as ue
 import sys
 
 sys.path.insert(0, str(Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())) / "Scripts"))
-from weather_art import Surface, cobbles, weather_materials, winter_paint, starwater
+from weather_art import Surface, cobbles, river, weather_materials, winter_paint, starwater
 
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
@@ -330,13 +330,15 @@ elif "-MarketRefine" in ue.SystemLibrary.get_command_line():
     weather_materials(create, craft_texture, craft_material(), craft_material(True))
     blueprint("BP_Sunwell", ue.MarketSquare, **waterside())
     ue.log("PRISTON_MARKET_SAVED")
-elif "-MarketCobblesOnly" in ue.SystemLibrary.get_command_line():
-    # Rebuild just the existing paving material without resaving the town.
-    paving = ASSETS.load_asset("/Game/Art/M_Cobbles")
-    assert paving
-    ue.MaterialEditingLibrary.delete_all_material_expressions(paving)
-    graph = Surface(paving, craft_texture("T_Sett"))
-    cobbles(graph)
+elif any(flag in ue.SystemLibrary.get_command_line() for flag in ("-MarketCobblesOnly", "-MarketWaterOnly")):
+    # Refresh just one shared material without resaving the level or other art.
+    water = "-MarketWaterOnly" in ue.SystemLibrary.get_command_line()
+    surface = ASSETS.load_asset("/Game/Art/M_River" if water else "/Game/Art/M_Cobbles")
+    assert surface
+    graph = Surface(surface, craft_texture("T_Current" if water else "T_Sett"))
+    ue.MaterialEditingLibrary.delete_all_material_expressions(surface)
+    paint = river if water else cobbles
+    paint(graph)
     graph.finish()
     ue.log("PRISTON_MARKET_SAVED")
 elif "-MarketSeasons" in ue.SystemLibrary.get_command_line():

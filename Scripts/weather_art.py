@@ -109,7 +109,10 @@ return normalize(float3(n,1));
     g.output("BASE_COLOR",3,"Pigment Coord Seconds Atlas Season",waves+"""
 float light = a.b*b.b*2.4 + .5*(a.b+b.b);
 float foam = surge * saturate((.19+ring*.14+light)*1.08);
-float3 water = Pigment.rgb * lerp(float3(.86,1,1.15),float3(.72,1.03,1.32),Season.z);
+// Fade to the deeper Alpine palette at the mouth. The canal and both
+// fountain pools use this material too, with lake == 0.
+float3 depthTint = lerp(float3(1,1,1),float3(.41,.26,.25),lake);
+float3 water = Pigment.rgb * depthTint * lerp(float3(.86,1,1.15),float3(.72,1.03,1.32),Season.z);
 return lerp(water*(.62+.36*a.a+.38*light),float3(.61,.86,.85),foam);
 """)
     g.output("EMISSIVE_COLOR",3,"Coord Seconds Eye Weather LightState Atlas",waves+"""
@@ -117,7 +120,8 @@ float3 n = normalize(float3(slope,1));
 float edge = pow(1-saturate(dot(n,Eye)),3.);
 float glitter = smoothstep(.72,.96,a.b*b.a+.24*b.b);
 float ripple = smoothstep(.19,.30,length(slope));
-float3 sky = lerp(float3(120,255,470),float3(4800,9600,13400),LightState.x);
+float3 daylight = lerp(float3(4800,9600,13400),float3(5140,7420,9080),lake);
+float3 sky = lerp(float3(120,255,470),daylight,LightState.x);
 sky = lerp(sky,float3(12600,5600,2100),LightState.y);
 float bridge = abs(Coord.y-3600.*clamp(round(Coord.y/3600.),-2.,1.));
 bridge=min(bridge,abs(Coord.y-6230.));
@@ -125,7 +129,7 @@ float shadow = smoothstep(270.,720.,bridge+slope.y*220.);
 float banks = 1.-smoothstep(290.,405.,abs(Coord.x-2450)+slope.x*72.);
 float openWater=lerp(.12+.88*shadow*banks,.67,basin);
 float3 flecks = sky*(.52*edge+.022+.077*a.a+glitter*.81+ripple*.31);
-return flecks*lerp(openWater,1.+.4*swell.b,lake)*(1-Weather.x*.44);
+return flecks*lerp(openWater,.52+.25*swell.b,lake)*(1-Weather.x*.44);
 """)
 
 

@@ -46,7 +46,8 @@ void FMarketBuilder::MillCrossing()
                 Town.Box(Cap+V(0,0,102),V(84,83,13),Light);
                 if(I==0)
                 {
-                    Lantern(Cap+V(0,0,149),.82,553,39400);
+                    // The two low lights at the crown also cover the landings.
+                    Lantern(Cap+V(0,0,149),.82,720,46000);
                     Town.Box(Cap+V(0,S*36,31),V(63,11,63),Slate,FRotator(45,0,0));
                     Town.Gem(Cap+V(0,S*45,31),V(20,9,20),Gold,12);
                 }
@@ -56,10 +57,7 @@ void FMarketBuilder::MillCrossing()
     Flush();
     Cobblestones(2050,2850,Y-Half,Y+Half,true);
     for(int S:{-1,1})
-    {
-        for(int End:{-1,1}) Lamp(Origin+V(400*End,S*Half,0));
         Tree(V(1455,Y+S*649,0),1.16f,S<0?ETree::Linden:ETree::Poplar);
-    }
     // The mill's axle enters a timber hoist above the public towpath.
     const V Hub=MarketRoutes::WheelHub;
     Frame(Hub);

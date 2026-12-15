@@ -156,6 +156,7 @@ case "${1:-}" in
     grep PRISTON_VOICES_SAVED "$report" ;;
   portal) build_editor; generate_market -MarketPortal; check_content ;;
   cobbles) generate_market -MarketCobblesOnly ;;
+  water) generate_market -MarketWaterOnly ;;
   seasons) build_editor; generate_market -MarketSeasons -RefreshWeather; check_content ;;
   weather) build_editor; generate_market -MarketTownUpgrade -RefreshWeather; check_content ;;
   town) build_editor; generate_market -MarketTownUpgrade; check_content ;;
@@ -186,5 +187,5 @@ case "${1:-}" in
     "$APP/Contents/MacOS/Priston" -windowed "-ResX=${resolution%x*}" "-ResY=${resolution#*x}" -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep -F "PristonTour PASS $resolution " "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|model|smooth|alpine|lighting|portal|voices|cobbles|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|smooth|alpine|lighting|portal|voices|cobbles|water|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac
