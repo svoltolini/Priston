@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.9 · The university reading court
+
+- Shortened the inner wall at Sun Gate. Two round towers mark the ends, leaving room to walk around either side and keeping all five cross streets open.
+- Extended the inland bank of the river for Priston University. Follow **Walk to university** to the reading court, with two book galleries, open folios, quills and lanterns. Skill training will come later.
+- Added route checks for the court, both reading desks and the paths around the towers. Added day and night inspection views of the university and wall.
+- Faded distant light pools, reduced allocations in the flame animation and disabled shadow casting on the shallow paving detail.
+
 ## 0.1.8 · Sun Gate and Civic Square
 
 - Replaced the waterfront grid and bridge paving with the same worn, bevelled cobbles as the original market. Continued the lane borders across the old city limits.

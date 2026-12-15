@@ -54,13 +54,17 @@ The peninsula adds 57 × 62.5 metres of land west of the central pier. Its three
 
 House flue locations match the first pair of chimney pots in `Scripts/craft_models.py`. Changing the Blender heights, pitches or pot locations requires updating `House` in `MarketArchitecture.cpp`. The registry and bank register their own outlets. The town batches 18 translucent quads per flue into one non-colliding mesh. In M_Spray, U from 2 to 3 identifies smoke, separate from the fountain’s U range. Inspect two Smoke frames and the fountain when changing the material.
 
+### Priston University
+
+The additional plot extends the inland edge of the east bank to Y = −15000 cm. `MarketUniversity.cpp` builds the reading court in the local coordinates of `CivicSquare::University`. Its `Priston.University` collision tag and the HUD link share a destination at (14100, −12635, 0) cm. Keep the approaches to both desks open. The gallery books and the folios are scenery for future skill training.
+
 ### Sun Gate and surface consistency
 
 Use `FMarketBuilder::Cobblestones` for paved streets and bridges. It cuts 34 cm courses with irregular lengths and clipped edges, projects UVs in centimetres and uses the same weather material across the map. The stone and grout are visual. Flat walkable solids carry collision. The forest, planted yards, shop floor and pier boards keep their own surfaces. `FMarketBuilder::LakesideHouse` projects the four craft atlas quadrants with the same padding and density as the Blender generator. Preserve the staggered tile edges and check the roof against a nearby timber house in rain and clear light.
 
 The gate is centred at X = −5550 cm. Its two moving collision boxes follow the door pivots. They block the pawn while closed and stay out of Recast so the controller can plan through the doorway. Within the approach lane, the doors open away from the player at 628 cm and close beyond 702 cm. Clicking a door requests a point 758 cm beyond the threshold. Crossing on foot uses the same proximity behaviour. This is local single-player logic. Future multiplayer work needs to account for every occupant before closing the gate.
 
-Keep both sides of the gate sockets embedded in the tower drums. The wall joins the inland and shore boundaries. `MarketRoutes::Passages` sets the centres of five arched crossings and their streets. The court fire has a separate material for the coal bed. Only the coals retain a faint glow in clear daylight.
+Keep both sides of the gate sockets embedded in the tower drums. The inner wall ends at round towers 49.6 m apart. `MarketRoutes::WallEnd` sets the offset of each tower from the entrance. Keep the bypasses clear on both sides. `MarketRoutes::CrossStreets` sets the centres of five unobstructed streets. The court fire has a separate material for the coal bed. Only the coals retain a faint glow in clear daylight.
 
 ### Shared calendar
 
@@ -103,6 +107,8 @@ git lfs fsck
 ./Scripts/mac.sh screenshots -GateViews -GateWalk -MarketHour=22
 ./Scripts/mac.sh screenshots -CivicViews -BankWalk -MarketHour=22
 ./Scripts/mac.sh screenshots -CivicViews -MarketHour=15
+./Scripts/mac.sh screenshots -RenderOffScreen -CollegeViews -CollegeWalk -MarketHour=15
+./Scripts/mac.sh screenshots -RenderOffScreen -CollegeViews -MarketHour=22
 ./Scripts/mac.sh tour -ClimateTravel
 ```
 
@@ -112,7 +118,7 @@ Use `-MarketRain`, `-MarketSnow`, `-MarketHour=22` or `-MarketSeason=Autumn` for
 
 The separate `-ClimateTravel` tour requests a winter shower and reloads the market. It checks that the same calendar survives the world change, snowfall builds and the clock continues once. Run this test on its own with the standard starting conditions.
 
-The lighting cycle samples a full clear day at one-second steps for each season. It also starts a live check at 15:00 and presses R twice to check the shower and its drying period. It then presses N four times, checks lamp states and torch flicker, and samples the wind. Seven captures cover the sequence. The optional TownViews pass adds forty-seven inspection angles and clicks into and out of the pottery shop to check the sign and roof. Every tour checks the street posts against the road edges and verifies that each new model is placed, uses the craft material and contains all three detail levels. It also validates the scale of the two landmarks, tests a direct crossing on each bridge and checks paths to six destinations. Use tours without screenshots for frame timings.
+The lighting cycle samples a full clear day at one-second steps for each season. It also starts a live check at 15:00 and presses R twice to check the shower and its drying period. It then presses N four times, checks lamp states and torch flicker, and samples the wind. Seven captures cover the sequence. The optional TownViews pass adds fifty-four inspection angles and clicks into and out of the pottery shop to check the sign and roof. Every tour checks the street posts against the road edges and verifies that each new model is placed, uses the craft material and contains all three detail levels. It also validates the scale of the two landmarks, tests a direct crossing on each bridge and checks paths to six destinations. Use tours without screenshots for frame timings.
 
 The tour sums horizontal triangle areas across Recast polygons connected to the starting position. The acceptance floor is 56,644 m², four times the full 119 × 119 m footprint of the original square. Route checks include both outer banks, the upper river and all five piers. `-LakeViews` isolates the ten lake and orchard camera positions, including two exposures of the cathedral flags. Use `-LakeWalk` separately from `-TownViews` to exercise the two HUD route clicks after the normal dialogue test. This extra journey is excluded from the market frame-time sample.
 
@@ -122,13 +128,15 @@ The tour requests a 2560 × 1440 window and VSync off. After at least four secon
 
 For a manual check, double-click the app with the editor closed, walk along building walls, rotate near a stall, try Shift and test the trackpad. Click the guide's label, orbit while approaching and close dialogue with Escape. Walk inside the shop, step back into the square and check that the roof returns. No account or server is required.
 
-Use `-GateViews` to isolate the eight gate, court and surfacing angles. Run `-GateWalk` separately from the shop or lake walk. It clicks the closed gate from each side, checks that the doors clear the approach, crosses and waits for each closure. All tours check the wall joints, the five side crossings and the court fire’s response to daylight. Inspect the materials on the former east edge, bridge, towpath, courtyard and outer roofs in the captures.
+Use `-GateViews` to isolate the eight gate, court and surfacing angles. Run `-GateWalk` separately from the shop or lake walk. It clicks the closed gate from each side, checks that the doors clear the approach, crosses and waits for each closure. All tours check the wall joints, both end towers, the five cross streets and the court fire’s response to daylight. Inspect the materials on the former east edge, bridge, towpath, courtyard and outer roofs in the captures.
 
 Use `-CivicViews` for eleven inspection angles. `-BankWalk` uses the HUD link to reach the bank, rotates the camera, clicks the assembly and checks both arrival points. Use one walking variant at a time. Every tour checks all four civic approaches and their collision tags.
 
+Use `-CollegeViews` to inspect seven angles of the university, reading desks and shortened wall. `-CollegeWalk` clicks the university link after visiting Mira and checks the final distance to the steps. Every tour tests the paths to both desks and the steps.
+
 ### Market performance
 
-Version 0.1.8 uses `-RenderOffScreen` to prevent window resizing from changing the viewport during a walk. This still uses Metal rendering and omits desktop presentation. Append the option to `tour` or `screenshots` for repeatable runs.
+Since 0.1.8, the benchmark uses `-RenderOffScreen` to prevent window resizing from changing the viewport during a walk. This still uses Metal rendering and omits desktop presentation. Append the option to `tour` or `screenshots` for repeatable runs.
 
 These samples used the packaged Apple Silicon Development app on an M5 Max. Each row represents a single walk with one game instance at a verified 2560 × 1440, with VSync and capture off. Frame times cover the route around the fountain and the approach to Mira. They exclude startup and the architectural inspection views.
 
@@ -151,6 +159,9 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.8 | 15:00 clear | 8.33 ms | 9.21 ms | 120.0 |
 | 0.1.8 | 15:00 rain | 19.00 ms | 22.92 ms | 52.6 |
 | 0.1.8 | 22:00 snow | 15.06 ms | 19.31 ms | 66.4 |
+| 0.1.9 | 15:00 clear | 17.05 ms | 21.86 ms | 58.7 |
+| 0.1.9 | 15:00 rain | 15.12 ms | 18.25 ms | 66.1 |
+| 0.1.9 | 22:00 snow | 16.23 ms | 22.49 ms | 61.6 |
 
 All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
 
@@ -179,3 +190,9 @@ Eight packaged tours measured 68,888 m² of connected ground. They checked all f
 The gate walk verified closed collision, clearance during opening and closure after walking through from either side. The tour counted 127 lamp posts, 55 torches, one court fire and 18 smoking chimneys. All 47 inspection captures from the lighting cycle, civic walks and night gate crossing measured 2560 × 1440. The frame times in the table come from separate walks with capture disabled.
 
 In clear weather, the fire fade from 1% to 99% took 245 seconds in spring, 231 seconds in summer, 243 seconds in autumn, 220 seconds in winter. Each sunrise took the same time in reverse. The time preview passed through partial light levels at sunset and dawn and reached full output at night.
+
+### University checks in 0.1.9
+
+The packaged tour measured 72,127 m² of connected ground, 5.09 times the original town footprint. The route from Mira to the university took 52.8 seconds. The tour verified the paths to both desks, both ends of the wall and all five cross streets. The gate walk crossed in both directions and waited for the doors to close each time. The town had 127 lamp posts, 59 torches, one court fire and 18 smoking chimneys.
+
+The clear walk averaged 58.7 FPS, below the 60 FPS target. Rain and night snow averaged over 60 FPS. All three runs exceeded the 16.67 ms frame budget at the 95th percentile. Use repeated walks under comparable system load before attributing differences to the weather.

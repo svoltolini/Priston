@@ -8,8 +8,9 @@ namespace MarketRoutes
 inline const FVector Landing(830,8110,0);
 inline const FVector Market(-555,-136,0);
 inline constexpr double GateX=-5550.;
+inline constexpr int WallEnd=2480;
 inline const FVector Hearth(-6750,0,0);
-inline constexpr int Passages[]={-10800,-7200,-3600,3600,6230};
+inline constexpr int CrossStreets[]={-10800,-7200,-3600,3600,6230};
 inline const FName GateDoor(TEXT("SunGateDoor"));
 
 inline FVector Bunting(int Side, double T)
@@ -51,7 +52,7 @@ inline double LakeVerge(double X, double Y)
 {
     const double Run=FMath::Abs(X);
     double Edge=1.e6;
-    for(int Crossroad : Passages)
+    for(int Crossroad : CrossStreets)
         Edge=FMath::Min(Edge,FMath::Abs(Y-Crossroad)-224.);
     if (X>=-5950 && X<=-250 && Y>5950)
     {
@@ -76,6 +77,16 @@ inline double LakeVerge(double X, double Y)
     {
         for(int Lane : {-4520,-1580,0,5160})
             Edge=FMath::Min(Edge,FMath::Abs(X-Lane)-186.);
+    }
+    if (X>10100 && Y<-10500)
+    {
+        // The college sits at the head of the last cross street. End the
+        // two winding lanes at its entrance and leave the reading court open.
+        const double Axis=FMath::Abs(X-14100.);
+        if(Y<-11100) Edge=FMath::Max(Edge,-Y-11100.);
+        const double Court=FMath::Max(Axis-1020.,FMath::Abs(Y+12000.)-1020.);
+        const double Boulevard=FMath::Max(Axis-257.,Y+9730.);
+        Edge=FMath::Min3(Edge,Court,Boulevard);
     }
     return Edge;
 }

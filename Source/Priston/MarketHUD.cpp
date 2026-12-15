@@ -70,7 +70,8 @@ void AMarketHUD::DrawHUD()
     Stroke(Pivot,Dial(Time,11),1.2f,Ivory);
     const FVector Place=Controller->GetPawn() ? Controller->GetPawn()->GetActorLocation() : FVector::ZeroVector;
     const bool bCivic=CivicSquare::Contains(Place);
-    const TCHAR* Ward=bCivic ? TEXT("CIVIC SQUARE") : Place.Y>5850 ? TEXT("LAKE SUNWELL") :
+    const bool bCollege=CivicSquare::OnCampus(Place);
+    const TCHAR* Ward=bCollege ? TEXT("UNIVERSITY") : bCivic ? TEXT("CIVIC SQUARE") : Place.Y>5850 ? TEXT("LAKE SUNWELL") :
         Place.Y<-5950 ? TEXT("UPPER RIVER") : Place.X>5950 ? TEXT("LINDEN HILL") :
         Place.X<-5950 ? TEXT("ORCHARD WARD") : TEXT("SUNWELL MARKET");
     Label(Ward,Margin+123*S,Margin+7*S,1.01f,Gold);
@@ -91,9 +92,10 @@ void AMarketHUD::DrawHUD()
     // the ground or pressing Escape cancels the trip at any point.
     RouteBounds.Init();
     BankBounds.Init();
+    CampusBounds.Init();
     if (!Controller->InDialogue())
     {
-        const bool bAtLake=Place.Y>5850;
+        const bool bAtLake=Place.Y>5850 || bCollege;
         Destination=bAtLake ? MarketRoutes::Market : MarketRoutes::Landing;
         float MX=0,MY=0;
         const bool bPointer=Controller->GetMousePosition(MX,MY);
@@ -109,6 +111,7 @@ void AMarketHUD::DrawHUD()
         };
         Link(Margin+54*S,RouteBounds,bAtLake?TEXT("Walk to market"):TEXT("Walk to lake"));
         if(!bCivic) Link(Margin+88*S,BankBounds,TEXT("Walk to bank"));
+        if(!bCollege) Link(Margin+(bCivic?88:122)*S,CampusBounds,TEXT("Walk to university"));
     }
     NameBounds.Init();
     ATownGuide* Guide=Controller->Guide();

@@ -5,7 +5,7 @@
 // The building faces local −X. Keep the landing outside the entrance steps.
 namespace CivicSquare
 {
-enum class EOffice : uint8 { Bank, Assembly, Registry, Treasury };
+enum class EOffice : uint8 { Bank, Assembly, Registry, Treasury, College };
 struct FOffice
 {
     EOffice Kind;
@@ -24,6 +24,9 @@ inline const FOffice Offices[]={
     {EOffice::Registry,TEXT("Priston.Registry"),TEXT("City Registry"),{-4610,7400,0},-90,355,925,696},
     {EOffice::Treasury,TEXT("Priston.Treasury"),TEXT("Priston Treasury"),{-1570,7400,0},-90,355,895,750}
 };
+inline const FOffice University{EOffice::College,TEXT("Priston.University"),TEXT("Priston University"),
+    {14100,-13600,0},-90,600,2130,1160};
+inline bool OnCampus(FVector P) { return P.X>10100 && P.Y<-10800; }
 inline const FOffice& Bank() { return Offices[0]; }
 inline bool Contains(FVector P) { return P.X>=-5950 && P.X<=-250 && P.Y>6900 && P.Y<=13150; }
 }

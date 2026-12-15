@@ -88,6 +88,10 @@ void AMarketSquare::StartLighting()
         Point->SetLightFalloffExponent(3.f);
         Point->SetAttenuationRadius(Site.Reach);
         Point->SetSpecularScale(.18f);
+        // Distant windows still glow. Fade the pools of local light once
+        // they are several streets away, beyond the normal camera orbit.
+        Point->SetMaxDrawDistance(9400.f);
+        Point->SetMaxDistanceFadeRange(2800.f);
         Point->SetLightColor(Site.Color);
         Point->SetIntensity(0.f);
         Point->RegisterComponent();
@@ -200,6 +204,13 @@ void AMarketSquare::UpdateFires(float Strength)
     // One small, fixed-topology mesh for all the fires. Each tongue bends as
     // it rises. Sparks drift upwards from the coals, shrinking to a point.
     FFacets Torches, Hearth;
+    // Avoid resizing arrays for each tongue, ember and spark on every tick.
+    int Count=0;
+    for(const auto& Site:Lights) if(Site.Group==EMarketGlow::Fire) ++Count;
+    Torches.Points.Reserve(Count*960);
+    Torches.Normals.Reserve(Count*960);
+    Torches.Colors.Reserve(Count*960);
+    Torches.Indices.Reserve(Count*3050);
     for (const FMarketLight& Site : Lights)
     {
         const bool bCourt=Site.Group==EMarketGlow::Hearth;

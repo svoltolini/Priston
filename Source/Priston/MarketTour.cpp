@@ -184,7 +184,7 @@ void AMarketController::AdvanceTour(float Dt)
         TestCursor=Screen;
         Key(EKeys::LeftMouseButton,IE_Pressed);
     };
-    if (Elapsed>(Stage==16 || Stage==18 || Stage==25 ? 55 : 20)) { Fail(TEXT("timeout")); return; }
+    if (Elapsed>(Stage==16 || Stage==18 || Stage==25 || Stage==29 ? 80 : 20)) { Fail(TEXT("timeout")); return; }
     if (LightingStage != INDEX_NONE)
     {
         // Keep the starting camera still. Exercise the preview key, including midnight.
@@ -324,7 +324,7 @@ void AMarketController::AdvanceTour(float Dt)
             {TEXT("Door"),{-4900,-56,222},{-5550,0,231},67},
             {TEXT("Hearth"),{-7650,-790,478},{-6290,120,340},81},
             {TEXT("Bonfire"),{-6090,172,287},{-6810,0,168},75},
-            {TEXT("Curtain"),{-4340,-3460,345},{-5550,-3590,257},76},
+            {TEXT("Curtain"),{-4270,-2430,1341},{-5550,-1440,312},86},
             {TEXT("CrossStreet"),{4830,3600,347},{7760,3600,134},77},
             {TEXT("Towpath"),{2290,6740,482},{1904,4995,59},80},
             {TEXT("Court"),{-8020,2530,3750},{-5920,0,153},77},
@@ -338,14 +338,22 @@ void AMarketController::AdvanceTour(float Dt)
             {TEXT("Square"),{-2210,14610,4130},{-3150,9810,65},73},
             {TEXT("Smoke"),{-3016,371,1243},{-3770,2196,1190},77},
             {TEXT("SmokeLater"),{-3016,371,1243},{-3770,2196,1190},77},
-            {TEXT("Lakeside"),{255,16048,1516},{-3080,9920,829},73}
+            {TEXT("Lakeside"),{255,16048,1516},{-3080,9920,829},73},
+            {TEXT("University"),{14050,-9950,781},{14100,-13350,861},78},
+            {TEXT("Reading"),{13990,-11190,238},{13485,-11940,168},74},
+            {TEXT("Book"),{14739,-11720,224},{14712,-11940,119},77},
+            {TEXT("Colonnade"),{14340,-11330,237},{15429,-12120,207},84},
+            {TEXT("Campus"),{16036,-8834,4235},{14000,-12200,447},74},
+            {TEXT("Ramparts"),{-1922,326,3860},{-5450,-87,158},81},
+            {TEXT("Turret"),{-4760,3520,667},{-5550,2290,495},84}
         };
+        const bool bCollege=FParse::Param(FCommandLine::Get(),TEXT("CollegeViews"));
         const bool bCivic=FParse::Param(FCommandLine::Get(),TEXT("CivicViews"));
         const bool bGate=FParse::Param(FCommandLine::Get(),TEXT("GateViews"));
         const bool bLake=FParse::Param(FCommandLine::Get(),TEXT("LakeViews"));
-        if (TownView==0 && (bCivic || bGate || bLake))
+        if (TownView==0 && (bCollege || bCivic || bGate || bLake))
         {
-            const TCHAR* First=bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
+            const TCHAR* First=bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
             while(TownView<UE_ARRAY_COUNT(Views) && FCString::Strcmp(Views[TownView].Name,First)!=0)
                 ++TownView;
         }
@@ -358,7 +366,8 @@ void AMarketController::AdvanceTour(float Dt)
         else if (TownView > 0 && Elapsed < 1.6f) return;
         if (TownView == UE_ARRAY_COUNT(Views) ||
                  (bLake && !bGate && !bCivic && FCString::Strcmp(Views[TownView].Name,TEXT("GateFront"))==0) ||
-                 (bGate && !bCivic && FCString::Strcmp(Views[TownView].Name,TEXT("Bank"))==0))
+                 (bGate && !bCivic && !bCollege && FCString::Strcmp(Views[TownView].Name,TEXT("Bank"))==0) ||
+                 (bCivic && !bCollege && FCString::Strcmp(Views[TownView].Name,TEXT("University"))==0))
         {
             SetViewTarget(Player);
             GetHUD()->bShowHUD=true;
@@ -444,8 +453,23 @@ void AMarketController::AdvanceTour(float Dt)
                 return Pass && !Pass->IsPartial() && Pass->PathPoints.Num()>=2 && Pass->GetPathLength()<1030;
             };
             if(!CrossWall(0)) { Fail(TEXT("gate threshold")); return; }
-            for(int Passage : MarketRoutes::Passages)
-                if(!CrossWall(Passage)) { Fail(TEXT("arcade crossing")); return; }
+            for(int Passage : MarketRoutes::CrossStreets)
+                if(!CrossWall(Passage)) { Fail(TEXT("open cross street")); return; }
+            for(int S : {-1,1})
+            {
+                const double Y=S*MarketRoutes::WallEnd;
+                if(!GetWorld()->LineTraceTestByChannel(FVector(-5900,Y,149),FVector(-5240,Y,149),ECC_Pawn) ||
+                    !CrossWall(Y+S*555)) { Fail(TEXT("gatehouse end or bypass")); return; }
+            }
+            const auto& College=CivicSquare::University;
+            for(const FVector& P : {College.Landing(), FVector(13600,-11560,0),FVector(14600,-11560,0)})
+            {
+                const auto* Walk=UNavigationSystemV1::FindPathToLocationSynchronously(
+                    GetWorld(),Player->GetNavAgentLocation(),P,Player);
+                if(!Walk || Walk->IsPartial() || Walk->PathPoints.Num()<2)
+                    { Fail(TEXT("university reading court")); return; }
+            }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour both wall ends, five clear streets and university passed"));
             if(!GetWorld()->LineTraceTestByChannel(FVector(-5920,608,130),FVector(-5250,608,130),ECC_Pawn) ||
                !GetWorld()->LineTraceTestByChannel(FVector(-5920,-608,130),FVector(-5250,-608,130),ECC_Pawn))
                 { Fail(TEXT("gate wall connection")); return; }
@@ -615,6 +639,16 @@ void AMarketController::AdvanceTour(float Dt)
                 Next();
                 break;
             }
+            if (FParse::Param(FCommandLine::Get(),TEXT("CollegeWalk")))
+            {
+                if(Elapsed<.35f) break;
+                Player->Orbit(-90-Player->Heading(),-33-Player->Tilt());
+                TestCursor=CastChecked<AMarketHUD>(GetHUD())->CollegeCenter();
+                Key(EKeys::LeftMouseButton,IE_Pressed);
+                Stage=29;
+                Elapsed=0;
+                break;
+            }
             if (FParse::Param(FCommandLine::Get(),TEXT("BankWalk")))
             {
                 if(Elapsed<.35f) break;
@@ -712,6 +746,16 @@ void AMarketController::AdvanceTour(float Dt)
             TestCursor=CastChecked<AMarketHUD>(GetHUD())->RouteCenter();
             Key(EKeys::LeftMouseButton,IE_Pressed);
             Next();
+            break;
+        case 29:
+            if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if(Elapsed<.5f || !Path.IsEmpty()) break;
+            if(FVector::Dist2D(Here,CivicSquare::University.Landing())>61)
+                { Fail(TEXT("campus walk")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour arrived at university in %.1f seconds"),Elapsed);
+            if(bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketScholar.png"),true,false);
+            Stage=15;
+            Elapsed=0;
             break;
         case 25:
         case 26:

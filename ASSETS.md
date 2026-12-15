@@ -18,6 +18,8 @@ For 0.1.8, `Scripts/sun_gate.py` rebuilds the original arch and towers with a cl
 
 `MarketCivic.cpp` builds four original façades, a ribbed dome, a compass mosaic and lettering from geometric strokes. The Priston National Bank takes architectural cues from the [Zurich headquarters at Bürkliplatz](https://arc-architekten.ch/content/uploads/226_SNB_A4.pdf#page=1). The bank sign, stonework and roof are original geometry. The chimney wisps come from `MarketWeather.cpp` and the translucent shader in `Scripts/weather_art.py`. No photographs, external textures or government insignia were imported.
 
+For 0.1.9, `MarketUniversity.cpp` builds the sandstone hall, rose window, cloisters, books, quills and desks from original geometry using Sunwell’s existing material palette. `MarketGate.cpp` replaces the long side walls and arches with short stone sections and two slate-roofed end towers. The images in `Docs/Views` are captures from the packaged game.
+
 The clock tower, streets, trees, window lights and props use original geometry in `MarketArchitecture.cpp` and `MarketStreets.cpp`. The project screenshot is a capture of the game. No marketplace characters or third-party environment packs are included.
 
 The Priston name and branding, artistic designs, story, dialogue, images and Unreal assets in Content are reserved separately from that code license. You may download and build the project with its included assets for personal playtesting and development of contributions to Priston. Please obtain permission from the project owner before redistributing these assets or using them in other projects.

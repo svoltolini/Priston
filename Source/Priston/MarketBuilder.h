@@ -78,6 +78,8 @@ struct FMarketBuilder
     void Garden(V P, double Yaw, int Count);
     void LakeWard();
     void CivicWard();
+    void College();
+    void Inscribe(V Centre, FString Text, double Width, C Color);
     void Office(const CivicSquare::FOffice& Site);
     TArray<V> Flues;
     void LakesideHouse(V P, double Yaw, int Style);

@@ -69,66 +69,46 @@ void FMarketBuilder::CurtainWall()
         }
         Flush();
     };
-    auto Arcade=[&](int Y)
+    // A surviving section of the old defences along the approach to the
+    // orchard. The two short returns meet a pair of capped end towers.
+    constexpr int End=MarketRoutes::WallEnd;
+    Wall(-End,-508);
+    Wall(508,End);
+    for(int S : {-1,1})
     {
-        Frame(V(X,Y,0));
-        // Segmental arch spanning the whole cross street, with a double
-        // course of shaped stones on both faces and a continuous soffit.
-        constexpr double Width=294, Rise=164;
-        Solid(V(0,0,433),V(116,Width*2,108));
-        for(int I=0;I<21;++I)
+        Frame(V(X,S*End,0));
+        Solid(V(0,0,319),V(391,391,638));
+        Town.Ring(V(0,0,0),239,221,72,16,Stone);
+        Town.Ring(V(0,0,72),227,221,22,16,Light);
+        Town.Ring(V(0,0,94),208,194,461,16,Stone*.83f);
+        for(int K=0;K<13;++K)
         {
-            auto Arc=[](int K,double Band)
-            {
-                const double A=UE_DOUBLE_PI*K/21;
-                return V(0,(Width+Band)*FMath::Cos(A),234+(Rise+Band)*FMath::Sin(A));
-            };
-            const V A=Arc(I,0),B=Arc(I+1,0),C0=Arc(I,43),D=Arc(I+1,43);
-            const V Depth(I==10?87:73,0,0);
-            const C Tint=I==10 ? Light : Stone*Quarry.FRandRange(.88f,1.23f);
-            Town.Quad(A-Depth,A+Depth,B+Depth,B-Depth,Tint);
-            for(int S : {-1,1})
-            {
-                const V Face=Depth*S,Backing(50*S,0,0);
-                const V L(0,C0.Y,450),R(0,D.Y,450);
-                if(S==1)
-                {
-                    Town.Quad(A+Face,C0+Face,D+Face,B+Face,Tint);
-                    Town.Quad(C0+Backing,L+Backing,R+Backing,D+Backing,Stone);
-                }
-                else
-                {
-                    Town.Quad(A+Face,B+Face,D+Face,C0+Face,Tint);
-                    Town.Quad(C0+Backing,D+Backing,R+Backing,L+Backing,Stone);
-                }
-                Town.Quad(C0+Face,D+Face,D+Backing,C0+Backing,Tint);
-            }
+            const double Radius=211.-K;
+            Town.Ring(V(0,0,96+K*35),Radius,Radius-1,32,16,Stone*Quarry.FRandRange(.87f,1.1f));
         }
-        for(int S : {-1,1})
+        Town.Ring(V(0,0,548),204,239,52,16,Stone);
+        Town.Ring(V(0,0,600),246,246,25,16,Light);
+        for(int K=0;K<12;++K)
         {
-            Town.Box(V(0,S*323,171),V(163,61,342),Stone);
-            Town.Box(V(0,S*323,225),V(187,81,26),Light);
-            Town.Box(V(0,S*323,44),V(192,78,82),Stone*.84f);
-            Solid(V(0,S*323,166),V(164,62,332));
+            const V D=V::ForwardVector.RotateAngleAxis(K*30,V::UpVector);
+            Town.Box(D*211+V(0,0,545),V(39,29,92),Light,FRotator(0,K*30,0));
+            Town.Plank(D*155+V(0,0,679),V(33,31,114),Dark,FRotator(0,K*30,0));
         }
-        Town.Box(V(0,0,457),V(139,685,23),Light);
-        for(int K=-2;K<=2;++K)
-            Town.Box(V(0,K*136,498),V(118,87,66),Stone);
+        Town.Ring(V(0,0,623),180,180,118,16,Oak);
+        for(int K=0;K<8;++K)
+        {
+            Frame(V(X,S*End,0),K*45.);
+            Town.Box(V(-209,0,411),V(14,25,96),Dark);
+            Town.Box(V(-212,0,466),V(17,50,11),Light);
+            Town.Box(V(-212,0,358),V(17,50,11),Stone);
+            Glass(EMarketGlow::Evening).Box(V(-217,0,414),V(5,14,78),Dye(0x384348));
+        }
+        Frame(V(X,S*End,0));
+        Spire(V(0,0,734),257,325,Dye(0x374654));
         Flush();
-    };
-    int Start=-13000;
-    for(int Y : MarketRoutes::Passages)
-    {
-        if(Start<0 && Y>0)
-        {
-            Wall(Start,-508);
-            Start=508;
-        }
-        Wall(Start,Y-294);
-        Arcade(Y);
-        Start=Y+294;
+        for(int Side : {-1,1}) Bench(V(X+Side*327,S*End,0),Side>0 ? 180:0);
+        Flush();
     }
-    Wall(Start,6900);
 }
 
 void AMarketSquare::BuildDoors(bool bPlay)

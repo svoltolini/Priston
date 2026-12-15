@@ -12,6 +12,7 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | --- | --- |
 | Click the paving | Follow a route around obstacles |
 | Click either door of Sun Gate | Approach the gate and cross to the opposite side |
+| Click Walk to university | Follow the road to the reading court across town |
 | Click Walk to bank or a civic building | Walk to the bank or the selected entrance |
 | Click Walk to lake or Walk to market | Follow the streets to the central pier or back to the market |
 | A / D | Orbit left or right, including while following a click |
@@ -28,13 +29,19 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 
 ### Find the fire court
 
-From the fountain, face away from the cathedral. Follow the curving road past the clock tower to the twin stone towers. Click the wooden doors from either side to cross. The gate also opens as you approach along a route and closes once you are clear. Just inside Orchard Ward, the road circles a log fire with six benches. The fire settles to glowing coals in clear daylight. Press **N** to preview sunset and again to see the flames at night.
+From the fountain, face away from the cathedral. Follow the curving road past the clock tower to the twin stone towers. Click the wooden doors from either side to cross. The gate also opens as you approach along a route and closes once you are clear. Two smaller, round towers mark the ends of the wall. You can walk around either one. Just inside Orchard Ward, the road circles a log fire with six benches. The fire settles to glowing coals in clear daylight. Press **N** to preview sunset and again to see the flames at night.
 
 ### Visit Civic Square
 
 Click **Walk to bank** below the clock. The route ends at the steps of Priston National Bank. Orbit with A or D to see the copper dome of the Priston Assembly across the compass mosaic. The City Registry and Priston Treasury flank the road back to town. Click a building to walk to its doors. The buildings have no interiors or financial and government services yet.
 
 At dusk, look for the bank’s illuminated stone arches and the single Zürich flag on its roof. Smoke rises from the bank, registry and selected town chimneys. It moves with the wind and becomes denser in winter.
+
+### Visit Priston University
+
+Click **Walk to university** to cross town from the waterfront. Look for the open book above the circular window. Orbit with **A** or **D** to see the shelves under the side galleries and zoom in on the two reading desks. The court is open to explore. The hall and skill training are planned for later. Click **Walk to market** for the return trip.
+
+[University](Docs/Views/University.jpg) · [Reading desk](Docs/Views/Book.jpg) · [Bank at night](Docs/Views/Bank.jpg) · [Sun Gate and both paths](Docs/Views/Ramparts.jpg) · [Orchard fire](Docs/Views/Hearth.jpg)
 
 ### Find the waterfront
 

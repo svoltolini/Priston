@@ -43,6 +43,7 @@ void AMarketController::BeginPlay()
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("SeasonCycle"))) SeasonStage = 0;
     if (bTour && bCapture && (FParse::Param(FCommandLine::Get(),TEXT("TownViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("LakeViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("CollegeViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("CivicViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("GateViews")))) TownView = 0;
 #endif
@@ -138,6 +139,11 @@ void AMarketController::Click()
         if (UI && UI->OverClose(Cursor.X,Cursor.Y)) Cancel();
         return;
     }
+    if (UI && UI->OverCollege(Cursor))
+    {
+        GoTo(CivicSquare::University.Landing(),false);
+        return;
+    }
     if (UI && UI->OverBank(Cursor))
     {
         GoTo(CivicSquare::Bank().Landing(),false);
@@ -162,7 +168,11 @@ void AMarketController::Click()
                 GoTo(Office.Landing(),false);
                 return;
             }
-    if (Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(MarketRoutes::GateDoor))
+    if (Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(CivicSquare::University.Id))
+    {
+        GoTo(CivicSquare::University.Landing(),false);
+    }
+    else if (Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(MarketRoutes::GateDoor))
     {
         const int Side=GetPawn()->GetActorLocation().X>MarketRoutes::GateX ? -1 : 1;
         GoTo(FVector(MarketRoutes::GateX+Side*758,0,0),false);

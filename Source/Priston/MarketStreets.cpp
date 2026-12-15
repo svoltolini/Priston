@@ -71,7 +71,9 @@ void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bo
         for(FFacets& Patch : Patches)
         {
             Town=MoveTemp(Patch);
-            Flush(Pavers);
+            // These flush stones receive building shadows but have less
+            // than a centimetre of relief. Keep them out of the shadow pass.
+            if(auto* Ground=Flush(Pavers)) Ground->SetCastShadow(false);
         }
     }
 }
@@ -483,4 +485,5 @@ void FMarketBuilder::Build()
     LakeWard();
     FireCourt();
     CivicWard();
+    College();
 }

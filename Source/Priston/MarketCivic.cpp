@@ -27,12 +27,15 @@ const TCHAR* Stroke(TCHAR Letter)
     case 'S': return TEXT("413010010213334445361605");
     case 'T': return TEXT("0040 2026");
     case 'U': return TEXT("000516364540");
+    case 'V': return TEXT("002640");
     case 'Y': return TEXT("002326 4023");
     default: return TEXT("");
     }
 }
 
-void Inscribe(FFacets& Mesh, V Centre, FString Text, double Width, C Color)
+}
+
+void FMarketBuilder::Inscribe(V Centre, FString Text, double Width, C Color)
 {
     const double Unit=Width/(6*Text.Len()-2);
     for(int I=0;I<Text.Len();++I)
@@ -43,13 +46,12 @@ void Inscribe(FFacets& Mesh, V Centre, FString Text, double Width, C Color)
         {
             if(*P==' ') { First=true; ++P; continue; }
             const V Next=Centre+V(0,(6*I+P[0]-'0')*Unit-Width*.5,(3-P[1]+'0')*Unit);
-            if(!First) Mesh.Beam(Last,Next,Unit*.72,Color);
+            if(!First) Town.Beam(Last,Next,Unit*.72,Color);
             First=false;
             Last=Next;
             P+=2;
         }
     }
-}
 }
 
 void FMarketBuilder::Office(const FOffice& Site)
@@ -220,7 +222,7 @@ void FMarketBuilder::Office(const FOffice& Site)
     Town.Box(V(Front+55,0,Lintel),V(223,2*Port+66,86),Light);
     Town.Box(V(Front-59,0,Lintel),V(12,2*Port+38,77),Enamel);
     for(int S : {-1,1}) Town.Box(V(Front-62,0,Lintel+S*38),V(9,2*Port+54,6),Gold);
-    Inscribe(Town,V(Front-71,0,Lintel),Site.Name,Inscription,Linen);
+    Inscribe(V(Front-71,0,Lintel),Site.Name,Inscription,Linen);
     if(Grand)
     {
         // A triangular pediment over the Assembly, a stone balcony at the bank.
