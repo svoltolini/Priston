@@ -126,15 +126,15 @@ ATraveler::ATraveler()
     Boom->SetupAttachment(GetRootComponent());
     Boom->SetUsingAbsoluteRotation(true);
     Boom->SetRelativeLocation(V(0,0,45));
-    Boom->SetRelativeRotation(FRotator(-39,12,0));
-    Boom->TargetArmLength = 1850;
+    Boom->SetRelativeRotation(FRotator(-37,6,0));
+    Boom->TargetArmLength = 2180;
     Boom->ProbeSize = 20;
     Boom->bDoCollisionTest = true;
     View = CreateDefaultSubobject<UCameraComponent>(TEXT("View"));
     View->SetupAttachment(Boom, USpringArmComponent::SocketName);
-    View->FieldOfView = 66;
+    View->FieldOfView = 85;
     // Look a little ahead so the approaching streets stay in frame.
-    View->SetRelativeRotation(FRotator(7.5,0,0));
+    View->SetRelativeRotation(FRotator(18.5,0,0));
 }
 
 void ATraveler::Orbit(float Yaw, float Pitch)
@@ -147,10 +147,11 @@ void ATraveler::Orbit(float Yaw, float Pitch)
 
 void ATraveler::Zoom(float Steps)
 {
-    Boom->TargetArmLength = FMath::Clamp(Boom->TargetArmLength - Steps*95.f, 490.f, 2240.f);
+    Boom->TargetArmLength = FMath::Clamp(Boom->TargetArmLength - Steps*95.f, 490.f, 3100.f);
 }
 
 float ATraveler::Heading() const { return Boom->GetComponentRotation().Yaw; }
+float ATraveler::Tilt() const { return Boom->GetComponentRotation().Pitch; }
 float ATraveler::Distance() const { return Boom->TargetArmLength; }
 void ATraveler::SetRunning(bool bRunning) { GetCharacterMovement()->MaxWalkSpeed = bRunning ? 385 : 190; }
 

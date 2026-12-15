@@ -1,8 +1,8 @@
 # Priston
 
-Sunwell Market is the first playable area in an original free-to-play fantasy RPG. Explore the square, circle the fountain and talk to Mira. This early build runs locally on Apple Silicon. Multiplayer and Windows are later [milestones](Docs/ROADMAP.md).
+The lakeside city of Sunwell is the first playable area in an original free-to-play fantasy RPG. Circle the fountain, speak with Mira and follow the lanes past the Sun & Bell inn. Cross the canal to the Cathedral of the Tides, explore the pottery shop under its green roof or take the road past the clock tower to Sun Gate. This build runs locally on Apple Silicon. Multiplayer and Windows are later [milestones](Docs/ROADMAP.md).
 
-![Sunwell Market with Mira beside the fountain](Docs/Sunwell.png)
+![Spring at Lake Sunwell with flowering trees, painted houses and a sailboat at the pier](Docs/Sunwell.png)
 
 ## Play on Mac
 
@@ -11,13 +11,53 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | Control | Action |
 | --- | --- |
 | Click the paving | Follow a route around obstacles |
-| WASD | Move relative to the camera and cancel the route |
+| Click either door of Sun Gate | Approach the gate and cross to the opposite side |
+| Click Walk to university | Follow the road to the reading court across town |
+| Click Walk to bank or a civic building | Walk to the bank or the selected entrance |
+| Click Walk to lake or Walk to market | Follow the streets to the central pier or back to the market |
+| A / D | Orbit left or right, including while following a click |
+| W / S | Tilt toward an overhead view or back toward the horizon |
 | Hold Shift | Walk instead of running |
 | Hold the right mouse button and drag | Rotate and tilt the view |
 | Scroll the mouse wheel or trackpad | Zoom |
+| N | Advance through sunset, dark night, dawn and noon |
+| F | Advance to the next season at the same time of day |
+| R | Start or stop a shower, or a flurry in winter |
 | Click Mira or her name | Approach her and open the conversation |
 | Close or Escape | Dismiss dialogue or cancel a route |
 | Command + Q | Quit |
+
+### Find the fire court
+
+From the fountain, face away from the cathedral. Follow the curving road past the clock tower to the twin stone towers. Click the wooden doors from either side to cross. The gate also opens as you approach along a route and closes once you are clear. Two smaller, round towers mark the ends of the wall. You can walk around either one. Just inside Orchard Ward, the road circles a log fire with six benches. The fire settles to glowing coals in clear daylight. Press **N** to preview sunset and again to see the flames at night.
+
+### Visit Civic Square
+
+Click **Walk to bank** below the clock. The route ends at the steps of Priston National Bank. Orbit with A or D to see the copper dome of the Priston Assembly across the compass mosaic. The City Registry and Priston Treasury flank the road back to town. Click a building to walk to its doors. The buildings have no interiors or financial and government services yet.
+
+At dusk, look for the bank’s illuminated stone arches and the single Zürich flag on its roof. Smoke rises from the bank, registry and selected town chimneys. It moves with the wind and becomes denser in winter.
+
+### Visit Priston University
+
+Click **Walk to university** to cross town from the waterfront. Look for the open book above the circular window. Orbit with **A** or **D** to see the shelves under the side galleries and zoom in on the two reading desks. The court is open to explore. The hall and skill training are planned for later. Click **Walk to market** for the return trip.
+
+[University](Docs/Views/University.jpg) · [Reading desk](Docs/Views/Book.jpg) · [Bank at night](Docs/Views/Bank.jpg) · [Sun Gate and both paths](Docs/Views/Ramparts.jpg) · [Orchard fire](Docs/Views/Hearth.jpg)
+
+### Find the waterfront
+
+Click **Walk to lake** under the clock. You can turn the camera with A and D along the way. Click any patch of open ground to explore a side street. At the water, look for the green clock tower on the Linden Hill side and follow the stone promenade to the outer piers. Click **Walk to market** to head back from the shore. The boats and new houses are scenery.
+
+From the market, follow either towpath past the last bridge to reach the same landing. Look up at the cathedral from the bridge to see its two pennants catch the wind. Press **F** to cycle back to spring for the flowering trees in Orchard Ward.
+
+Only the mouse sets a destination. For a close look at the new buildings, zoom in on the red shutters beside the pottery shop, then tilt toward an overhead view with W to see how the slate and clay tiles overlap. To visit the pottery shop, look to the right of the fountain from the starting view and find the sign with three jugs. Click the ground by the door and the roof lifts as you approach. Walk through the opening to see the shelves. The shop is for exploration. Trading comes later.
+
+### A year in Priston
+
+A day takes **60 minutes of play**. At sunset, the first windows light up, followed by the street lamps, fires and later households. The lights fade as the sun rises. The timing changes with the season. One game hour passes every two and a half minutes. A fresh calendar starts at 15:00 on the first day of spring. Each season covers two calendar days. Look at the clock above the market or the watch in the corner of the screen. The game remembers the date, time and weather between sessions.
+
+Spring brings fruit blossom. Summer has the longest evenings and driest weather. Leaves turn copper in autumn. In winter the sun stays lower, the trees thin out and snow gathers on the roof tiles and bridge. The spring thaw leaves the streets wet. Rain and snow come at irregular intervals, usually with long spells of clear weather in between.
+
+To see winter on a fresh start, press **F** three times, pausing three seconds between presses to see each transition. Press **R** for snow. Press **N** for sunset and again for night. Watch the lanterns come on along the river. Each preview changes the current calendar and ordinary play continues from there.
 
 ## Build from source
 
@@ -34,7 +74,7 @@ git lfs fsck
 open Builds/Mac/Priston.app
 ```
 
-Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. On a source-only checkout, the build creates the map, material and four Blueprints from the included script. If the six assets are present in Git LFS, the build uses them directly. It leaves existing assets untouched.
+Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the twenty-six assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, five house designs, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
 
 Run `./Scripts/mac.sh tour` to test the standalone build and print frame times at 2560 × 1440. See [development notes](Docs/DEVELOPMENT.md) for instructions on editing the market and testing changes.
 

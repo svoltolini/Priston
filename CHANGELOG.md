@@ -1,5 +1,76 @@
 # Changes
 
+## 0.1.9 · The university reading court
+
+- Shortened the inner wall at Sun Gate. Two round towers mark the ends, leaving room to walk around either side and keeping all five cross streets open.
+- Extended the inland bank of the river for Priston University. Follow **Walk to university** to the reading court, with two book galleries, open folios, quills and lanterns. Skill training will come later.
+- Added route checks for the court, both reading desks and the paths around the towers. Added day and night inspection views of the university and wall.
+- Faded distant light pools, reduced allocations in the flame animation and disabled shadow casting on the shallow paving detail.
+
+## 0.1.8 · Sun Gate and Civic Square
+
+- Replaced the waterfront grid and bridge paving with the same worn, bevelled cobbles as the original market. Continued the lane borders across the old city limits.
+- Gave the lakeside houses overlapping tiles and the original craft textures for plaster, limestone, timber and clay. Added staggered masonry to the quays and perimeter.
+- Connected the Sun Gate towers to a continuous inner wall with five open side arches. Click the hinged oak doors or approach on foot from either side.
+- Removed the flags, poles and banner rails from Sun Gate. The cathedral, bridge and market now fly only Zürich’s blue and white diagonal.
+- Reduced lamp rows, added torches and built a gathering space with a bonfire on the Orchard Ward side of the gate.
+- Extended the western shore with Civic Square. Click **Walk to bank** to visit Priston National Bank. Click the front of the assembly, treasury or registry to approach its doors. The buildings are exteriors for now.
+- Lit the bank entrance, stone piers and roof flag at dusk. Added chimney smoke that rises, drifts downwind and thickens in winter.
+- Staggered the window lights and eased the street lamps and fires in at dusk and out at dawn. The court fire burns down to embers in clear daylight.
+- Made the tour wait for the navigation mesh to finish building before measuring connected land.
+
+## 0.1.7 · Lake Sunwell
+
+- Opened the former perimeter to Orchard Ward, Linden Hill, Upper River and a lakefront promenade with five walkable piers. Two new bridges connect the long towpaths.
+- Added Zürich-inspired plaster houses, projecting bays, coloured shutters, fruit stalls, gardens, a second working clock tower and nine sailing boats.
+- Added flowering cherry and pear canopies and wind-driven cloth on both cathedral spires. Rain and snow continue throughout the new districts.
+- Click the route under the clock for the central pier or the return trip from the shore. Click the paving to change course.
+- The packaged tour measures connected ground area and checks the approaches to all five landings. A longer test walks to the lake and back.
+
+## 0.1.6 · Four seasons on the river
+
+- A 60-minute day and an eight-day year now drive sunlight, clouds, wind, wetness and snowfall. A single local calendar survives map changes and restarts.
+- Spring blossom gives way to summer greenery, copper leaves and snowy winter branches. Snow collects on the highlands, roofs, parapets and paving, then thaws into wet stone.
+- Replaced the fixed shower timer with randomized fair spells and passing storms. Softened rain impacts and lowered the outdoor rain gain by about 7 dB.
+- Added a working four-faced tower clock, a matching HUD watch and blue and ivory standards on the main bridge. Press F to advance a season, N for time and R for rain or winter snow.
+- The packaged tour can simulate a year, verify save continuity and inspect seasonal transitions, accumulation and thaw.
+
+## 0.1.5 · Wind and water
+
+- Rebuilt the fountain with eight falling streams, spray, foam and spreading rings. Added surface waves, reflections and a flowing current under the bridges.
+- Aligned the road borders and pairs of lamps. Replaced the fire bowls with iron-bound torches that flicker and lean in the wind.
+- Added passing showers, wet cobbles, rain sounds, drifting clouds, changing mist and a darker night. R toggles rain independently of the N time preview.
+- Added two Blender house designs, an alpine skyline, forested foothills and new planting. Wind now moves tree canopies, garden foliage and market pennants.
+- Extended the automated tour with a rain and drying sequence, torch and wind measurements, street clearance checks and five more camera angles.
+
+## 0.1.4 · Market crafts
+
+- Replaced the houses across 69 lots with three original Blender designs. Look for oak galleries, paired dormers and a projecting malt hoist.
+- Added individual overlapping roof tiles, dressed stone, timber grain, lime plaster, leaded windows and a new green roof over the pottery shop.
+- Gave street trees tapered branches, smaller twigs and clusters of leaves in green and amber.
+- Added two lighter versions of each new model for distant views. The packaged tour now checks all four models, adds four views and tests the pottery roof on entry and exit.
+
+## 0.1.3 · Cathedral Quays
+
+- Expanded the walls from roughly 71 m to 117 m across. Opened up the market, curved the main streets and connected two banks of a canal with three stone bridges.
+- Added the Cathedral of the Tides, an original Blender landmark, and moved Sun Gate to the south. Added an explorable pottery shop with a roof that lifts near the doorway.
+- Added directional wood grain, soft tree crowns, distance haze and new lighting along the river and in the shop.
+- Changed movement to click only. A and D orbit, W and S tilt, and the camera can turn without interrupting a route. Right-drag and scroll still work.
+- Extended the game tour to verify the new routes, controls, landmarks and pottery cutaway.
+
+## 0.1.2 · Old Town
+
+- Expanded the playable streets into a walled district with a cart road, 47 timber buildings, a clock tower and the twin spires of the Sun Gate.
+- Built the gatehouse in Blender and imported it as a static mesh. Added pitched tiled roofs, dormers, balconies, ivy, shuttered windows, trade signs and a sheltered inn frontage.
+- Added cobbles, a sun mosaic, streetside loads of barrels and crates, fruit, loaves and pottery. Extended the lighting cycle to the new streets.
+- Widened the default camera view. Added four navigation checks and repeatable architectural camera views to the tour.
+
+## 0.1.1 · Sunwell after dark
+
+- Added a continuous day and night cycle with moving sun and moon shadows, golden evening light and a cool glow at the fountain.
+- Added iron and copper lamp posts, hanging stall and doorway lanterns, windows that light in stages, and four braziers with moving flames and rising embers.
+- Added the N key for time previews and an automated lighting check in the packaged tour.
+
 ## 0.1.0 · Sunwell Market
 
 - Added an original low-poly market with a stone fountain, produce stalls, timber houses, a gate, trees, benches and lanterns.

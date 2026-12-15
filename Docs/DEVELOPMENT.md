@@ -19,9 +19,76 @@ If the compiler is missing, use `xcodebuild -downloadComponent MetalToolchain`. 
 3. Use BP_Mira for the name, greeting, clothing colors and interaction radius. BP_Traveler controls the player palette. BP_Sunwell holds the town seed, wood and water colors, and ambient volume. Start a fresh play session after editing these defaults.
 4. Save, check the changed files and commit the source and affected assets together. Avoid concurrent edits to a Blueprint or map.
 
-MarketSquare.cpp builds the town from centimeter-scale geometry with simplified collision. Facets.h generates flat-shaded primitives. TownFigure.cpp animates the temporary cast. MarketPlay.cpp handles local Enhanced Input, navigation and interaction requests. MarketHUD.cpp draws the prompts and dialogue. The guide's range check belongs to the character. A future networked version will need server validation, replication and client testing.
+MarketSquare.cpp assembles the town, lighting groups and collision. MarketStreets.cpp lays out the blocks and street furniture. MarketArchitecture.cpp places the Blender houses, fits the illuminated panes and trade signs, and builds the walls and towers. MarketQuays.cpp builds the canal, walkable bridges and pottery interior. The pottery roof is attached to the shop sign. Both hide when the local player approaches the doorway and return when the player leaves. Each building has a separate mesh for visibility culling. Facets.h projects centimetre-scale coordinates onto weathered surfaces. TownFigure.cpp animates the temporary cast. MarketPlay.cpp handles local Enhanced Input, navigation and interaction requests. MarketHUD.cpp draws the prompts and dialogue. The guide's range check belongs to the character. A future networked version will need server validation, replication and client testing.
 
-The level, material and four Blueprints use Git LFS when versioned. A clean source-only checkout generates them automatically on the first build. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
+The level, eight static meshes, nine materials, four textures and four Blueprints use Git LFS when versioned. A clean source-only checkout generates them automatically on the first build. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
+
+### Blender buildings and vegetation
+
+Run `./Scripts/mac.sh model` to regenerate the working files in `Saved/Blender`. Copy any manual edits elsewhere first. The generator overwrites the editable full-detail `.blend` files, FBX exports and textures. Authoring dimensions use centimetres. Blender stores metres, with FBX conversion on export.
+
+- `Scripts/sun_gate.py` and `Scripts/cathedral.py` create Sun Gate (13.12 m wide, 12.35 m high) and the Cathedral of the Tides (19.16 m wide, 21.82 m high). Both are exterior landmarks.
+- `Scripts/craft_models.py` creates Guildhall, Weaver, Malthouse, CountingHouse, Dyers and KilnRoof. Each has a full mesh and two simpler versions named `_LOD1` and `_LOD2`. The middle distance uses one face per tile. The far roof uses continuous slopes. Keep the window recesses aligned with the panes in `FMarketBuilder::House` so the evening lights stay behind the leadwork. Check the dormers and side windows too.
+- `Scripts/blender_parts.py` handles shared geometry and export. The craft models project their UVs along each face's longest edge into four padded regions for oak, limestone, plaster and tile.
+- `Scripts/craft_maps.py` creates four linear TGA maps. The 2048 × 2048 `T_CraftDetail` stores tangent normal X and Y in red and green, colour variation in blue and roughness in alpha. `M_Craft` combines the texture with vertex colour. The 1024 × 1024 `T_LeafSpray` uses an alpha mask for a twig with leaves. `MarketStreets.cpp` grows the trunk and branches from a seed and arranges the leaf clusters around their tips. `M_Leaves` draws both sides.
+
+BP_Sunwell references the models and materials. The first import embeds each model's distance levels in a single static mesh. To apply later changes, reimport the affected mesh, its two lower levels where applicable and any changed textures in Unreal. Check vertex colours, normals, scale and roof coverage at all distances. Collision uses separate shapes in C++ so individual tiles and timbers stay out of the navigation mesh.
+
+A 0.1.8 Git LFS checkout includes the open Sun Gate mesh, revised cathedral, navigation bounds and materials. For a previously generated source-only town, back up custom art and the level, close the editor, then regenerate the gate and cathedral with `./Scripts/mac.sh model`. Reimport `Saved/Blender/SM_Cathedral.fbx` and `Saved/Blender/SM_SunGate.fbx` in the editor, preserving vertex colours, save and close it. Run `./Scripts/mac.sh weather` to update the material graphs, BP_Sunwell and navigation bounds. Older cathedral and gate meshes include fixed cloth. Older gate meshes also have a solid centre. A new source-only build generates all of these changes automatically.
+
+## Streets and weather
+
+`MarketRoutes.h` holds the street plan in centimetres. The signed distance to the edge is negative on the road. Use this function for the edge stones, lamp placement and clearance tests. Keep the towpaths and the ends of the bridge decks free. `MarketHills.cpp` samples a continuous ring of ridges beyond the walls, with snow by height and slope.
+
+### Lake Sunwell
+
+`MarketLake.cpp` defines the inland boundary and shoreline in eight adjacent plots plus the civic peninsula. The two central plots extend the existing market paving and leave an eight-metre channel. Keep the pier deck flush at Z = 0 and the rail openings aligned with the dock. The water plane at Z = −168 cm has no navigation. The outer wall follows the exposed plot edges. Update `resize_navigation` in `Scripts/build_market.py` before expanding beyond the current 390 × 330 m navigation volume.
+
+The new houses use variations in storeys, roof pitch, façade colour, shutters and window bays. Their glazed panes share the market lighting groups. The cathedral cloth anchors sit at (4068, ±658, 2223) cm. The spire flags, bank standard, market bunting and bridge standards share a 45 Hz mesh update. Sun Gate has bare stone towers with short gilded tips and no flags. UV0 between U = 2 and U = 3 identifies the blossom clusters on terminal shoots. Spring weight controls the petal radius. Rain and snow recycle a 120 m field around the camera, outside the visible fade.
+
+### Civic Square
+
+The peninsula adds 57 × 62.5 metres of land west of the central pier. Its three exposed sides join the lake wall. Keep the bank avenue at X = −3100 cm clear of benches and lights. `CivicSquare.h` stores stable component tags, building footprints, names and approach points. The controller resolves clicks on a building or its steps to the same entrance used in route tests. The sites are exterior landmarks. Future services can use the tags independently of the mesh, with permissions and account state on the server.
+
+`MarketCivic.cpp` builds the stone courses, columned entrances, roofs, windows and lettering in the existing town material. The bank’s main lighting belongs to the lantern group. The roof flag shares the cathedral’s cloth update. If the bank moves, check its pole against the small lights on either side of the flag.
+
+House flue locations match the first pair of chimney pots in `Scripts/craft_models.py`. Changing the Blender heights, pitches or pot locations requires updating `House` in `MarketArchitecture.cpp`. The registry and bank register their own outlets. The town batches 18 translucent quads per flue into one non-colliding mesh. In M_Spray, U from 2 to 3 identifies smoke, separate from the fountain’s U range. Inspect two Smoke frames and the fountain when changing the material.
+
+### Priston University
+
+The additional plot extends the inland edge of the east bank to Y = −15000 cm. `MarketUniversity.cpp` builds the reading court in the local coordinates of `CivicSquare::University`. Its `Priston.University` collision tag and the HUD link share a destination at (14100, −12635, 0) cm. Keep the approaches to both desks open. The gallery books and the folios are scenery for future skill training.
+
+### Sun Gate and surface consistency
+
+Use `FMarketBuilder::Cobblestones` for paved streets and bridges. It cuts 34 cm courses with irregular lengths and clipped edges, projects UVs in centimetres and uses the same weather material across the map. The stone and grout are visual. Flat walkable solids carry collision. The forest, planted yards, shop floor and pier boards keep their own surfaces. `FMarketBuilder::LakesideHouse` projects the four craft atlas quadrants with the same padding and density as the Blender generator. Preserve the staggered tile edges and check the roof against a nearby timber house in rain and clear light.
+
+The gate is centred at X = −5550 cm. Its two moving collision boxes follow the door pivots. They block the pawn while closed and stay out of Recast so the controller can plan through the doorway. Within the approach lane, the doors open away from the player at 628 cm and close beyond 702 cm. Clicking a door requests a point 758 cm beyond the threshold. Crossing on foot uses the same proximity behaviour. This is local single-player logic. Future multiplayer work needs to account for every occupant before closing the gate.
+
+Keep both sides of the gate sockets embedded in the tower drums. The inner wall ends at round towers 49.6 m apart. `MarketRoutes::WallEnd` sets the offset of each tower from the entrance. Keep the bypasses clear on both sides. `MarketRoutes::CrossStreets` sets the centres of five unobstructed streets. The court fire has a separate material for the coal bed. Only the coals retain a faint glow in clear daylight.
+
+### Shared calendar
+
+`UPristonClimate` is a GameInstance subsystem. It advances once before actors tick in the active, unpaused game world. It holds one `UPristonCalendar` for the play session. Sunwell supplies the initial hour, day length and automatic weather option when it is the first map. Maps without a market actor use the same default 60-minute day. The first visit begins at 15:00 on spring day 1. Two calendar days make a season. Each natural change blends over an in-game hour. The F preview blends over three real seconds.
+
+In standalone play the local save slot `PristonSeasons1` records the calendar, seasonal blend, precipitation, snowpack, wetness, random stream and remaining forecast every minute and on normal shutdown. Play time stops between visits. Editor sessions, automated tours and command-line weather overrides leave this save alone. Multiplayer will need one authority for the clock and forecast.
+
+For new maps, get **Priston Climate** from the Game Instance, then use **Get Calendar**. Read its date, hour, solar altitude, wind and precipitation values. Bind **Apply to Material** to each shared dynamic material instance on the map, passing the sky flag for the sky dome. Place the local lights and precipitation geometry to match the map and set the shelter parameter for covered areas. Map-specific presentation lives in the level. Never create a separate clock or advance time from a level actor.
+
+- A forecast draws 5–12 game hours of fair weather, extended by 32% in summer. Precipitation lasts 36–78 game minutes, plus a gradual fade. Clouds build over the preceding 22 game minutes. Winter produces snow and the other three seasons produce rain. The R preview changes the local weather immediately with a short fade. The next interval is random.
+- `MarketWeather.cpp` shares material instances between meshes. The RGB channels in `Weather` are rain, wetness and wind. `WinterState` carries snowfall, snowpack and cloud cover. `Season` carries the spring, autumn and winter weights, with the balance representing summer. `LightState` holds daylight, twilight and solar altitude. GPU motion drives the flakes, rain, canal and leaves. The streams, rings, clock hands and cloth update at 45 Hz.
+- `T_Current` stores slope in RG, refracted light patterns in B and the cloud field in A. The cloud field breaks up snow cover on roof slopes. `T_Sett` stores cobble relief in RG, value in B and the pooled water mask in A. Both use 1024 × 1024 linear samples.
+- Save manual graph work before running `./Scripts/mac.sh seasons` with the editor closed. The command rebuilds nine generated materials including M_Sunwell. The larger `weather` upgrade also refreshes the town and navigation. Reimport textures separately after editing their generators.
+- BP_Sunwell exposes **Automatic Showers** and **Rain Volume**. The latter defaults to 0.54. The pottery cutaway suppresses precipitation in the shop and reduces rain to 30% of its outdoor level. Snowfall has no rain track. The ambient sound softens in winter.
+
+## Lighting
+
+The sky light captures the clear atmosphere once, before the visible cloud dome appears. Keep that dome out of reflection captures so the sky light can reach shaded walls in the packaged build. The editor viewport shows the daytime layout. Start play to run the clock. BP_Sunwell exposes **Starting Hour** and **Cycle Minutes** under Town → Lighting. The defaults start a new calendar at 15:00 and advance one game hour per 150 seconds of play. The development build maps **N** to a three-second advance to the next preview time, including across midnight.
+
+`MarketLighting.cpp` drives the existing movable sun, a second directional light for the moon and the tint of the cached skylight. The directional lights cast shadows. Local lights have short ranges and no shadow maps. One warm light stays on inside the shop during daylight. The height fog starts beyond the immediate play area and takes its colour from the time of day. Torch flames share one dynamic section updated at 30 Hz while lit. Each light has its own phase. Passing showers also bring up the street lights at reduced intensity. The original vertex colors in `M_Sunwell` feed the base color and multiply the **Radiance** parameter for emissive sections. The brightness values assume the project's fixed exposure.
+
+`PristonTwilight.h` follows solar altitude. It evaluates five smooth curves for the streets, fires and three groups of windows. The clock runs at the natural rate during play. The same curves have a maximum change of 0.84 per second during fast previews. Loading a game starts immediately at the saved time’s brightness. The torches and bonfire share a fade for point lights, flame height, spark travel and glow. Only the sheltered pottery light retains 35% power in clear daylight.
+
+The helper `./Scripts/mac.sh lighting` only upgrades the original material graph.
 
 ## Verify a change
 
@@ -30,10 +97,102 @@ git lfs fsck
 ./Scripts/mac.sh build
 ./Scripts/mac.sh package
 ./Scripts/mac.sh tour
+./Scripts/mac.sh tour -MarketHour=22
+./Scripts/mac.sh tour -MarketRain
+./Scripts/mac.sh tour -MarketSnow
+./Scripts/mac.sh tour -MarketSnow -MarketHour=22
+./Scripts/mac.sh screenshots -MarketCycle -TownViews
+./Scripts/mac.sh screenshots -SeasonCycle
+./Scripts/mac.sh screenshots -LakeViews -LakeWalk
+./Scripts/mac.sh screenshots -GateViews -GateWalk -MarketHour=22
+./Scripts/mac.sh screenshots -CivicViews -BankWalk -MarketHour=22
+./Scripts/mac.sh screenshots -CivicViews -MarketHour=15
+./Scripts/mac.sh screenshots -RenderOffScreen -CollegeViews -CollegeWalk -MarketHour=15
+./Scripts/mac.sh screenshots -RenderOffScreen -CollegeViews -MarketHour=22
+./Scripts/mac.sh tour -ClimateTravel
 ```
+
+Use `-MarketRain`, `-MarketSnow`, `-MarketHour=22` or `-MarketSeason=Autumn` for isolated tours. Use `-ClimateSeed=4292` in a normal development run to reproduce a forecast without using the local save.
+
+`-SeasonCycle` checks the real F, R and N inputs, intermediate season blending, winter snowpack, snow after dark, clearing and wet thaw. A separate in-memory test advances 28,801 one-second steps, checking daily rollovers, precipitation spacing, seasonal weather and a save/load midway through the first summer transition. These tests run independently of the player save.
+
+The separate `-ClimateTravel` tour requests a winter shower and reloads the market. It checks that the same calendar survives the world change, snowfall builds and the clock continues once. Run this test on its own with the standard starting conditions.
+
+The lighting cycle samples a full clear day at one-second steps for each season. It also starts a live check at 15:00 and presses R twice to check the shower and its drying period. It then presses N four times, checks lamp states and torch flicker, and samples the wind. Seven captures cover the sequence. The optional TownViews pass adds fifty-four inspection angles and clicks into and out of the pottery shop to check the sign and roof. Every tour checks the street posts against the road edges and verifies that each new model is placed, uses the craft material and contains all three detail levels. It also validates the scale of the two landmarks, tests a direct crossing on each bridge and checks paths to six destinations. Use tours without screenshots for frame timings.
+
+The tour sums horizontal triangle areas across Recast polygons connected to the starting position. The acceptance floor is 56,644 m², four times the full 119 × 119 m footprint of the original square. Route checks include both outer banks, the upper river and all five piers. `-LakeViews` isolates the ten lake and orchard camera positions, including two exposures of the cathedral flags. Use `-LakeWalk` separately from `-TownViews` to exercise the two HUD route clicks after the normal dialogue test. This extra journey is excluded from the market frame-time sample.
 
 The package command stages a Development build, verifies the Apple Silicon slice, signature and game archives, and copies the signed bundle to Builds/Mac. The export command repeats the copy using the latest successful stage.
 
-The tour runs the packaged game with a 2560 × 1440 window and VSync off. After a four-second warmup, it supplies input events with a test cursor, checks a detour around the fountain, turns and zooms the camera, interrupts a second route with D, approaches Mira and clicks Close. Look for `PristonTour PASS` in Saved/Logs/tour.log. Compare the mean and 95th percentile frame times with the 16.67 ms budget for 60 FPS. Run `./Scripts/mac.sh screenshots` separately for visual review. Screenshot readback can distort timing.
+The tour requests a 2560 × 1440 window and VSync off. After at least four seconds of warmup and completion of runtime navigation, it supplies input events with a test cursor, checks a detour around the fountain, turns and zooms the camera, tests W and D while stationary, tilts and turns with A and S during a second route, approaches Mira and clicks Close. Look for `PristonTour PASS` in Saved/Logs/tour.log. Compare the mean and 95th percentile frame times with the 16.67 ms budget for 60 FPS. Run `./Scripts/mac.sh screenshots` separately for visual review. Screenshot readback can distort timing.
 
-For a manual check, double-click the app with the editor closed, walk along building walls, rotate near a stall, try Shift and test the trackpad. Click the guide's label, cancel an approach with WASD and close dialogue with Escape. No account or server is required.
+For a manual check, double-click the app with the editor closed, walk along building walls, rotate near a stall, try Shift and test the trackpad. Click the guide's label, orbit while approaching and close dialogue with Escape. Walk inside the shop, step back into the square and check that the roof returns. No account or server is required.
+
+Use `-GateViews` to isolate the eight gate, court and surfacing angles. Run `-GateWalk` separately from the shop or lake walk. It clicks the closed gate from each side, checks that the doors clear the approach, crosses and waits for each closure. All tours check the wall joints, both end towers, the five cross streets and the court fire’s response to daylight. Inspect the materials on the former east edge, bridge, towpath, courtyard and outer roofs in the captures.
+
+Use `-CivicViews` for eleven inspection angles. `-BankWalk` uses the HUD link to reach the bank, rotates the camera, clicks the assembly and checks both arrival points. Use one walking variant at a time. Every tour checks all four civic approaches and their collision tags.
+
+Use `-CollegeViews` to inspect seven angles of the university, reading desks and shortened wall. `-CollegeWalk` clicks the university link after visiting Mira and checks the final distance to the steps. Every tour tests the paths to both desks and the steps.
+
+### Market performance
+
+Since 0.1.8, the benchmark uses `-RenderOffScreen` to prevent window resizing from changing the viewport during a walk. This still uses Metal rendering and omits desktop presentation. Append the option to `tour` or `screenshots` for repeatable runs.
+
+These samples used the packaged Apple Silicon Development app on an M5 Max. Each row represents a single walk with one game instance at a verified 2560 × 1440, with VSync and capture off. Frame times cover the route around the fountain and the approach to Mira. They exclude startup and the architectural inspection views.
+
+| Version | Start | Mean frame | 95th percentile | Mean FPS |
+| --- | --- | --- | --- | --- |
+| 0.1.3 | 15:00 | 8.33 ms | 8.52 ms | 120.0 |
+| 0.1.3 | 22:00 | 10.03 ms | 10.35 ms | 99.7 |
+| 0.1.4 | 15:00 | 8.33 ms | 8.50 ms | 120.0 |
+| 0.1.4 | 22:00 | 8.44 ms | 8.58 ms | 118.5 |
+| 0.1.5 | 15:00 clear | 8.33 ms | 8.43 ms | 120.0 |
+| 0.1.5 | 15:00 rain | 8.33 ms | 8.43 ms | 120.0 |
+| 0.1.5 | 22:00 clear | 8.33 ms | 8.43 ms | 120.0 |
+| 0.1.6 | 15:00 clear | 8.35 ms | 8.92 ms | 119.8 |
+| 0.1.6 | 15:00 rain | 8.33 ms | 9.26 ms | 120.0 |
+| 0.1.6 | 15:00 snow | 8.36 ms | 9.15 ms | 119.6 |
+| 0.1.6 | 22:00 snow | 8.33 ms | 8.50 ms | 120.0 |
+| 0.1.7 | 15:00 clear | 8.33 ms | 8.49 ms | 120.0 |
+| 0.1.7 | 15:00 rain | 8.33 ms | 8.45 ms | 120.0 |
+| 0.1.7 | 22:00 snow | 8.33 ms | 8.45 ms | 120.0 |
+| 0.1.8 | 15:00 clear | 8.33 ms | 9.21 ms | 120.0 |
+| 0.1.8 | 15:00 rain | 19.00 ms | 22.92 ms | 52.6 |
+| 0.1.8 | 22:00 snow | 15.06 ms | 19.31 ms | 66.4 |
+| 0.1.9 | 15:00 clear | 17.05 ms | 21.86 ms | 58.7 |
+| 0.1.9 | 15:00 rain | 15.12 ms | 18.25 ms | 66.1 |
+| 0.1.9 | 22:00 snow | 16.23 ms | 22.49 ms | 61.6 |
+
+All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
+
+The separate 0.1.5 capture run checked 52 lamp and torch posts, all three bridge crossings and all five house designs at three levels of detail. The sampled torch intensity ranged from 69,800 to 79,682 around a nominal 75,200. Rain stopped before the pavement dried, and all 27 images were 2560 × 1440.
+
+### Seasonal checks in 0.1.6
+
+The packaged simulation with seed 4292 produced 19 weather events over eight game days. Precipitation was present for 2,200 seconds of rain and 745 seconds of snow, about 10.2% of the simulated play time. The loaded forecast matched the uninterrupted run through the next spring. Other seeds produce different intervals.
+
+The rain layer uses a gain of 0.54 outdoors, down from 1.22. The gain change alone is about −7.1 dB. An offline comparison of the 19-second procedural rain loops at full intensity with the default town seed gave about −9.4 dB RMS including the softer impacts. This measures the rain layer before mixing with other sounds.
+
+The 0.1.6 map-travel tour reloaded MarketSquare during the change to winter. The same calendar continued from 15.027 to 15.053 decimal hours over the four seconds after travel, with full snowfall. The winter shop tour confirmed both roof states and a sheltered interior. All four timed walks met the 16.67 ms budget at the 95th percentile.
+
+### Lake checks in 0.1.7
+
+The packaged build measured 66,502 m² of connected navigation surface, 4.70 times the old 14,161 m² footprint. The lake itself contributes no area. The tour reached all five piers in path queries, checked the five bridge crossings and confirmed clearance for 216 street posts. The camera and Mira interaction checks passed in clear weather, rain and a snowy night.
+
+The separate walking test clicked the route under the clock after speaking with Mira. The character reached the central pier in 20.8 seconds at the default running speed and returned to the market in 22.1 seconds. All thirteen waterfront test captures were 2560 × 1440. Two views from the same position show the cathedral cloth changing shape while both hoists remain on their poles.
+
+The seasonal tour passed through all four seasons, full snowfall, darkness and thaw. The nine seasonal captures were 2560 × 1440. The independent calendar simulation matched after saving and loading midway through the year.
+
+### Civic Square checks in 0.1.8
+
+Eight packaged tours measured 68,888 m² of connected ground. They checked all four civic entrances, the five side arches, the bridges and the routes to all five piers. A night walk reached Priston National Bank in 28.8 seconds from Mira. Clicking the assembly took the player across the square in 4.3 seconds. In a separate rain test, the lake link reached the pier in 20.7 seconds and the return trip took 22.0 seconds.
+
+The gate walk verified closed collision, clearance during opening and closure after walking through from either side. The tour counted 127 lamp posts, 55 torches, one court fire and 18 smoking chimneys. All 47 inspection captures from the lighting cycle, civic walks and night gate crossing measured 2560 × 1440. The frame times in the table come from separate walks with capture disabled.
+
+In clear weather, the fire fade from 1% to 99% took 245 seconds in spring, 231 seconds in summer, 243 seconds in autumn, 220 seconds in winter. Each sunrise took the same time in reverse. The time preview passed through partial light levels at sunset and dawn and reached full output at night.
+
+### University checks in 0.1.9
+
+The packaged tour measured 72,127 m² of connected ground, 5.09 times the original town footprint. The route from Mira to the university took 52.8 seconds. The tour verified the paths to both desks, both ends of the wall and all five cross streets. The gate walk crossed in both directions and waited for the doors to close each time. The town had 127 lamp posts, 59 torches, one court fire and 18 smoking chimneys.
+
+The clear walk averaged 58.7 FPS, below the 60 FPS target. Rain and night snow averaged over 60 FPS. All three runs exceeded the 16.67 ms frame budget at the 95th percentile. Use repeated walks under comparable system load before attributing differences to the weather.

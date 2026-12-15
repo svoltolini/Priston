@@ -1,4 +1,8 @@
 #include "MarketPlay.h"
+#include "MarketRoutes.h"
+#include "CivicSquare.h"
+#include "PristonClimate.h"
+#include "Engine/GameInstance.h"
 #include "TownFigure.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -35,6 +39,13 @@ void AMarketController::BeginPlay()
 #if !UE_BUILD_SHIPPING
     bCapture = FParse::Param(FCommandLine::Get(), TEXT("MarketShots"));
     bTour = FParse::Param(FCommandLine::Get(), TEXT("PristonTour"));
+    if (bTour && FParse::Param(FCommandLine::Get(),TEXT("MarketCycle"))) LightingStage = 0;
+    if (bTour && FParse::Param(FCommandLine::Get(),TEXT("SeasonCycle"))) SeasonStage = 0;
+    if (bTour && bCapture && (FParse::Param(FCommandLine::Get(),TEXT("TownViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("LakeViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("CollegeViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("CivicViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("GateViews")))) TownView = 0;
 #endif
 }
 
@@ -58,12 +69,17 @@ void AMarketController::SetupInputComponent()
         Controls->MapKey(Action, Key);
         return Action;
     };
-    Input->BindAction(Map(EKeys::W), ETriggerEvent::Triggered, this, &AMarketController::Walk, FVector2D(1,0));
-    Input->BindAction(Map(EKeys::S), ETriggerEvent::Triggered, this, &AMarketController::Walk, FVector2D(-1,0));
-    Input->BindAction(Map(EKeys::D), ETriggerEvent::Triggered, this, &AMarketController::Walk, FVector2D(0,1));
-    Input->BindAction(Map(EKeys::A), ETriggerEvent::Triggered, this, &AMarketController::Walk, FVector2D(0,-1));
+    Input->BindAction(Map(EKeys::W), ETriggerEvent::Triggered, this, &AMarketController::OrbitKey, FVector2D(1,0));
+    Input->BindAction(Map(EKeys::S), ETriggerEvent::Triggered, this, &AMarketController::OrbitKey, FVector2D(-1,0));
+    Input->BindAction(Map(EKeys::D), ETriggerEvent::Triggered, this, &AMarketController::OrbitKey, FVector2D(0,1));
+    Input->BindAction(Map(EKeys::A), ETriggerEvent::Triggered, this, &AMarketController::OrbitKey, FVector2D(0,-1));
     Input->BindAction(Map(EKeys::LeftMouseButton), ETriggerEvent::Started, this, &AMarketController::Click);
     Input->BindAction(Map(EKeys::Escape), ETriggerEvent::Started, this, &AMarketController::Cancel);
+#if !UE_BUILD_SHIPPING
+    Input->BindAction(Map(EKeys::R), ETriggerEvent::Started, this, &AMarketController::PreviewRain);
+    Input->BindAction(Map(EKeys::F), ETriggerEvent::Started, this, &AMarketController::PreviewSeason);
+    Input->BindAction(Map(EKeys::N), ETriggerEvent::Started, this, &AMarketController::PreviewLighting);
+#endif
     auto* OrbitButton = Map(EKeys::RightMouseButton);
     Input->BindAction(OrbitButton,ETriggerEvent::Started,this,&AMarketController::SetOrbit,true);
     Input->BindAction(OrbitButton,ETriggerEvent::Completed,this,&AMarketController::SetOrbit,false);
@@ -78,7 +94,22 @@ void AMarketController::SetupInputComponent()
         Subsystem->AddMappingContext(Controls, 0);
 }
 
-void AMarketController::Walk(FVector2D Axis) { Manual += Axis; }
+void AMarketController::PreviewRain()
+{
+    GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar()->ToggleShower();
+}
+
+void AMarketController::PreviewSeason()
+{
+    GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar()->NextSeason();
+}
+
+void AMarketController::PreviewLighting()
+{
+    GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar()->NextLight();
+}
+
+void AMarketController::OrbitKey(FVector2D Axis) { CameraKeys += Axis; }
 void AMarketController::Look(const FInputActionValue& Value, FVector2D Axis)
 {
     OrbitDelta += Axis*Value.Get<float>();
@@ -108,6 +139,21 @@ void AMarketController::Click()
         if (UI && UI->OverClose(Cursor.X,Cursor.Y)) Cancel();
         return;
     }
+    if (UI && UI->OverCollege(Cursor))
+    {
+        GoTo(CivicSquare::University.Landing(),false);
+        return;
+    }
+    if (UI && UI->OverBank(Cursor))
+    {
+        GoTo(CivicSquare::Bank().Landing(),false);
+        return;
+    }
+    if (UI && UI->OverRoute(Cursor))
+    {
+        GoTo(UI->RouteTarget(),false);
+        return;
+    }
     if (UI && Guide() && UI->OverName(Cursor.X,Cursor.Y))
     {
         GoTo(Guide()->GetActorLocation(),true);
@@ -115,7 +161,23 @@ void AMarketController::Click()
     }
     FHitResult Hit;
     if (!GetHitResultAtScreenPosition(Cursor,ECC_Visibility,false,Hit)) return;
-    if (ATownGuide* Person = Cast<ATownGuide>(Hit.GetActor()))
+    if (Hit.GetComponent())
+        for (const auto& Office:CivicSquare::Offices)
+            if (Hit.GetComponent()->ComponentHasTag(Office.Id))
+            {
+                GoTo(Office.Landing(),false);
+                return;
+            }
+    if (Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(CivicSquare::University.Id))
+    {
+        GoTo(CivicSquare::University.Landing(),false);
+    }
+    else if (Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(MarketRoutes::GateDoor))
+    {
+        const int Side=GetPawn()->GetActorLocation().X>MarketRoutes::GateX ? -1 : 1;
+        GoTo(FVector(MarketRoutes::GateX+Side*758,0,0),false);
+    }
+    else if (ATownGuide* Person = Cast<ATownGuide>(Hit.GetActor()))
     {
         LocalGuide = Person;
         GoTo(Person->GetActorLocation(),true);
@@ -147,20 +209,17 @@ void AMarketController::GoTo(FVector Target, bool bMeet)
     bApproaching = bMeet;
 }
 
-void AMarketController::UpdateTravel()
+void AMarketController::UpdateTravel(float Dt)
 {
     auto* Player = Cast<ATraveler>(GetPawn());
     if (!Player) return;
     Player->SetRunning(!(IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift)));
-    if (bOrbit) Player->Orbit(OrbitDelta.X*.32f,OrbitDelta.Y*.20f);
-
-    if (!Manual.IsNearlyZero())
-    {
-        Cancel();
-        FVector M(Manual.X,Manual.Y,0);
-        Player->AddMovementInput(M.GetSafeNormal().RotateAngleAxis(Player->Heading(),FVector::UpVector));
-        return;
-    }
+    // Camera input is independent of navigation, including approaches to an NPC.
+    const FVector2D TargetSpeed(CameraKeys.Y*95.,-CameraKeys.X*41.);
+    OrbitSpeed += (TargetSpeed-OrbitSpeed)*(1.-FMath::Exp(-16.*Dt));
+    if (OrbitSpeed.SizeSquared() < .01) OrbitSpeed = FVector2D::ZeroVector;
+    const FVector2D Turn = OrbitSpeed*Dt + (bOrbit ? OrbitDelta*FVector2D(.32,.20) : FVector2D::ZeroVector);
+    if (!Turn.IsNearlyZero()) Player->Orbit(Turn.X,Turn.Y);
 
     if (bTalking && (!Guide() || !Guide()->CanTalkTo(Player))) Cancel();
     if (bApproaching && Guide() && Guide()->CanTalkTo(Player))
@@ -193,7 +252,7 @@ void AMarketController::PlayerTick(float Dt)
     Super::PlayerTick(Dt);
     if (!IsLocalController()) return;
     if (bTour) AdvanceTour(Dt);
-    UpdateTravel();
-    Manual = FVector2D::ZeroVector;
+    UpdateTravel(Dt);
+    CameraKeys = FVector2D::ZeroVector;
     OrbitDelta = FVector2D::ZeroVector;
 }

@@ -38,23 +38,32 @@ private:
     int32 Waypoint = 0;
     bool bApproaching = false;
     bool bTalking = false;
-    FVector2D Manual = FVector2D::ZeroVector;
+    FVector2D CameraKeys = FVector2D::ZeroVector;
+    FVector2D OrbitSpeed = FVector2D::ZeroVector;
 
     void Click();
-    void Walk(FVector2D Axis);
+    void OrbitKey(FVector2D Axis);
     void Look(const FInputActionValue& Value, FVector2D Axis);
     FVector2D OrbitDelta = FVector2D::ZeroVector;
     bool bOrbit = false;
     void SetOrbit(bool bActive) { bOrbit = bActive; }
     void Wheel(const FInputActionValue& Value);
     void Cancel();
+    void PreviewLighting();
+    void PreviewRain();
+    void PreviewSeason();
     void GoTo(FVector Target, bool bMeet);
-    void UpdateTravel();
+    void UpdateTravel(float Dt);
     void AdvanceTour(float Dt);
     bool bTour = false;
     bool bCapture = false;
     TOptional<FVector2D> TestCursor;
     int32 Stage = 0;
+    int32 SeasonStage = INDEX_NONE;
+    int32 LightingStage = INDEX_NONE;
+    float FlameLow = MAX_flt, FlameHigh = 0;
+    float GustLow = MAX_flt, GustHigh = 0;
+    int32 TownView = INDEX_NONE;
     float Elapsed = 0;
     TArray<float> FrameTimes;
     double LastFrame = 0;
@@ -69,8 +78,19 @@ public:
     virtual void DrawHUD() override;
     bool OverClose(float X, float Y) const;
     bool OverName(float X, float Y) const { return NameBounds.IsInside(FVector2D(X,Y)); }
+    bool OverRoute(FVector2D Cursor) const { return RouteBounds.IsInside(Cursor); }
+    FVector2D RouteCenter() const { return RouteBounds.GetCenter(); }
+    bool OverCollege(FVector2D Cursor) const { return CampusBounds.bIsValid && CampusBounds.IsInside(Cursor); }
+    FVector2D CollegeCenter() const { return CampusBounds.GetCenter(); }
+    bool OverBank(FVector2D Cursor) const { return BankBounds.bIsValid && BankBounds.IsInside(Cursor); }
+    FVector2D BankCenter() const { return BankBounds.GetCenter(); }
+    FVector RouteTarget() const { return Destination; }
     FVector2D CloseCenter() const { return (CloseMin+CloseMax)*.5; }
 private:
+    FBox2D CampusBounds = FBox2D(ForceInit);
+    FBox2D BankBounds = FBox2D(ForceInit);
+    FBox2D RouteBounds = FBox2D(ForceInit);
+    FVector Destination = FVector::ZeroVector;
     FBox2D NameBounds = FBox2D(ForceInit);
     FVector2D CloseMin = FVector2D::ZeroVector;
     FVector2D CloseMax = FVector2D::ZeroVector;

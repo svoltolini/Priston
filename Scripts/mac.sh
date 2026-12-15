@@ -34,11 +34,29 @@ copy_bundle() {
     echo "Ready to play at $APP"
 }
 
+model_landmarks() {
+    local blender="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
+    local model
+    for model in sun_gate cathedral craft_models craft_maps; do
+        "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 \
+            --python "$PWD/Scripts/$model.py" -- "$PWD/Saved/Blender"
+    done
+}
+
 generate_market() {
     mkdir -p Saved/Logs
+    if [[ "${1:-}" != -MarketMaterialOnly ]] &&
+        [[ ! -s Content/Art/SM_SunGate.uasset || ! -s Content/Art/SM_Cathedral.uasset ||
+           ! -s Content/Art/SM_Guildhall.uasset || ! -s Content/Art/SM_Weaver.uasset ||
+           ! -s Content/Art/SM_Malthouse.uasset || ! -s Content/Art/SM_KilnRoof.uasset ||
+           ! -s Content/Art/SM_CountingHouse.uasset || ! -s Content/Art/SM_Dyers.uasset ||
+           ! -s Content/Art/T_Sett.uasset || ! -s Content/Art/T_Current.uasset ||
+           ! -s Content/Art/T_CraftDetail.uasset || ! -s Content/Art/T_LeafSpray.uasset ]]; then
+        model_landmarks
+    fi
     local report="$PWD/Saved/Logs/GenerateMarket.log"
     "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/build_market.py" \
-        -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput >"$report" 2>&1 || {
+        -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput "$@" >"$report" 2>&1 || {
         tail -30 "$report" >&2
         return 1
     }
@@ -50,6 +68,26 @@ check_content() {
     files=(
         Content/Maps/MarketSquare.umap
         Content/Art/M_Sunwell.uasset
+        Content/Art/SM_SunGate.uasset
+        Content/Art/SM_Cathedral.uasset
+        Content/Art/SM_Guildhall.uasset
+        Content/Art/SM_Weaver.uasset
+        Content/Art/SM_Malthouse.uasset
+        Content/Art/SM_KilnRoof.uasset
+        Content/Art/SM_CountingHouse.uasset
+        Content/Art/SM_Dyers.uasset
+        Content/Art/M_Craft.uasset
+        Content/Art/M_Leaves.uasset
+        Content/Art/T_CraftDetail.uasset
+        Content/Art/T_LeafSpray.uasset
+        Content/Art/M_River.uasset
+        Content/Art/M_Spray.uasset
+        Content/Art/M_Cobbles.uasset
+        Content/Art/M_Sky.uasset
+        Content/Art/M_Rain.uasset
+        Content/Art/M_Snow.uasset
+        Content/Art/T_Sett.uasset
+        Content/Art/T_Current.uasset
         Content/Blueprints/BP_MarketMode.uasset
         Content/Blueprints/BP_Mira.uasset
         Content/Blueprints/BP_Traveler.uasset
@@ -71,11 +109,19 @@ check_content() {
     done
 }
 
+build_editor() {
+    "$BATCH/Mac/Build.sh" PristonEditor Mac Development -Project="$PROJECT" -Architecture=arm64 -WaitMutex
+}
+
 case "${1:-}" in
-  build) "$BATCH/Mac/Build.sh" PristonEditor Mac Development -Project="$PROJECT" -Architecture=arm64 -WaitMutex
-    check_content ;;
+  build) build_editor; check_content ;;
   editor) shift; exec "$EDITOR" "$PROJECT" -ModelContextProtocolStartServer "$@" ;;
   generate) generate_market ;;
+  model) model_landmarks ;;
+  lighting) generate_market -MarketMaterialOnly ;;
+  seasons) build_editor; generate_market -MarketSeasons -RefreshWeather; check_content ;;
+  weather) build_editor; generate_market -MarketTownUpgrade -RefreshWeather; check_content ;;
+  town) build_editor; generate_market -MarketTownUpgrade; check_content ;;
   package)
     if [[ ! -f Content/Maps/MarketSquare.umap ]]; then "$PWD/Scripts/mac.sh" build; fi
     check_content
@@ -90,7 +136,7 @@ case "${1:-}" in
     if [[ "$1" = screenshots ]]; then opts+=(-MarketShots); fi
     log="$PWD/Saved/Logs/$1.log"
     "$APP/Contents/MacOS/Priston" -windowed -ResX=2560 -ResY=1440 -ForceRes -NoVSync -unattended \
-      -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" >"$log" 2>&1
+      -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep 'PristonTour PASS 2560x1440' "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|lighting|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

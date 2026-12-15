@@ -44,6 +44,7 @@ public:
     void Orbit(float DeltaYaw, float DeltaPitch);
     void Zoom(float Steps);
     float Heading() const;
+    float Tilt() const;
     float Distance() const;
     void SetRunning(bool bRunning);
 private:
