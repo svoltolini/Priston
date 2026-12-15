@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "ProceduralMeshComponent.h"
 
-// Flat-shaded primitives, authored in centimetres. One draw section per moving part.
+// Hard-edged joinery and smooth, turned profiles, authored in centimetres. One draw section per moving part.
 namespace MarketArt
 {
 using V = FVector;
@@ -21,6 +21,18 @@ struct FFacets
     TArray<C> Colors;
     struct FGrain { int32 Start; V Axis; };
     TArray<FGrain> Grains;
+    // Keep one planar texture projection per face even where the lighting
+    // normals interpolate across it. Otherwise UVs jump at a 45-degree slope.
+    struct FChart { int32 Start, End; V Normal; };
+    TArray<FChart> Charts;
+    void RoundQuad(V A,V B,V D,V E,C Tint,V NA,V NB)
+    {
+        const int Start=Points.Num();
+        Quad(A,B,D,E,Tint);
+        Charts.Add({Start,Start+4,Normals[Start]});
+        Normals[Start]=Normals[Start+3]=Frame.TransformVectorNoScale(NA);
+        Normals[Start+1]=Normals[Start+2]=Frame.TransformVectorNoScale(NB);
+    }
     FTransform Frame = FTransform::Identity;
 
     void Vertex(V Point, V Normal, C Color)
@@ -85,6 +97,11 @@ struct FFacets
     void Ring(V P, double R0, double R1, double H, int32 Sides, C Color, double Aspect = 1.0)
     {
         const V Top = P + V(0,0,H);
+        const bool Smooth=Sides>=7 && H>0 && Aspect>0;
+        auto Slope=[&](V D)
+        {
+            return V(D.X/(Aspect*Aspect),D.Y,(R0-R1)/H).GetSafeNormal();
+        };
         auto Radial = [Sides,Aspect](int32 I) {
             const double A = (I+.5)*2*UE_DOUBLE_PI/Sides;
             return V(FMath::Cos(A)*Aspect, FMath::Sin(A), 0);
@@ -94,31 +111,54 @@ struct FFacets
             const V A = Radial(I), B = Radial(I+1);
             if (R1 > 0)
             {
-                Quad(P+A*R0, P+B*R0, Top+B*R1, Top+A*R1, Color);
+                if(Smooth) RoundQuad(P+A*R0,P+B*R0,Top+B*R1,Top+A*R1,Color,Slope(A),Slope(B));
+                else Quad(P+A*R0, P+B*R0, Top+B*R1, Top+A*R1, Color);
                 Face(Top, Top+A*R1, Top+B*R1, Color);
             }
-            else Face(P+A*R0, P+B*R0, Top, Color);
+            else
+            {
+                const int Start=Points.Num();
+                Face(P+A*R0, P+B*R0, Top, Color);
+                if(Smooth)
+                {
+                    Charts.Add({Start,Start+3,Normals[Start]});
+                    Normals[Start]=Frame.TransformVectorNoScale(Slope(A));
+                    Normals[Start+1]=Frame.TransformVectorNoScale(Slope(B));
+                }
+            }
             Face(P, P+B*R0, P+A*R0, Color);
         }
     }
 
     void Gem(V P, V Radius, C Color, int32 N=7)
     {
-        auto Point = [&](int32 I, int32 J) {
-            const double Angle = (I + (J%2)*.35)*2*UE_DOUBLE_PI/N;
-            const double Lat = J*UE_DOUBLE_PI/5 - .5*UE_DOUBLE_PI;
-            return P + Radius*V(FMath::Cos(Angle)*FMath::Cos(Lat),
-                FMath::Sin(Angle)*FMath::Cos(Lat), FMath::Sin(Lat));
-        };
-        for (int32 J=0; J<5; ++J)
+        // Ellipsoid normals come from its gradient. Reuse each ring
+        // across the two adjacent bands, with single vertices at the poles.
+        const int Loops=N>=9?9:5;
+        const int Base=Points.Num();
+        const int Bands=(Loops-1)*N;
+        Vertex(P-V(0,0,Radius.Z),-V::UpVector,Color);
+        for(int J=1;J<Loops;++J)
         {
-            for (int32 I=0; I<N; ++I)
+            const double Lat=J*UE_DOUBLE_PI/Loops-.5*UE_DOUBLE_PI;
+            for(int I=0;I<N;++I)
             {
-                V A=Point(I,J), B=Point(I+1,J), D=Point(I+1,J+1), E=Point(I,J+1);
-                if (J>0) Face(A,B,D,Color);
-                if (J<4) Face(A,D,E,Color);
+                const double A=(I+(J%2)*.35)*2*UE_DOUBLE_PI/N;
+                const V D(FMath::Cos(A)*FMath::Cos(Lat),FMath::Sin(A)*FMath::Cos(Lat),FMath::Sin(Lat));
+                const V Normal=(D/Radius.ComponentMax(V(.0001))).GetSafeNormal();
+                Vertex(P+Radius*D,Normal,Color);
             }
         }
+        Vertex(P+V(0,0,Radius.Z),V::UpVector,Color);
+        for(int I=0;I<N;++I)
+        {
+            const int A=Base+1+I, B=Base+1+(I+1)%N;
+            Indices.Append({Base,A,B});
+            for(int K=0;K<Bands-N;K+=N)
+                Indices.Append({A+K,B+K+N,B+K,A+K,A+K+N,B+K+N});
+            Indices.Append({A+Bands-N,Base+Bands+1,B+Bands-N});
+        }
+        Charts.Add({Base,Points.Num(),V::UpVector});
     }
 
     void Crown(V P, V Radius, C Color)
@@ -149,6 +189,15 @@ struct FFacets
                 const V N=Normals[I].GetAbs(), P=Points[I];
                 if (N.Z >= FMath::Max(N.X,N.Y)) UV.Emplace(P.X,P.Y);
                 else UV.Emplace(N.X>N.Y ? P.Y : P.X,P.Z);
+            }
+            for(const auto& Chart:Charts)
+            {
+                const V N=Chart.Normal.GetAbs();
+                for(int I=Chart.Start;I<Chart.End;++I)
+                {
+                    const V P=Points[I];
+                    UV[I]=N.Z>=FMath::Max(N.X,N.Y) ? FVector2D(P.X,P.Y):FVector2D(N.X>N.Y?P.Y:P.X,P.Z);
+                }
             }
             for (const auto& Grain : Grains)
             {

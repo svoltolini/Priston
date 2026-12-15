@@ -230,7 +230,7 @@ void FMarketBuilder::College()
         Town.Gem(V(81,-128,188),V(7,6,23),Linen);
         Flush();
         Bench(Court(V(-2105,S*585,0)),90);
-        Tree(Court(V(-2689,S*1038,0)),1.5f);
+        Tree(Court(V(-2689,S*1038,0)),1.5f,ETree::Linden);
         Torch(Court(V(-2189,S*1143,0)));
         Torch(Court(V(-1268,S*1120,0)));
         for(int X : {-1756,-726,728,1150})

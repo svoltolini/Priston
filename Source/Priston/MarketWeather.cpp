@@ -36,6 +36,9 @@ void AMarketSquare::AdvanceWeather(float Dt)
     Wind=Calendar->Wind;
     for (const auto& Instance : Climate)
         Calendar->ApplyToMaterial(Instance,Instance->Parent==SkyPaint);
+    // Pine sprays share the leaf wind, but retain their colour in autumn
+    // and their needles in winter. The solid boughs collect the snowfall.
+    if(Needles) Needles->SetVectorParameterValue(TEXT("Weather"),FLinearColor(Rain,Wet,Wind));
     const float Depth = Calendar->FreshSnow();
     auto Outside=[this](UProceduralMeshComponent* Part,bool Present)
     {
@@ -192,6 +195,22 @@ void AMarketSquare::UpdateJets()
             }
         }
     }
+    // A paddle clears the surface every fifteen degrees. Let the falling
+    // beads trail that edge and drift downstream between paddle strokes.
+    for(int K=0;K<68;++K)
+    {
+        const double T=FMath::Frac(WeatherTime*MarketRoutes::WheelDegrees/15.+K*.618);
+        const double X=78.*FMath::Sin(K*23.6);
+        const V Base=MarketRoutes::WheelHub+V(X,-86.-K%9,-201);
+        const V Drop=Base+V(T*FMath::Cos(double(K))*19,-T*(37+K%6*6),(91+K%8*18)*T*(1-T));
+        const V Side(2.3,0,0);
+        Flow.Face(Drop-Side,Drop+Side,Drop+V(0,-1.8,5),C::White);
+        for(int J=0;J<3;++J) UV.Emplace(K/68.,T);
+        const V P=Base-V(0,140*T,0);
+        const V A(3+4*T,0,0),B(0,9+10*T,0);
+        Flow.Quad(P-A,P-B,P+A,P+B,C(.6,.93,1));
+        for(int J=0;J<4;++J) UV.Emplace(K/68.,T);
+    }
     if (!Jets)
     {
         Jets=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient|RF_DuplicateTransient);
@@ -213,17 +232,45 @@ void AMarketSquare::UpdateBunting()
     const C Blue=Dye(0x117ac1), White=Dye(0xffffff);
     auto Standard=[&](int N,auto Point)
     {
+        // A continuous normal field across the weave and the diagonal.
+        // Duplicate only the colour seam and the reverse of the cloth.
+        const int Stride=N+1;
+        TArray<V,TInlineAllocator<1024>> Grid;
+        for(int J=0;J<=N;++J)
+            for(int I=0;I<=N;++I) Grid.Add(Point(I/double(N),J/double(N)));
+        const int Origin=Cloth.Points.Num();
+        for(int J=0;J<=N;++J)
+        for(int I=0;I<=N;++I)
+        {
+            const int K=J*Stride+I;
+            const V U=Grid[K+(I<N)]-Grid[K-(I>0)];
+            const V T=Grid[K+Stride*(J<N)]-Grid[K-Stride*(J>0)];
+            const V Normal=(U^T).GetSafeNormal();
+            Cloth.Vertex(Grid[K],Normal,I>=J?White:Blue);
+            Cloth.Vertex(Grid[K],-Normal,I>=J?White:Blue);
+        }
+        const int Seam=Cloth.Points.Num();
+        for(int I=0;I<=N;++I)
+        {
+            const int K=I*(Stride+1);
+            const V Normal=Cloth.Normals[Origin+2*K];
+            Cloth.Vertex(Grid[K],Normal,Blue);
+            Cloth.Vertex(Grid[K],-Normal,Blue);
+        }
+        if(Bunting) return; // Topology stays constant after the first upload.
+        auto Corner=[&](int X,int Y,bool Lower)
+        {
+            return Lower && X==Y ? Seam+X*2 : Origin+(Y*Stride+X)*2;
+        };
+        auto Tri=[&](int A,int B,int D)
+        {
+            Cloth.Indices.Append({A,D,B,A+1,B+1,D+1});
+        };
         for(int J=0;J<N;++J)
         for(int I=0;I<N;++I)
         {
-            const double Step=1./N;
-            const V A=Point(I*Step,J*Step), B=Point((I+1)*Step,J*Step);
-            const V D=Point((I+1)*Step,(J+1)*Step), E=Point(I*Step,(J+1)*Step);
-            const C Upper=I>=J ? White:Blue, Lower=I>J ? White:Blue;
-            Cloth.Face(A,B,D,Upper);
-            Cloth.Face(A,D,B,Upper);
-            Cloth.Face(A,D,E,Lower);
-            Cloth.Face(A,E,D,Lower);
+            Tri(Corner(I,J,I<J),Corner(I+1,J,I<J),Corner(I+1,J+1,I<J));
+            Tri(Corner(I,J,I<=J),Corner(I+1,J+1,I<=J),Corner(I,J+1,I<=J));
         }
     };
     for(int Side : {-1,1})
@@ -232,7 +279,7 @@ void AMarketSquare::UpdateBunting()
         {
             const V A=MarketRoutes::Bunting(Side,I/14.);
             const V B=MarketRoutes::Bunting(Side,(I+1)/14.);
-            Standard(4,[&](double U,double T)
+            Standard(7,[&](double U,double T)
             {
                 const double Sway=Wind*T*(.49+.22*FMath::Sin(4.3*WeatherTime-.67*I-2*T+Side)
                     +.12*FMath::Sin(6.9*WeatherTime+T*4+U));
@@ -243,7 +290,7 @@ void AMarketSquare::UpdateBunting()
         {
             const V Pole=MarketRoutes::Standard(Bank,Side);
             const V Bar=MarketRoutes::Crossbar(Bank,Side);
-            Standard(10,[&](double U,double T)
+            Standard(19,[&](double U,double T)
             {
                 const double Phase=WeatherTime*3.2+Bank+Side*.7-5.*T;
                 const double Lean=Wind*T*(.29+.11*FMath::Sin(Phase+U*4)+.055*FMath::Sin(Phase*1.8));
@@ -259,7 +306,7 @@ void AMarketSquare::UpdateBunting()
         const double Phase=WeatherTime*4.6+Side*1.24;
         const V Along=V::ForwardVector.RotateAngleAxis(66+10*FMath::Sin(Phase*.19),V::UpVector);
         const V Cross=V::UpVector^Along;
-        Standard(12,[&](double U,double T)
+        Standard(24,[&](double U,double T)
         {
             const double S=U*Span;
             const double Wave=Phase-S*.057+.9*T;
@@ -270,7 +317,7 @@ void AMarketSquare::UpdateBunting()
     }
     // One city standard at the bank. The two gate roofs are left clear.
     const V Peak=CivicSquare::Bank().Centre+V(0,0,CivicSquare::Bank().Height+724);
-    Standard(14,[&](double U,double T)
+    Standard(28,[&](double U,double T)
     {
         const double Phase=WeatherTime*4.2-6*U+T;
         const V Along=V(.5,1,0).GetSafeNormal();

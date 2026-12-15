@@ -49,6 +49,7 @@ struct FMarketBuilder
     void Interiors();
     UProceduralMeshComponent* Flush(UMaterialInterface* Surface=nullptr, const TArray<FVector2D>* UV=nullptr);
     void Starwater();
+    void Court();
     void Paving();
     void Fountain();
     void Lantern(V P, double Scale, float Radius, float Peak);
@@ -63,7 +64,8 @@ struct FMarketBuilder
     void FireBasket(V P);
     void Bench(V P, double Yaw);
     void Stall(V P, double Yaw, C Canvas, int Ware);
-    void Tree(V P, float Size);
+    enum class ETree { Mixed, Orchard, Linden, Pine, Poplar };
+    void Tree(V P, float Size, ETree Kind=ETree::Mixed);
     void Barrel(V P, double Scale=1);
     void Crate(V P);
     void Cart(V P, double Yaw);
@@ -82,6 +84,7 @@ struct FMarketBuilder
     void CurtainWall();
     void FireCourt();
     void Canal();
+    void MillCrossing();
     void Pottery();
     void Garden(V P, double Yaw, int Count);
     void LakeWard();

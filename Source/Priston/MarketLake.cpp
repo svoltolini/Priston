@@ -509,6 +509,9 @@ void FMarketBuilder::LakeWard()
         }
         Flush();
     }
+    // The canal ends at the old shoreline. Continue its east parapet
+    // around the new stone terrace with no barrier across the approach.
+    Embankment(V(2850,6900,0),V(2850,MarketPortal::QuayEnd,0),true);
     Embankment(V(-18500,-9900,0),V(-18500,9600,0),false);
     Embankment(V(18100,-15000,0),V(18100,13900,0),false);
     Embankment(V(2050,-13000,0),V(2850,-13000,0),false);

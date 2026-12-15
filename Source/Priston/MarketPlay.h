@@ -31,6 +31,12 @@ public:
     virtual void BeginPlay() override;
     virtual void PlayerTick(float DeltaSeconds) override;
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+    virtual void FlushPressedKeys() override;
+    virtual EMouseCursor::Type GetMouseCursor() const override;
+    bool Pointer(FVector2D& Screen) const;
+    double MarkerAge() const { return GetWorld()->GetTimeSeconds()-MarkerTime; }
+    FVector Marker() const { return MarkerPoint; }
+    bool Steering() const { return bSteering; }
     double MusicNotice() const { return MusicNoticeUntil; }
     int Hall() const { return Room; }
     ATownGuide* Guide() const { return LocalGuide.Get(); }
@@ -51,6 +57,17 @@ private:
     int Room=0;
     void Visit(int NextRoom);
     void Click();
+    void ReleaseGround();
+    void FollowPointer(float Dt);
+    void GroundClick(const FVector& Target);
+    void ClearRoute();
+    bool FindRoute(const FVector& Target);
+    TOptional<FVector2D> PressPixel;
+    bool bGroundDown=false, bSteering=false;
+    double GroundPressedAt=0;
+    float RepathIn=0;
+    FVector MarkerPoint{};
+    double MarkerTime=-10;
     void OrbitKey(FVector2D Axis);
     void Look(const FInputActionValue& Value, FVector2D Axis);
     FVector2D OrbitDelta = FVector2D::ZeroVector;
@@ -98,6 +115,8 @@ class PRISTON_API AMarketHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    FVector2D LocalPixel(FVector2D Screen) const { return Screen-CanvasOrigin; }
+    bool OverControl(FVector2D P) const;
     bool OverClose(float X, float Y) const;
     ATownGuide* PersonAt(FVector2D Cursor) const;
     bool OverReplay(FVector2D Cursor) const { return ReplayBounds.bIsValid && ReplayBounds.IsInside(Cursor); }
@@ -108,6 +127,8 @@ public:
     FVector2D CollegeCenter() const { return CampusBounds.GetCenter(); }
     bool OverBank(FVector2D Cursor) const { return BankBounds.bIsValid && BankBounds.IsInside(Cursor); }
     FVector2D BankCenter() const { return BankBounds.GetCenter(); }
+    bool OverMill(FVector2D P) const { return MillBounds.bIsValid && MillBounds.IsInside(P); }
+    FVector2D MillCenter() const { return MillBounds.GetCenter(); }
     bool OverPortal(FVector2D Cursor) const { return PortalBounds.bIsValid && PortalBounds.IsInside(Cursor); }
     FVector2D PortalCenter() const { return PortalBounds.GetCenter(); }
     bool OverHall(FVector2D Cursor) const { return HallBounds.bIsValid && HallBounds.IsInside(Cursor); }
@@ -115,6 +136,10 @@ public:
     FVector RouteTarget() const { return Destination; }
     FVector2D CloseCenter() const { return (CloseMin+CloseMax)*.5; }
 private:
+    FVector2D CanvasOrigin{};
+    void DrawPointer(FVector2D Tip, float Scale, bool Highlight, bool Pressed);
+    void DrawDestination(const AMarketController& Controller,float Scale);
+    FBox2D MillBounds = FBox2D(ForceInit);
     FBox2D PortalBounds = FBox2D(ForceInit);
     FBox2D HallBounds = FBox2D(ForceInit);
     FBox2D CampusBounds = FBox2D(ForceInit);

@@ -13,7 +13,7 @@
 
 using namespace MarketArt;
 
-ATownFigure::ATownFigure()
+ATownFigure::ATownFigure(const FObjectInitializer& Initializer) : Super(Initializer)
 {
     PrimaryActorTick.bCanEverTick = true;
     GetCapsuleComponent()->InitCapsuleSize(36,92);
@@ -45,6 +45,8 @@ void ATownFigure::BeginPlay()
 {
     Super::BeginPlay();
     if(GetMesh()->GetSkeletalMeshAsset()) return;
+    Torso->SetLightingChannels(true,bGuide,false);
+    for(auto& Part:Limbs) Part->SetLightingChannels(true,bGuide,false);
     const C Skin = Dye(0xefab78), Boot = Dye(0x552f2a), Gold = Dye(0xffbd4e);
     const C Cream = Dye(0xffe3ae), Ink = Dye(0x241d29);
     FFacets Body;
@@ -125,7 +127,13 @@ void ATownFigure::Tick(float Dt)
     {
         const int S = I%2 ? 1 : -1;
         const float Swing = I<2 ? Gait*37 : -Gait*29 + Idle*2 + (bGuide ? 8 : 0);
-        Limbs[I]->SetRelativeRotation(FRotator(S*Swing,0,I<2 ? 0 : -S*8));
+        // Mira points out the square and waves to passers-by. The
+        // original public outfits can demonstrate the trade actions too.
+        const float Wave=.5f+.5f*FMath::Sin(Beat);
+        const float Lift=I<2 ? 0 : Trade ? (I==2?78+31*Wave:54+27*FMath::Cos(Beat*2)) :
+            I==3 ? 117*FMath::SmoothStep(.18f,.84f,Wave):12*Wave;
+        const float Fan=I<2 ? 0 : Trade ? 10 : 28+14*FMath::Sin(Beat*4);
+        Limbs[I]->SetRelativeRotation(FRotator(S*Swing-Work*Lift,S*Work*Fan,I<2 ? 0 : -S*8));
     }
 }
 
@@ -142,6 +150,7 @@ ATraveler::ATraveler()
     Boom->bDoCollisionTest = true;
     View = CreateDefaultSubobject<UCameraComponent>(TEXT("View"));
     View->SetupAttachment(Boom, USpringArmComponent::SocketName);
+    View->SetConstraintAspectRatio(false);
     View->FieldOfView = 85;
     // Look a little ahead so the approaching streets stay in frame.
     View->SetRelativeRotation(FRotator(18.5,0,0));
@@ -196,7 +205,8 @@ float ATraveler::Tilt() const { return Boom->GetComponentRotation().Pitch; }
 float ATraveler::Distance() const { return Boom->TargetArmLength; }
 void ATraveler::SetRunning(bool bRunning) { GetCharacterMovement()->MaxWalkSpeed = bRunning ? 385 : 190; }
 
-ATownGuide::ATownGuide()
+ATownGuide::ATownGuide(const FObjectInitializer& Initializer)
+    : Super(Initializer.SetDefaultSubobjectClass<UResidentMesh>(ACharacter::MeshComponentName))
 {
     bGuide = true;
     AutoPossessAI = EAutoPossessAI::Disabled;
@@ -221,6 +231,7 @@ bool ATownGuide::HasOutfit() const
 
 void ATownGuide::BeginPlay()
 {
+    Trade=ResidentIndex;
     HomeYaw=GetActorRotation().Yaw;
     const auto& Person=SunwellCast::All()[ResidentIndex];
     UAnimSequence* Idle=nullptr;
@@ -254,6 +265,7 @@ void ATownGuide::BeginPlay()
         }
     }
     Super::BeginPlay();
+    PrepareWork();
     if(HasOutfit())
     {
         GetMesh()->PlayAnimation(Idle,true);
@@ -270,6 +282,7 @@ void ATownGuide::Tick(float Dt)
     if(!Traveller) return;
     const FVector ToVisitor=Traveller->GetActorLocation()-GetActorLocation();
     const double Range=ToVisitor.Size2D();
+    WorkAtPost(Dt,Range);
     // A passing visitor draws a glance. Return to the counter after they leave.
     const double Desired=ToVisitor.Rotation().Yaw;
     const double Offset=FRotator::NormalizeAxis(Desired-HomeYaw);

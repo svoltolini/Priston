@@ -226,7 +226,7 @@ void AMarketController::AdvanceTour(float Dt)
     };
     const bool CheckPlayback=GetWorld()->AllowAudioPlayback() &&
         !FParse::Param(FCommandLine::Get(),TEXT("NoSound"));
-    if (Elapsed>(Stage==16 || Stage==18 || Stage==25 || Stage==29 ? 80 : 20)) { Fail(TEXT("timeout")); return; }
+    if (Elapsed>(Stage==16 || Stage==18 || Stage==25 || Stage==29 || Stage==31 || Stage==49 ? 80 : 20)) { Fail(TEXT("timeout")); return; }
     if (LightingStage != INDEX_NONE)
     {
         // Keep the starting camera still. Exercise the preview key, including midnight.
@@ -413,16 +413,26 @@ void AMarketController::AdvanceTour(float Dt)
             {TEXT("Verge"),{9910,-1771,368},{10505,-2304,104},83},
             {TEXT("Gallery"),{-705,-10860,282},{-2450,-9660,459},64},
             {TEXT("Lantern"),{421,-993,417},{771,-427,283},58},
-            {TEXT("Rooftops"),{-1032,826,1450},{-1900,2630,578},76}
+            {TEXT("Rooftops"),{-1032,826,1450},{-1900,2630,578},76},
+            {TEXT("StarwaterCourt"),{4490,6190,1090},{4400,8150,104},79},
+            {TEXT("Arcade"),{3620,6520,282},{4310,8180,169},77},
+            {TEXT("Pines"),{4420,7810,439},{3510,9090,362},67},
+            {TEXT("Lindens"),{2370,1450,536},{1703,2760,447},78},
+            {TEXT("Weave"),{1940,-621,305},{2190,-439,314},48},
+            {TEXT("Standard"),{-4410,10140,1839},{-4885,10439,1842},55},
+            {TEXT("Arch"),{2300,-11980,32},{2450,-10780,86},69},
+            {TEXT("Mill"),{1150,-10800,581},{3150,-10717,253},79},
+            {TEXT("Wheel"),{1986,-10174,241},{2720,-9790,76},74}
         };
+        const bool bCourt=FParse::Param(FCommandLine::Get(),TEXT("CourtViews"));
         const bool bDetail=FParse::Param(FCommandLine::Get(),TEXT("DetailViews"));
         const bool bCollege=FParse::Param(FCommandLine::Get(),TEXT("CollegeViews"));
         const bool bCivic=FParse::Param(FCommandLine::Get(),TEXT("CivicViews"));
         const bool bGate=FParse::Param(FCommandLine::Get(),TEXT("GateViews"));
         const bool bLake=FParse::Param(FCommandLine::Get(),TEXT("LakeViews"));
-        if (TownView==0 && (bDetail || bCollege || bCivic || bGate || bLake))
+        if (TownView==0 && (bCourt || bDetail || bCollege || bCivic || bGate || bLake))
         {
-            const TCHAR* First=bDetail ? TEXT("SunBell") : bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
+            const TCHAR* First=bCourt ? TEXT("StarwaterCourt") : bDetail ? TEXT("SunBell") : bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
             while(TownView<UE_ARRAY_COUNT(Views) && FCString::Strcmp(Views[TownView].Name,First)!=0)
                 ++TownView;
         }
@@ -434,6 +444,7 @@ void AMarketController::AdvanceTour(float Dt)
         }
         else if (TownView > 0 && Elapsed < 1.6f) return;
         if (TownView == UE_ARRAY_COUNT(Views) ||
+                 (bDetail && !bCourt && FCString::Strcmp(Views[TownView].Name,TEXT("StarwaterCourt"))==0) ||
                  (bLake && !bGate && !bCivic && FCString::Strcmp(Views[TownView].Name,TEXT("GateFront"))==0) ||
                  (bGate && !bCivic && !bCollege && FCString::Strcmp(Views[TownView].Name,TEXT("Bank"))==0) ||
                  (bCollege && !bDetail && FCString::Strcmp(Views[TownView].Name,TEXT("SunBell"))==0) ||
@@ -648,7 +659,7 @@ void AMarketController::AdvanceTour(float Dt)
                 if (Model!=Square->KilnRoof && Model!=Square->FishingSkiff) Homes+=Count;
             }
             UE_LOG(LogTemp,Display,TEXT("PristonTour %d craft houses and pottery roof, three LODs each"),Homes);
-            for (int Y : {-7200,-3600,0,3600,6230})
+            for (int Y : {MarketRoutes::MillBridge,-7200,-3600,0,3600,6230})
             {
                 const auto* Crossing = UNavigationSystemV1::FindPathToLocationSynchronously(
                     GetWorld(),FVector(1660,Y,0),FVector(3380,Y,0),Player);
@@ -690,7 +701,7 @@ void AMarketController::AdvanceTour(float Dt)
                     Fail(TEXT("lake ward navigation")); return;
                 }
             }
-            UE_LOG(LogTemp,Display,TEXT("PristonTour cathedral, shop, five bridges, outer wards and five piers passed"));
+            UE_LOG(LogTemp,Display,TEXT("PristonTour cathedral, shop, six bridges, outer wards and five piers passed"));
             // The east stall divides two walkable lanes. The house beyond blocks both movement and camera.
             const auto* Detour = UNavigationSystemV1::FindPathToLocationSynchronously(
                 GetWorld(),FVector(250,-1420,0),FVector(250,-2130,0),Player);
@@ -781,7 +792,19 @@ void AMarketController::AdvanceTour(float Dt)
             break;
         case 8:
             if (Elapsed<.6f) break;
-            TestCursor=CastChecked<AMarketHUD>(GetHUD())->CloseCenter();
+            {
+                // Compute an inset edge from the actual viewport rather
+                // than asking the button for its own centre.
+                const FIntPoint Size=Viewport->GetSizeXY();
+                const double S=FMath::Max(.45,FMath::Min(Size.X/1360.,Size.Y/765.));
+                const FVector2D Edge(Size.X*.5+128*S,Size.Y-57*S);
+                auto* UI=CastChecked<AMarketHUD>(GetHUD());
+                if(!UI->LocalPixel(Edge).Equals(Edge,.5) || !UI->OverClose(Edge.X,Edge.Y) ||
+                    UI->OverClose(Edge.X+12*S,Edge.Y))
+                    { Fail(TEXT("viewport and dialogue hit boxes")); return; }
+                TestCursor=Edge;
+                UE_LOG(LogTemp,Display,TEXT("PristonTour button edge and outside passed %dx%d"),Size.X,Size.Y);
+            }
             Key(EKeys::LeftMouseButton,IE_Pressed);
             Next();
             break;
@@ -793,6 +816,25 @@ void AMarketController::AdvanceTour(float Dt)
                 Player->Orbit(90-Player->Heading(),-52-Player->Tilt());
                 Player->Zoom(4);
                 Next();
+                break;
+            }
+            if(FParse::Param(FCommandLine::Get(),TEXT("PointerWalk")))
+            {
+                if(Elapsed<.4f) break;
+                Player->SetActorLocation(FVector(-1550,-125,94),false,nullptr,ETeleportType::TeleportPhysics);
+                Player->Orbit(-Player->Heading(),-52-Player->Tilt());
+                Stage=44;
+                Elapsed=0;
+                break;
+            }
+            if(FParse::Param(FCommandLine::Get(),TEXT("MillWalk")))
+            {
+                if(Elapsed<.45f) break;
+                Player->Orbit(-Player->Heading(),-42-Player->Tilt());
+                TestCursor=CastChecked<AMarketHUD>(GetHUD())->MillCenter();
+                Key(EKeys::LeftMouseButton,IE_Pressed);
+                Stage=49;
+                Elapsed=0;
                 break;
             }
             if(FParse::Param(FCommandLine::Get(),TEXT("ResidentsWalk")))
@@ -956,10 +998,81 @@ void AMarketController::AdvanceTour(float Dt)
             Key(EKeys::LeftMouseButton,IE_Pressed);
             Next();
             break;
+        case 44:
+            if(Elapsed<.55f) break;
+            Origin=Here;
+            ClickWorld(FVector(-1040,206,0));
+            Next();
+            break;
+        case 45:
+            if(Elapsed<.37f) break;
+            if(!bSteering || Path.IsEmpty() || Here.Y<Origin.Y+32) { Fail(TEXT("hold ground")); return; }
+            if(bCapture && Elapsed-Dt<.37f)
+            {
+                FScreenshotRequest::RequestScreenshot(TEXT("MarketSteer.png"),true,false);
+                break;
+            }
+            {
+                FVector2D NextPixel;
+                if(!ProjectWorldLocationToScreen(FVector(-1120,-435,0),NextPixel)) { Fail(TEXT("steer projection")); return; }
+                TestCursor=NextPixel;
+            }
+            Origin=Here;
+            Next();
+            break;
+        case 46:
+            if(Elapsed<.43f) break;
+            if(!bSteering || Path.IsEmpty() || Here.Y>Origin.Y-50) { Fail(TEXT("change direction")); return; }
+            TestCursor=CastChecked<AMarketHUD>(GetHUD())->MillCenter();
+            Next();
+            break;
+        case 47:
+            if(Elapsed<.21f) break;
+            if(!Path.IsEmpty() || InDialogue() || !bSteering) { Fail(TEXT("steer over UI")); return; }
+            TestCursor=FVector2D(Viewport->GetSizeXY())*.5;
+            Next();
+            break;
+        case 48:
+            if(Elapsed<.28f) break;
+            if(IsInputKeyDown(EKeys::LeftMouseButton))
+            {
+                if(!bSteering || Path.IsEmpty()) { Fail(TEXT("resume steering")); return; }
+                Key(EKeys::LeftMouseButton,IE_Released);
+                Origin=Here;
+                break;
+            }
+            if(Elapsed<.6f) break;
+            if(!Path.IsEmpty() || bSteering || FVector::Dist2D(Origin,Here)>20)
+                { Fail(TEXT("release steering")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour held ground, turn, UI exclusion, resume and release passed"));
+            Stage=15;
+            break;
+        case 49:
+        case 50:
+        case 51:
+        {
+            if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if(Elapsed<.5f || !Path.IsEmpty() || Player->GetVelocity().Size2D()>2) break;
+            const FVector West(1650,MarketRoutes::MillBridge,0);
+            const FVector Goal=Stage==50 ? West:MarketRoutes::Mill;
+            TActorIterator<AMarketSquare> Town(GetWorld());
+            if(!Town || !Town->MillWheel || FVector::Dist2D(Goal,Here)>55)
+                { Fail(TEXT("mill arrival")); return; }
+            if(Stage==51)
+            {
+                UE_LOG(LogTemp,Display,TEXT("PristonTour mill route and both directions over the arch passed"));
+                Stage=15;
+                break;
+            }
+            GoTo(Stage==49?West:MarketRoutes::Mill,false);
+            if(Path.IsEmpty() || Path.Num()>12) { Fail(TEXT("mill bridge detour")); return; }
+            Next();
+            break;
+        }
         case 37:
         {
-            // Stage each encounter on the public approach, then use real
-            // clicks to travel the last few metres, talk, replay and leave.
+            // Start on the public approach, then simulate clicks to travel
+            // the last few metres, talk, replay and leave.
             if(Elapsed<.45f) break;
             auto People=SunwellCast::All();
             if(Visiting>=People.Num())
@@ -976,9 +1089,33 @@ void AMarketController::AdvanceTour(float Dt)
             Player->SetActorLocation(Start+FVector(0,0,94),false,nullptr,ETeleportType::TeleportPhysics);
             Player->Orbit(Yaw-Player->Heading(),-42-Player->Tilt());
             Player->Zoom((Player->Distance()-1230)/95.f);
+            if(bCapture)
+            {
+                const FVector Focus=Person.Feet+FVector(0,0,123);
+                const FVector Eye=Focus+FVector(245,0,23).RotateAngleAxis(Person.Yaw+16,FVector::UpVector);
+                auto* Camera=GetWorld()->SpawnActor<ACameraActor>(Eye,(Focus-Eye).Rotation());
+                Camera->GetCameraComponent()->SetFieldOfView(51);
+                SetViewTarget(Camera);
+                GetHUD()->bShowHUD=false;
+                Stage=52;
+                Elapsed=0;
+                break;
+            }
             Next();
             break;
         }
+        case 52:
+            if(Elapsed<.68f) break;
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%sWork.png"),SunwellCast::All()[Visiting].Id),true,false);
+            Next();
+            break;
+        case 53:
+            if(Elapsed<.42f) break;
+            SetViewTarget(Player);
+            GetHUD()->bShowHUD=true;
+            Stage=38;
+            Elapsed=0;
+            break;
         case 38:
         {
             if(Elapsed<1.2f) break;
@@ -991,6 +1128,9 @@ void AMarketController::AdvanceTour(float Dt)
                 { Fail(TEXT("local outfit or idle missing")); return; }
             if(FParse::Param(FCommandLine::Get(),TEXT("BaseCast")) && Person->HasOutfit())
                 { Fail(TEXT("unexpected local outfit in base package")); return; }
+            const auto* Body=Cast<UResidentMesh>(Person->GetMesh());
+            if(Person->HasOutfit() && (!Body || Body->Poses<3 || Body->Weight<.9f))
+                { Fail(TEXT("working pose")); return; }
             if(bCapture) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%sStreet.png"),Who.Id),true,false);
             if(Visiting%2)
             {
@@ -1027,6 +1167,8 @@ void AMarketController::AdvanceTour(float Dt)
         {
             if(Elapsed<.84f) break;
             const auto& Who=SunwellCast::All()[Visiting];
+            if(Guide()->HasOutfit() && CastChecked<UResidentMesh>(Guide()->GetMesh())->Weight>.02f)
+                { Fail(TEXT("work during conversation")); return; }
             if(bCapture) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%s.png"),Who.Id),true,false);
             TestCursor=CastChecked<AMarketHUD>(GetHUD())->ReplayCenter();
             Key(EKeys::LeftMouseButton,IE_Pressed);
@@ -1105,6 +1247,8 @@ void AMarketController::AdvanceTour(float Dt)
         }
         case 33:
             if(Elapsed<1.1f) break;
+            if(TActorIterator<AMarketSquare>(GetWorld())->SealProgress()<1.25f)
+                { Fail(TEXT("seal illumination")); return; }
             if(bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketStarwater.png"),true,false);
             Next();
             break;
@@ -1124,13 +1268,21 @@ void AMarketController::AdvanceTour(float Dt)
         }
         case 35:
             if(Elapsed<1.2f || !Path.IsEmpty()) break;
-            if(MarketPortal::Near(Here)) { Fail(TEXT("leave portal")); return; }
+            if(MarketPortal::Near(Here) || TActorIterator<AMarketSquare>(GetWorld())->SealProgress()>.01f)
+                { Fail(TEXT("leave portal or fade")); return; }
+            if(bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketResting.png"),true,false);
             ClickWorld(MarketPortal::Local(32,-33,0));
             Next();
             break;
         case 36:
             if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
-            if(Elapsed<1.1f || !Path.IsEmpty()) break;
+            {
+                const float Progress=TActorIterator<AMarketSquare>(GetWorld())->SealProgress();
+                if(bCapture && Progress>=.45f && Progress-Dt<.45f)
+                    FScreenshotRequest::RequestScreenshot(TEXT("MarketIgnition.png"),true,false);
+                if(Elapsed<1.1f || !Path.IsEmpty()) break;
+                if(Progress<.15f) { Fail(TEXT("seal retrigger")); return; }
+            }
             if(Room || FVector::Dist2D(Here,MarketPortal::Landing())>58)
                 { Fail(TEXT("click on portal")); return; }
             UE_LOG(LogTemp,Display,TEXT("PristonTour floor portal click returned to centre"));

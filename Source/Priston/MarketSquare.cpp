@@ -1,5 +1,6 @@
 #include "MarketSquare.h"
 #include "MarketBuilder.h"
+#include "MarketRoutes.h"
 #include "SunwellCast.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/BoxComponent.h"
@@ -29,9 +30,9 @@ void FMarketBuilder::Solid(V P, V Size, bool bCamera, bool bWalkable, FName Site
 void FMarketBuilder::Fountain()
 {
     Solid(V(0,0,46),V(424,424,92),false);
-    Town.Ring(V(0,0,0),265,260,13,16,Stone);
-    Town.Ring(V(0,0,13),239,231,17,16,Light);
-    Town.Ring(V(0,0,30),213,216,44,16,Dye(0x898778));
+    Town.Ring(V(0,0,0),265,260,13,48,Stone);
+    Town.Ring(V(0,0,13),239,231,17,48,Light);
+    Town.Ring(V(0,0,30),213,216,44,48,Dye(0x898778));
     // A dark lip below the coping makes the water line readable.
     Town.Ring(V(0,0,74),208,207,1,48,Dark);
     for (int I=0; I<16; ++I)
@@ -41,10 +42,10 @@ void FMarketBuilder::Fountain()
         Town.Box(Out*208+V(0,0,80),V(37,81,20),I%2?Stone:Light,FRotator(0,A,0));
         if (I%2==0) Town.Gem(Out*215+V(0,0,52),V(12),Gold,5);
     }
-    Town.Ring(V(0,0,76),70,48,23,10,Stone);
-    Town.Ring(V(0,0,99),43,33,70,10,Light);
-    Town.Ring(V(0,0,169),42,96,31,12,Stone);
-    Town.Ring(V(0,0,200),100,100,9,12,Light);
+    Town.Ring(V(0,0,76),70,48,23,32,Stone);
+    Town.Ring(V(0,0,99),43,33,70,32,Light);
+    Town.Ring(V(0,0,169),42,96,31,36,Stone);
+    Town.Ring(V(0,0,200),100,100,9,36,Light);
     for(int J=0;J<96;++J)
     {
         const V A=V::ForwardVector.RotateAngleAxis(3.75*J,V::UpVector);
@@ -73,8 +74,8 @@ void FMarketBuilder::Fountain()
             Town.Gem(A*102+V(0,0,206),V(9,9,10),Gold);
         }
     }
-    Town.Ring(V(0,0,212),30,16,51,8,Sand);
-    Town.Ring(V(0,0,263),24,20,10,8,Gold);
+    Town.Ring(V(0,0,212),30,16,51,24,Sand);
+    Town.Ring(V(0,0,263),24,20,10,24,Gold);
     Glass(EMarketGlow::Fountain).Gem(V(0,0,301),V(25,25,44),Jade,5);
     LightAt(V(0,0,289),Dye(0x7beaff),803,23200,EMarketGlow::Fountain);
 
@@ -237,6 +238,9 @@ void AMarketSquare::Tick(float Dt)
     {
         AdvanceLighting(Dt);
         UpdateDoors(Dt);
+        UpdatePortal(Dt);
+        if(MillWheel && !ActiveRoom)
+            MillWheel->SetRelativeRotation(FRotator(0,0,WeatherTime*MarketRoutes::WheelDegrees));
         UpdateFish(Dt);
         if (ShopRoof)
         {

@@ -19,7 +19,7 @@ void FMarketBuilder::Canal()
         {
             const double X=I*Half/12., Y=FMath::Clamp(J*80.,-13000.,6900.);
             const double Edge=FMath::Abs(X)/Half;
-            const double Deck=3600*FMath::Clamp(FMath::RoundToDouble(Y/3600.),-2.,1.);
+            const double Deck=3600*FMath::Clamp(FMath::RoundToDouble(Y/3600.),-3.,1.);
             const float Arch=FMath::SmoothStep(281.,678.,FMath::Min(FMath::Abs(Y-Deck),FMath::Abs(Y-6230.)));
             const C Tint=FMath::Lerp(Dye(0x0c3941),Dye(0x458676),float(Edge*Edge))*
                 float((.35+.65*Arch)*(1-.72*FMath::SmoothStep(.81,1.,Edge)));
@@ -73,7 +73,8 @@ void FMarketBuilder::Canal()
             }
         }
     };
-    Quay(-13000,-7500);
+    Quay(-13000,MarketRoutes::MillBridge-320);
+    Quay(MarketRoutes::MillBridge+320,-7500);
     Quay(-6900,-3900);
     Quay(-3300,-416);
     Quay(416,3300);
@@ -81,6 +82,7 @@ void FMarketBuilder::Canal()
     Quay(6530,6900);
     Flush();
 
+    MillCrossing();
     for(int Y : {-7200,-3600,0,3600,6230})
     {
         const int W=Y==0 ? 416 : 300;

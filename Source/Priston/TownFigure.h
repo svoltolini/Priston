@@ -2,7 +2,21 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "TownFigure.generated.h"
+
+// All work is layered over the current idle pose, leaving optional
+// vendor meshes, skeletons and animation sequences unmodified.
+UCLASS()
+class PRISTON_API UResidentMesh : public USkeletalMeshComponent
+{
+    GENERATED_BODY()
+public:
+    virtual void FinalizeBoneTransform() override;
+    int32 Trade=0;
+    float Weight=0, Beat=0;
+    int32 Poses=0;
+};
 
 class UCameraComponent;
 class UProceduralMeshComponent;
@@ -13,7 +27,7 @@ class PRISTON_API ATownFigure : public ACharacter
 {
     GENERATED_BODY()
 public:
-    ATownFigure();
+    ATownFigure(const FObjectInitializer& Initializer=FObjectInitializer::Get());
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
 
@@ -28,6 +42,8 @@ public:
 
 protected:
     bool bGuide = false;
+    float Work=0, Beat=0;
+    int32 Trade=0;
 private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Torso;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Limbs;
@@ -62,7 +78,7 @@ class PRISTON_API ATownGuide : public ATownFigure
 {
     GENERATED_BODY()
 public:
-    ATownGuide();
+    ATownGuide(const FObjectInitializer& Initializer=FObjectInitializer::Get());
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     int32 ResidentIndex=0;
@@ -75,5 +91,8 @@ public:
     float TalkRadius = 185;
     bool CanTalkTo(const APawn* Visitor) const;
 private:
+    void PrepareWork();
+    void WorkAtPost(float Dt,double Range);
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Handwork;
     double HomeYaw=0;
 };

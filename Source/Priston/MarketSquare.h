@@ -110,6 +110,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0.5"))
     float CycleMinutes = 60.f;
 
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> MillWheel;
+    void AddInlay(UMaterialInstanceDynamic* Material) { Inlays.Add(Material); }
+    float SealProgress() const { return SealTime; }
     void AddHall(UProceduralMeshComponent* Hall,UPointLightComponent* HearthLight);
     void SetRoom(int Room);
     void BuildDoors(bool bPlay);
@@ -121,6 +124,7 @@ public:
     float WindStrength() const { return Wind; }
     float Wetness() const { return Wet; }
     bool WeatherReady() const;
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UMaterialInstanceDynamic> Needles;
     UMaterialInstanceDynamic* ClimateMaterial(UMaterialInterface* Parent);
     double Hour() const { return LocalHour; }
 
@@ -130,6 +134,9 @@ public:
     float TroutTime() const { return LeapTime; }
 #endif
 private:
+    void UpdatePortal(float Dt);
+    float SealTime=0;
+    UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Inlays;
     void UpdateFish(float Dt);
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Trout;
     FRandomStream FishSeed{827};

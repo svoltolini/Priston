@@ -379,7 +379,7 @@ void FMarketBuilder::CivicWard()
         const double Edge=-3100+S*693;
         for(int Y:{9260,11440})
         {
-            Tree(V(Edge,Y,0),1.21f);
+            Tree(V(Edge,Y,0),1.21f,ETree::Poplar);
             Bench(V(Edge-S*184,Y,0),S>0?0:180);
         }
         for(int K : {0,1,2})
@@ -388,7 +388,7 @@ void FMarketBuilder::CivicWard()
             Bench(P,-90);
             if(K!=1) Torch(P+V(S*230,0,0));
         }
-        Tree(V(-3100+S*1950,12160,0),1.52f);
+        Tree(V(-3100+S*1950,12160,0),1.52f,ETree::Linden);
         Torch(V(-3100+S*474,7230,0));
     }
     Flush();

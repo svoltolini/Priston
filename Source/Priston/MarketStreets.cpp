@@ -75,6 +75,15 @@ void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bo
         FlushMeadow();
         for(FFacets& Patch : Patches)
         {
+            if(Bridge && Inland<MarketRoutes::MillBridge && Shore>MarketRoutes::MillBridge)
+            {
+                for(int I=0;I<Patch.Points.Num();++I)
+                {
+                    V& Q=Patch.Points[I];
+                    Q.Z+=MarketRoutes::Crown(Q.X);
+                    Patch.Normals[I]=(Patch.Normals[I]+V(184.*(Q.X-2450.)/160000.,0,0)).GetSafeNormal();
+                }
+            }
             Town=MoveTemp(Patch);
             // These flush stones receive building shadows but have less
             // than a centimetre of relief. Keep them out of the shadow pass.
@@ -164,8 +173,19 @@ void FMarketBuilder::Drift(V P, double Radius)
     }
 }
 
-void FMarketBuilder::Tree(V P, float Size)
+void FMarketBuilder::Tree(V P, float Size, ETree Kind)
 {
+    // Planting uses its own seed. A new sapling must not reshuffle the
+    // houses, awnings or window lights elsewhere in the town.
+    FRandomStream Habit(Owner.Seed+FMath::RoundToInt(3*P.X-31*P.Y));
+    if(Kind==ETree::Mixed)
+    {
+        const float Pick=Habit.FRand();
+        Kind=Pick<.26f ? ETree::Pine : Pick<.48f ? ETree::Poplar :
+            Pick<.67f ? ETree::Linden : ETree::Orchard;
+    }
+    const bool Broad=Kind==ETree::Linden, Tall=Kind==ETree::Poplar;
+    Size*=Habit.FRandRange(.92f,1.08f);
     Drift(P,194.);
     Frame(P);
     Solid(V(0,0,125),V(144,144,250),false);
@@ -181,7 +201,7 @@ void FMarketBuilder::Tree(V P, float Size)
     }
     // Taper each section into its successor. Extend the ends just enough to
     // conceal the joint where a branch changes direction.
-    const C Bark=Dye(0x554133);
+    const C Bark=Dye(Tall?0x766959:Broad?0x48382c:0x554133);
     auto Limb=[&](V A,V B,double R,double Tip,int Sides)
     {
         const V Axis=(B-A).GetSafeNormal();
@@ -193,56 +213,129 @@ void FMarketBuilder::Tree(V P, float Size)
         for(int J=0;J<Sides;++J)
         {
             const V E=Radial(J),F=Radial(J+1);
-            Town.Quad(A-Axis*R*.33+E*R,A-Axis*R*.33+F*R,B+F*Tip,B+E*Tip,
-                Bark*Growth.FRandRange(.77f,1.21f));
+            Town.RoundQuad(A-Axis*R*.33+E*R,A-Axis*R*.33+F*R,B+F*Tip,B+E*Tip,
+                Bark*Growth.FRandRange(.91f,1.09f),E,F);
         }
     };
     const V Foot(0,0,26);
-    const V Lean(Growth.FRandRange(-17,17),Growth.FRandRange(-19,19),122*Size);
+    if(Kind==ETree::Pine)
+    {
+        // Evergreen boughs are overlapping, forked sprays. Use the town
+        // surface for snow on the upper needles and no autumn leaf drop.
+        const V Peak(Habit.FRandRange(-33,33),Habit.FRandRange(-25,25),Size*Habit.FRandRange(645,817));
+        const C Needles=FMath::Lerp(Dye(0x184537),Dye(0x325e51),Habit.FRand());
+        Limb(Foot,Peak,23*Size,3,14);
+        FFacets Sprays;
+        Sprays.Frame=Town.Frame;
+        TArray<FVector2D> NeedleUV;
+        if(!Owner.Needles)
+        {
+            Owner.Needles=UMaterialInstanceDynamic::Create(Owner.LeafPaint,&Owner);
+            Owner.Needles->SetVectorParameterValue(TEXT("Season"),C::Black);
+        }
+        for(int Layer=0;Layer<14;++Layer)
+        {
+            const double T=Layer/14.;
+            const int Count=10-Layer/3;
+            const V Stem=FMath::Lerp(Foot,Peak,.28+.70*T);
+            const double Reach=(24+143*FMath::Pow(1.-T,.83))*Size;
+            for(int I=0;I<Count;++I)
+            {
+                const V Along=V::ForwardVector.RotateAngleAxis(360.*I/Count+Layer*137.51+Habit.FRandRange(-11,11),V::UpVector);
+                const V Across=V::UpVector^Along;
+                const V End=Stem+Along*Reach*Habit.FRandRange(.74,1.18)+V(0,0,Reach*(T*.74-Habit.FRandRange(.12,.42)));
+                Limb(Stem,End,5*Size,1,5);
+                for(int J=0;J<6;++J)
+                {
+                    const double U=J/6.;
+                    const V Base=FMath::Lerp(Stem,End,U);
+                    const double Width=(1.-U*.6)*(.21*Reach+16*Size);
+                    for(int S:{-1,1})
+                    {
+                        const V Spur=Base+Across*(Width*S*.68)+Along*(Width*.55)+V(0,0,-Width*.49);
+                        const V Tip=Base+Along*(Width*Habit.FRandRange(.68,1.23))+V(0,0,Width*(-.21+T*.94));
+                        const V N=(V::UpVector+Along*.43+Across*S*.45).GetSafeNormal();
+                        const C Tint=Needles*Habit.FRandRange(.72f,1.38f)*float(.68+.46*U+.34*T);
+                        const int K=Town.Points.Num();
+                        Town.Vertex(Base,N,Tint*.49f);
+                        Town.Vertex(FMath::Lerp(Base,Spur,.37)+V(0,0,Width*.63),N,Tint);
+                        Town.Vertex(Spur,N,Tint*.91f);
+                        Town.Vertex(Tip,N,Tint*1.36f);
+                        for(int Branch=0;Branch<2;++Branch)
+                        {
+                            const V Start=FMath::Lerp(Base,Branch?Tip:Spur,.45);
+                            const V Axis=(Along+Across*(S*Habit.FRandRange(.14,.93))+
+                                V(0,0,Habit.FRandRange(-.74,.32)+T*.86)).GetSafeNormal();
+                            const double Length=(.36*Width+36*Size)*Habit.FRandRange(.62,1.38);
+                            const V Fan=(Axis^V::UpVector).GetSafeNormal().RotateAngleAxis(
+                                Habit.FRandRange(-68,68),Axis)*Length*.32;
+                            const V EndSpray=Start+Axis*Length;
+                            const int At=Sprays.Points.Num();
+                            const C Green=Tint*2.6f;
+                            Sprays.Vertex(Start-Fan,N,Green*.6f);
+                            Sprays.Vertex(Start+Fan,N,Green*.6f);
+                            Sprays.Vertex(EndSpray+Fan,N,Green*1.3f);
+                            Sprays.Vertex(EndSpray-Fan,N,Green*1.3f);
+                            Sprays.Indices.Append({At,At+1,At+2,At,At+2,At+3});
+                            NeedleUV.Append({FVector2D(0,1),FVector2D(1,1),FVector2D(1,0),FVector2D(0,0)});
+                        }
+                        Town.Indices.Append({K,K+1,K+2,K+1,K+3,K+2,K,K+2,K+1,K+1,K+2,K+3});
+                    }
+                }
+            }
+        }
+        Flush();
+        Town=MoveTemp(Sprays);
+        Flush(Owner.Needles,&NeedleUV)->SetCullDistance(7200);
+        return;
+    }
+    const V Lean(Growth.FRandRange(-17,17),Growth.FRandRange(-19,19),(Broad?192:122)*Size);
     const V Fork=Lean+V(13,-12,87*Size);
-    const V Leader=Fork+V(-18,17,146*Size);
+    const V Leader=Fork+V(-18,17,(Tall?427:146)*Size);
     const V Crown=Leader+V(21,6,98*Size);
     for(int K=0;K<7;++K)
     {
         const V Footing=V::ForwardVector.RotateAngleAxis(K*51.43,V::UpVector);
         Limb(Foot+Footing*61-V(0,0,6),Foot+Footing*12+V(0,0,46),11,17,6);
     }
-    Limb(Foot,Lean,33,22,12);
-    Limb(Lean,Fork,23,18,10);
+    Limb(Foot,Lean,Broad?51:33,Broad?38:22,16);
+    Limb(Lean,Fork,Broad?39:23,Broad?28:18,14);
     Limb(Fork,Leader,19,13,8);
     Limb(Leader,Crown,13,4,7);
     FFacets Leaves;
     Leaves.Frame=Town.Frame;
     TArray<FVector2D> UV;
     const float Season=Growth.FRand();
-    const C TipColor=Dye(Season>.84f ? 0x83b867 : Season>.44f ? 0x9eaf62:0x81aa66);
+    const C TipColor=Dye(Broad?0x719148:Tall?0x93af77:Season>.84f ? 0x83b867 : Season>.44f ? 0x9eaf62:0x81aa66);
     const C Interior=Dye(Season>.84f ? 0x305e44:0x456339);
     // Pink cherries, white pears and a few non-flowering shade trees.
     FRandomStream Orchard(Owner.Seed+int(P.X*19-P.Y*31));
-    const int Species=Orchard.RandRange(0,4);
+    const int Species=Broad || Tall ? 4:Orchard.RandRange(0,3);
     const C Blossom=Dye(Species==0 ? 0xfff7df : Species<3 ? 0xff99b2 : 0xffd2db);
     const double Spread=Species==0 ? .80 : Species==4 ? .97 : 1.16;
-    for(int I=0; I<15; ++I)
+    const int Count=Broad?28:Tall?21:15;
+    for(int I=0; I<Count; ++I)
     {
-        const double T=I/14.;
+        const double T=I/double(Count-1);
         const V D=V::ForwardVector.RotateAngleAxis(I*137.51+Season*360,V::UpVector);
         const V Root=T<.67 ? FMath::Lerp(Lean,Fork,.36+.64*T/.67) :
             FMath::Lerp(Fork,Leader,(T-.67)/.33);
-        const V Elbow=Root+(D*Growth.FRandRange(45,90)+V(0,0,82))*Size;
-        const V Tip=Elbow+(D*((1-T)*127*Spread)+V(0,0,Growth.FRandRange(44,106)))*Size;
+        const double Width=Broad?1.87:Tall?.34:1.;
+        const V Elbow=Root+(D*Growth.FRandRange(45,90)*Width+V(0,0,Tall?130:82))*Size;
+        const V Tip=Elbow+(D*((1-T)*127*Spread*Width)+V(0,0,Growth.FRandRange(44,106)))*Size;
         Limb(Root,Elbow,12*Size,8*Size,7);
         Limb(Elbow,Tip,8*Size,4*Size,6);
         for(int J=0;J<8;++J)
         {
             const V Reach=V::ForwardVector.RotateAngleAxis(J*137.51+I*38,V::UpVector);
             const V Start=FMath::Lerp(Elbow,Tip,Growth.FRandRange(.22,1.));
-            const V Twig=Start+(Reach*Growth.FRandRange(31,83)+V(0,0,Growth.FRandRange(-14,94)))*Size;
+            const V Twig=Start+(Reach*Growth.FRandRange(31,83)*(Tall?.52:1.)+V(0,0,Growth.FRandRange(-14,94)))*Size;
             Limb(Start,Twig,4.7*Size,1.2*Size,4);
             for(int K=0;K<5;++K)
             {
                 const V Out=Reach.RotateAngleAxis(72.*K,V::UpVector);
-                const V Shoot=(Out+V(0,0,Growth.FRandRange(-.82,1.28))).GetSafeNormal();
-                const double Span=Growth.FRandRange(72,127)*Size;
+                const V Shoot=(Out+V(0,0,Growth.FRandRange(Tall?.42:-.82,1.28))).GetSafeNormal();
+                const double Span=Growth.FRandRange(72,127)*Size*(Tall?.78:1.);
                 const V Side=(Shoot^V::UpVector).GetSafeNormal().RotateAngleAxis(
                     Growth.FRandRange(-72,72),Shoot)*Span*.46;
                 const V Base=Twig-Shoot*(Span*.24);
@@ -291,7 +384,7 @@ void FMarketBuilder::Barrel(V P,double Scale)
         {
             V Q=P+V(0,0,48*K*Scale), T=Q+V(0,0,48*Scale);
             double R=(K?42:36)*Scale, S=(K?36:42)*Scale;
-            Town.Quad(Q+A*R,Q+B*R,T+B*S,T+A*S,Stave);
+            Town.RoundQuad(Q+A*R,Q+B*R,T+B*S,T+A*S,Stave,A,B);
         }
     }
     for(int Z : {5,27,66,88})
@@ -370,8 +463,10 @@ void FMarketBuilder::Stall(V P, double Yaw, C Canvas, int Ware)
         for(int J=0; J<8; ++J)
         {
             const V A=Edge(J/8.,-1),B=Edge((J+1)/8.,-1),D=Edge((J+1)/8.,1),E=Edge(J/8.,1);
-            Town.Quad(A,B,D,E,Stripe);
-            Town.Quad(E,D,B,A,Stripe);
+            auto Weave=[](double T){return V(-81.+20.*UE_DOUBLE_PI*FMath::Cos(T*UE_DOUBLE_PI),0,268).GetSafeNormal();};
+            const V Left=Weave(J/8.),Right=Weave((J+1)/8.);
+            Town.RoundQuad(A,B,D,E,Stripe,Left,Right);
+            Town.RoundQuad(E,D,B,A,Stripe,-Left,-Right);
         }
         Town.Box(V(-158,I*48,202),V(6,48,26),Stripe);
         Town.Gem(V(-158,I*48,188),V(4,25,13),Stripe,7);
@@ -526,12 +621,11 @@ void FMarketBuilder::Build()
     Cart(V(3490,-1334,0),-73);
     for(int S : {-1,1})
     {
-        Tree(V(1368,S*987,0),1.21f);
-        Tree(V(-1038,S*1283,0),1.39f);
-        // Leave an unobstructed view of the carved seal on the market side.
+        Tree(V(1368,S*987,0),1.21f,ETree::Orchard);
+        Tree(V(-1038,S*1283,0),1.39f,S>0?ETree::Linden:ETree::Orchard);
         if(S>0) Tree(V(-2260,694,0),.72f);
         else Tree(V(-2140,-810,0),.97f);
-        Tree(V(3374,S*856,0),1.13f);
+        Tree(V(3374,S*856,0),1.13f,ETree::Poplar);
         Bench(V(1172,S*803,0), S*26.);
         Bench(V(-838,S*1128,0), S*128.);
         // Torch pairs mark thresholds. Lamps continue the two verges at
@@ -550,8 +644,8 @@ void FMarketBuilder::Build()
         Flush();
         for (int Bank : {1703,3187})
         {
-            Tree(V(Bank,S*2780,0),1.24f);
-            Tree(V(Bank,S*4650,0),1.57f);
+            Tree(V(Bank,S*2780,0),1.24f,ETree::Linden);
+            Tree(V(Bank,S*4650,0),1.27f,ETree::Pine);
             Lamp(V(Bank==1703?2047:2853,S*1840,0));
             Torch(V(Bank==1703?2047:2853,S*4680,0));
             Bench(V(Bank,S*2440,0),Bank==1703 ? 180.:0.);

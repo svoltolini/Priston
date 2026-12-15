@@ -10,9 +10,11 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 
 | Control | Action |
 | --- | --- |
-| Click the paving | Follow a route around obstacles |
+| Click the paving | Follow a route around obstacles. The pointer tip marks the click and a ripple marks the destination |
+| Hold the left button on the ground | Steer towards the pointer. Release to stop. Moving over a button pauses steering |
+| Click Walk to mill | Cross the stone arch to the Upper River mill yard |
 | Click either door of Sun Gate | Approach the gate and cross to the opposite side |
-| Click Walk to portal or the portal itself | Approach Starwater in the market |
+| Click Walk to portal or the portal itself | Approach Starwater Court on the eastern quay |
 | M | Fade the city music out or back in |
 | Click Walk to university | Follow the road to the reading court across town |
 | Click Walk to tavern near the market | Find the Sun & Bell |
@@ -40,9 +42,13 @@ Mira at the fountain knows the way to Oswin's pottery stall. Find Rowan beside t
 
 The public build uses Priston's original figures. A local installation of Quantum Assets’ Modular Fantasy NPC pack adds four animated outfits. The pack is optional and its files are excluded from the repository. [Setup and voice production](Docs/DEVELOPMENT.md#speaking-residents) cover both builds.
 
+### Follow the Upper River
+
+Choose **Walk to mill** to visit [Sun Mill](Docs/Views/SunMill.jpg). The road climbs a [stone arch](Docs/Views/SunMillArch.jpg) by the city wall. Look over the parapet for the turning waterwheel. A striped awning marks the bread stall across the road. On the other bank, a bench overlooks the canal.
+
 ### Find the Starwater Portal
 
-Choose **Walk to portal** under the clock or click the glowing compass on the road towards Sun Gate. The camera looks down as you approach. The limestone and brass ring sits flush with the paving. Walk across it freely. No cities are linked yet.
+Choose **Walk to portal** under the clock to reach Starwater Court between the covered galleries on the eastern quay. The camera looks down as you approach. Step onto the brass compass to light the letters, step away to let them fade, then click the water to return. No cities are linked yet.
 
 [Starwater by day](Docs/Views/Starwater.jpg) · [Starwater at night](Docs/Views/StarwaterNight.jpg)
 

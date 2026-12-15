@@ -1,5 +1,6 @@
 #include "SunwellCast.h"
 #include "TownFigure.h"
+#include "MarketPortal.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
@@ -19,7 +20,7 @@ TConstArrayView<SunwellCast::FResident> SunwellCast::All()
         {TEXT("Oswin"),25,{211,-1525,0},80,LOCTEXT("Oswin","Oswin"),LOCTEXT("Potter","Guild potter"),
          LOCTEXT("Oswin_Day","Tap the rim with your nail. Hear it ring? That's how you know the jug is sound."),
          LOCTEXT("Oswin_Night","Best leave the kiln till morning. Open it too soon and the whole batch cracks.")},
-        {TEXT("Aldren"),22,{-1560,1170,0},-50,LOCTEXT("Aldren","Aldren"),LOCTEXT("Keeper","Keeper of Starwater"),
+        {TEXT("Aldren"),22,MarketPortal::Local(36,-486,0),-159,LOCTEXT("Aldren","Aldren"),LOCTEXT("Keeper","Keeper of Starwater"),
          LOCTEXT("Aldren_Day","See the brass points underfoot? One will light for each city that answers us."),
          LOCTEXT("Aldren_Night","I heard the stones hum last night. Just for a moment, I thought someone had answered.")},
         {TEXT("Tobin"),19,{674,7820,0},-54,LOCTEXT("Tobin","Tobin"),LOCTEXT("Ferryman","Lake ferryman"),

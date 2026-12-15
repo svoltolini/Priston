@@ -163,9 +163,14 @@ case "${1:-}" in
     mkdir -p Saved/Logs
     opts=(-NoSplash)
     if [[ "$1" = screenshots ]]; then opts+=(-MarketShots); fi
+    resolution="${PRISTON_TOUR_SIZE:-2560x1440}"
+    if [[ ! "$resolution" =~ ^[1-9][0-9]{2,4}x[1-9][0-9]{2,4}$ ]]; then
+      echo "Use WIDTHxHEIGHT for PRISTON_TOUR_SIZE" >&2
+      exit 2
+    fi
     log="$PWD/Saved/Logs/$1.log"
-    "$APP/Contents/MacOS/Priston" -windowed -ResX=2560 -ResY=1440 -ForceRes -NoVSync -unattended \
+    "$APP/Contents/MacOS/Priston" -windowed "-ResX=${resolution%x*}" "-ResY=${resolution#*x}" -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
-    grep 'PristonTour PASS 2560x1440' "$log" ;;
+    grep -F "PristonTour PASS $resolution " "$log" ;;
   *) echo "Usage: $0 {build|editor|generate|model|lighting|portal|voices|cobbles|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

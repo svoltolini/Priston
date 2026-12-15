@@ -18,6 +18,7 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | 0.1.11 | Visit the Sun & Bell, library and banking hall, listen along the river and watch trout jump beside the piers |
 | 0.1.12 | Hear Sunwell’s own theme and visit the sealed Starwater Portal in the market |
 | 0.1.13 | Meet five residents, hear British English greetings by day and night and walk across the Starwater compass |
+| 0.1.14 | Steer with a held click, meet the working residents, light the compass in Starwater Court and cross the arch at Sun Mill |
 | 0.2.0 | Connect two local clients to a host, replicate movement and validate interaction range on the server |
 | 0.3.0 | Replace the prototype figures with original characters and animation |
 | 0.4.0 | Leave the town gate for a wilderness encounter |

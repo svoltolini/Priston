@@ -10,6 +10,9 @@
 #include "PristonClimate.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Canvas.h"
+#include "CanvasItem.h"
+#include "SceneView.h"
+#include "GlobalRenderResources.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 
@@ -31,6 +34,12 @@ void AMarketHUD::DrawHUD()
     auto* Controller = Cast<AMarketController>(PlayerOwner);
     if (!Controller || !Canvas) return;
 
+    // Canvas draws relative to the picture. Screen traces still start
+    // at the top left of the full viewport, even during a camera blend.
+    CanvasOrigin=Canvas->SceneView ? FVector2D(Canvas->SceneView->UnscaledViewRect.Min):FVector2D::ZeroVector;
+    FVector2D Screen;
+    const bool bPointer=Controller->Pointer(Screen);
+    const FVector2D Cursor=bPointer ? LocalPixel(Screen):FVector2D(-1,-1);
     const float W=Canvas->SizeX, H=Canvas->SizeY;
     const float Scale = FMath::Max(.45f,FMath::Min(W/1360,H/765));
     const FLinearColor Ink(.010f,.021f,.035f,.93f), Teal(.016f,.13f,.14f,.96f);
@@ -55,6 +64,13 @@ void AMarketHUD::DrawHUD()
         }
     };
     const float S = Scale;
+    auto FinishPointer=[&]()
+    {
+        if(!bPointer) return;
+        const bool Hover=Controller->InDialogue() ? OverClose(Cursor.X,Cursor.Y) || OverReplay(Cursor) :
+            OverControl(Cursor);
+        DrawPointer(Cursor,S,Hover,Controller->IsInputKeyDown(EKeys::LeftMouseButton));
+    };
     const float Margin = 24*S;
     const FVector Place=Controller->GetPawn() ? Controller->GetPawn()->GetActorLocation() : FVector::ZeroVector;
     const bool bCivic=CivicSquare::Contains(Place);
@@ -86,26 +102,19 @@ void AMarketHUD::DrawHUD()
             Stroke(Dial(K/12.,K%3?13:11),Dial(K/12.,15),1.4f,Gold);
         Stroke(Pivot,Dial(Time/12.,8),2.2f,Gold);
         Stroke(Pivot,Dial(Time,11),1.2f,Ivory);
-        const TCHAR* Ward=Room ? MarketPlaces::Name(Room) : bCollege ? TEXT("UNIVERSITY") : bCivic ? TEXT("CIVIC SQUARE") : Place.Y>5850 ? TEXT("LAKE SUNWELL") :
+        const TCHAR* Ward=Room ? MarketPlaces::Name(Room) : bCollege ? TEXT("UNIVERSITY") : bCivic ? TEXT("CIVIC SQUARE") :
+            MarketPortal::InCourt(Place) ? TEXT("STARWATER COURT") : Place.Y>5850 ? TEXT("LAKE SUNWELL") :
             Place.Y<-5950 ? TEXT("UPPER RIVER") : Place.X>5950 ? TEXT("LINDEN HILL") :
             Place.X<-5950 ? TEXT("ORCHARD WARD") : TEXT("SUNWELL MARKET");
         Label(Ward,Margin+123*S,Margin+7*S,1.01f,Gold);
         Label(Date,Margin+123*S,Margin+26*S,.92f,Ivory);
     }
 
-    if (Controller->Route().Num())
-    {
-        const FVector Target = Controller->Route().Last()+FVector(0,0,6);
-        for (int I=0; I<16; ++I)
-        {
-            auto Point = [&](int J) { return Project(Target+FVector(29,0,0).RotateAngleAxis(J*22.5f,FVector::UpVector)); };
-            FVector A=Point(I),B=Point(I+1);
-            if (A.Z>0 && B.Z>0) DrawLine(A.X,A.Y,B.X,B.Y,Ivory,2*S);
-        }
-    }
+    if(!Controller->InDialogue()) DrawDestination(*Controller,S);
 
     // A mouse destination uses the ordinary walking path. Re-clicking
     // the ground or pressing Escape cancels the trip at any point.
+    MillBounds.Init();
     PortalBounds.Init();
     HallBounds.Init();
     RouteBounds.Init();
@@ -115,13 +124,11 @@ void AMarketHUD::DrawHUD()
     {
         const bool bAtLake=Place.Y>5850 || bCollege;
         Destination=bAtLake ? MarketRoutes::Market : MarketRoutes::Landing;
-        float MX=0,MY=0;
-        const bool bPointer=Controller->GetMousePosition(MX,MY);
         auto Link=[&](float Top,FBox2D& Bounds,const TCHAR* Text)
         {
             const FVector2D Start(Margin,Top);
             Bounds=FBox2D(Start,Start+FVector2D(211*S,31*S));
-            const bool Hover=bPointer && Bounds.IsInside(FVector2D(MX,MY));
+            const bool Hover=bPointer && Bounds.IsInside(Cursor);
             DrawRect(Hover?Teal:Ink,Margin,Top,211*S,31*S);
             DrawRect(Gold,Margin,Top,3*S,31*S);
             Diamond(Margin+27*S,Top+15*S,7*S);
@@ -137,7 +144,11 @@ void AMarketHUD::DrawHUD()
             const bool ShowInn=Door || Place.Size2D()<4800;
             const float Top=Margin+(bCivic||bCollege?122:156)*S;
             if(ShowInn) Link(Top,HallBounds,Door ? MarketPlaces::Prompt(Door) : TEXT("Walk to tavern"));
-            if(!MarketPortal::Near(Place)) Link(Top+(ShowInn?34*S:0),PortalBounds,TEXT("Walk to portal"));
+            const float Next=Top+(ShowInn?34*S:0);
+            const bool ShowPortal=!MarketPortal::Near(Place);
+            if(ShowPortal) Link(Next,PortalBounds,TEXT("Walk to portal"));
+            if(FVector::Dist2D(Place,MarketRoutes::Mill)>1050)
+                Link(Next+(ShowPortal?34*S:0),MillBounds,TEXT("Walk to mill"));
         }
     }
     NameTags.Reset();
@@ -154,17 +165,20 @@ void AMarketHUD::DrawHUD()
                 const FVector Tag=Project(At+FVector(0,0,It->HasOutfit()?124:153));
                 if(Tag.Z<=0 || Tag.Y<40*S || Tag.Y>H-64*S || !Controller->LineOfSightTo(*It)) continue;
                 const FString Name=It->DisplayName.ToString();
-                const float Span=Width(Name,1.05f)+34*S;
+                const float Span=Width(Name,1.13f)+15*S;
                 float X=Tag.X-Span*.5f,Y=Tag.Y-25*S;
-                if(X<0 || X+Span>W || (X<Margin+215*S && Y<Margin+224*S)) continue;
+                if(X<0 || X+Span>W || (X<Margin+215*S && Y<Margin+260*S)) continue;
                 if(MarketPortal::Near(Place) && Y<Margin+85*S && FMath::Abs(Tag.X-W*.5)<240*S) continue;
                 FBox2D Rect(FVector2D(X,Y),FVector2D(X+Span,Y+32*S));
                 if(NameTags.ContainsByPredicate([&](const FNameTag& A){return A.Rect.Intersect(Rect);})) continue;
                 NameTags.Add(FNameTag{*It,Rect});
-                DrawRect(Ink,X,Y,Span,27*S);
-                DrawRect(Gold,X,Y+26*S,Span,S);
-                Label(Name,Tag.X,Y+4*S,1.05f,Ivory);
-                Diamond(Tag.X,Y+30*S,4*S);
+                const float Left=Tag.X-Width(Name,1.13f)*.5f;
+                for(int DX:{-1,1}) for(int DY:{-1,1})
+                    DrawText(Name,Ink,Left+DX*S,Y+(2+DY)*S,Font,1.13f*S);
+                DrawText(Name,Rect.IsInside(Cursor)?Gold:Ivory,Left,Y+2*S,Font,1.13f*S);
+                for(int Side:{-1,1})
+                    DrawLine(Tag.X+Side*6*S,Y+26*S,Tag.X,Y+32*S,Ink,4*S);
+                Diamond(Tag.X,Y+26*S,5*S);
             }
         }
         if(Controller->MusicNotice()>GetWorld()->GetTimeSeconds())
@@ -185,11 +199,12 @@ void AMarketHUD::DrawHUD()
         }
         else if (GetWorld()->GetTimeSeconds()<18)
         {
-            const FString Hint=TEXT("Click to move     /     A D to orbit     /     W S to tilt     /     Scroll to zoom     /     N time     /     F season     /     R rain or snow     /     M music");
+            const FString Hint=TEXT("Click or hold to move     /     A D to orbit     /     W S to tilt     /     Scroll to zoom     /     N time     /     F season     /     R rain or snow     /     M music");
             float Bar=Width(Hint,1.f)+44*S;
             DrawRect(Ink,(W-Bar)/2,H-60*S,Bar,36*S);
             Label(Hint,W*.5f,H-51*S,1.f,Ivory);
         }
+        FinishPointer();
         return;
     }
 
@@ -228,13 +243,11 @@ void AMarketHUD::DrawHUD()
     DrawText(Trade,Ivory,Left+Width(Name,1.48f)+42*S,Y+20*S,Font,S);
     for(int I=0;I<Lines.Num();++I)
         Label(Lines[I],Middle,Y+(55+25*I)*S,1.18f,Ivory);
-    float MX=-1,MY=-1;
-    Controller->GetMousePosition(MX,MY);
     auto Button=[&](float Start,const TCHAR* Caption)
     {
         const float Top=Y+Height-49*S;
         FBox2D Box(FVector2D(Start,Top),FVector2D(Start+128*S,Top+34*S));
-        const bool Over=Box.IsInside(FVector2D(MX,MY));
+        const bool Over=Box.IsInside(Cursor);
         DrawRect(Over?Gold:Edge,Start,Top,128*S,34*S);
         DrawRect(Over?Edge:Ink,Start+S,Top+S,126*S,32*S);
         Label(Caption,Start+64*S,Top+7*S,1.03f,Over?Ivory:Gold);
@@ -244,4 +257,84 @@ void AMarketHUD::DrawHUD()
     const FBox2D Close=Button(Middle+6*S,TEXT("Farewell"));
     CloseMin=Close.Min;
     CloseMax=Close.Max;
+    FinishPointer();
+}
+
+bool AMarketHUD::OverControl(FVector2D P) const
+{
+    return OverRoute(P) || OverCollege(P) || OverBank(P) || OverMill(P) || OverPortal(P) || OverHall(P) || PersonAt(P);
+}
+
+// An ivory compass needle with a bronze setting and a cut lake-glass stone.
+// The tip is the sole hotspot. Pressing folds the tail in towards it.
+void AMarketHUD::DrawPointer(FVector2D Tip,float Scale,bool Highlight,bool Pressed)
+{
+    const float S=FMath::Max(.84f,Scale)*(Pressed?.88f:1.f);
+    const FLinearColor Edge(.025,.012,.008), Brass(.73,.37,.08), Pearl(1,.93,.69);
+    const FLinearColor Glass=Highlight ? FLinearColor(1,.72,.12):FLinearColor(.015,.72,.76);
+    auto P=[&](float X,float Y){return Tip+FVector2D(X,Y)*S;};
+    auto Tri=[&](FVector2D A,FVector2D B,FVector2D C,FLinearColor Colour)
+    {
+        FCanvasTriangleItem Part(A,B,C,GWhiteTexture);
+        Part.SetColor(Colour);
+        Canvas->DrawItem(Part);
+    };
+    Tri(Tip,P(5,29),P(13,17),Edge);
+    Tri(Tip,P(13,19),P(25,14),Edge);
+    Tri(P(2,3),P(6,25),P(11,15),Brass);
+    Tri(P(2,3),P(11,16),P(21,14),Pearl);
+    Tri(P(3,5),P(8,19),P(11,15),Highlight?Glass:Pearl);
+    Tri(P(3,5),P(11,15),P(17,14),Brass);
+    Tri(P(9,17),P(13,23),P(18,12),Edge);
+    Tri(P(9,17),P(16,13),P(19,20),Edge);
+    Tri(P(10,16),P(14,22),P(21,27),Edge);
+    Tri(P(12,16),P(19,20),P(21,27),Edge);
+    Tri(P(13,17),P(18,20),P(20,25),Brass);
+    Tri(P(10,16),P(15,13),P(18,18),Glass);
+    Tri(P(10,16),P(18,18),P(13,21),Glass*.45f);
+    Tri(P(10,16),P(15,13),P(13,16),Pearl);
+}
+
+void AMarketHUD::DrawDestination(const AMarketController& Controller,float S)
+{
+    const double Age=Controller.MarkerAge();
+    if(Controller.Route().IsEmpty() && Age>=.66) return;
+    const FLinearColor Gold(1,.68,.19), Glass(.15,1,.98), Edge(.02,.04,.05,.83);
+    auto Point=[&](FVector Centre,double Radius,double Angle)
+    {
+        return Project(Centre+FVector(0,0,7)+FVector(Radius,0,0).RotateAngleAxis(Angle,FVector::UpVector));
+    };
+    struct FMarkStroke { FVector A,B; FLinearColor Tint; float Width; };
+    TArray<FMarkStroke,TInlineAllocator<96>> Marks;
+    auto Stroke=[&](FVector A,FVector B,FLinearColor Tint,float Width)
+    {
+        if(A.Z<=0 || B.Z<=0) return;
+        Marks.Add({A,B,Tint,Width});
+    };
+    if(Age>=0 && Age<.66)
+    {
+        const double T=Age/.66, R=14.+72.*(1.-FMath::Square(1.-T));
+        const FVector Centre=Controller.Marker();
+        const auto Glow=Glass.CopyWithNewOpacity(1.-T*T);
+        for(int I=0;I<48;++I)
+            Stroke(Point(Centre,R,I*7.5),Point(Centre,R,(I+1)*7.5),Glow,2.3f-T);
+    }
+    if(!Controller.Route().IsEmpty())
+    {
+        const FVector Goal=Controller.Route().Last();
+        const double R=30.+2.*FMath::Sin(GetWorld()->GetTimeSeconds()*4.5);
+        for(int K=0;K<4;++K)
+        {
+            const double A=K*90.;
+            const FVector Tip=Point(Goal,R-11,A);
+            for(int Side:{-1,1}) Stroke(Tip,Point(Goal,R+11,A+Side*15),Gold,2.f);
+            for(int I=0;I<8;++I)
+                Stroke(Point(Goal,R,A+15+I*7.5),Point(Goal,R,A+22.5+I*7.5),Controller.Steering()?Glass:Gold,1.5f);
+        }
+    }
+    // Draw the complete outline first so adjacent segments meet cleanly.
+    for(const auto& M:Marks)
+        DrawLine(M.A.X,M.A.Y,M.B.X,M.B.Y,Edge.CopyWithNewOpacity(M.Tint.A*.72f),S*(M.Width+1.7f));
+    for(const auto& M:Marks)
+        DrawLine(M.A.X,M.A.Y,M.B.X,M.B.Y,M.Tint,S*M.Width);
 }

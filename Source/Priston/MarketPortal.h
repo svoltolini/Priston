@@ -5,8 +5,14 @@
 // overlap trigger or destination is required until two cities are linked.
 namespace MarketPortal
 {
-inline const FVector Base(-1840,945,0);
-inline constexpr double Yaw=157.;
+inline constexpr int QuayEnd=9460;
+inline constexpr int Sectors=8;
+inline const FVector Base(4400,8000,0);
+inline constexpr double Yaw=90.;
+inline bool InCourt(FVector P)
+{
+    return FMath::Abs(P.X-Base.X)<1550 && P.Y>=6900 && P.Y<=QuayEnd;
+}
 inline constexpr double Radius=266.;
 inline FVector Local(double X,double Y,double Z)
 {

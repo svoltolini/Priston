@@ -101,6 +101,14 @@ Use `./Scripts/mac.sh refine` with the editor closed to upgrade an existing 0.1.
 - `MarketMeadow.cpp` batches grass blades, reeds, flowers and snow caps. In M_Leaves the U coordinates 4, 6 and 8 select grass, petals and lamp caps. V represents the inverse bend weight on blades and the lift in centimetres on caps. Keep the roots fixed and exclude all these sections from navigation. M_Cobbles combines the existing T_Sett channels at different scales for pasture, damp soil and stone.
 - `MarketSound.cpp` queues stereo PCM in 25 ms blocks with about 120 ms of headroom. The game thread samples the player position and camera yaw. `SunwellSound.cpp` smooths gains per sample and schedules original sounds at 24 kHz. The river follows its centreline, the lake follows the nearest shore and the fountain and fire court use point sources. The pottery shop and the three rooms reduce the outdoor mix. Wind, season, cloud and solar altitude shape the wildlife and background. The church bell rings on the hour from 07:00 to 21:00, with a cooldown for time previews.
 
+### Steering, Sun Mill and Starwater Court
+
+A ground press takes the normal path immediately. After 220 ms the controller starts following the pointer, asking Recast for at most one update every 85 ms and skipping small destination changes. Only a press that starts on ground can steer. Buttons, names, doors and buildings retain their own click actions. The cursor tip and button tests share canvas coordinates while traces use viewport pixels. Keep both gameplay cameras unconstrained.
+
+`MarketRoutes::MillBridge` marks the upper crossing. Its crown function drives the individual stones and the sloped collision slabs in `MarketMill.cpp`. Keep the canal rails open between the lamp pairs. The hoist sits above the towpath. The only rotating part is a single mesh at its hub.
+
+`MarketPortal::QuayEnd` extends the eastern bank for the court, which shares the shoreline calculations used for lake sound and trout. The resident, floor click, ambient chord and camera use the same portal origin. Eight transient materials animate the compass letters using the visitor’s foot position.
+
 ### Starwater and the city theme
 
 With the editor closed, use `./Scripts/mac.sh portal` to regenerate only M_Starwater and its BP_Sunwell reference in an existing 0.1.11 town. The normal build uses the tracked assets. The seal is a two-sided disc with local UVs ranging from −1 to 1. Its custom material rotates the coordinates of T_Current and draws the compass, stars and water. All portals belong in the ground. Use the existing walkable floor and compare the clicked point with the circle in `MarketPortal.h`. Both the HUD and direct clicks target the centre. Do not add a vertical collision volume or automatic travel. The HUD route eases the camera towards the compass. A manual orbit cancels the adjustment.
@@ -110,6 +118,8 @@ The original D Dorian melody in `SunwellMusic.cpp` uses six pulses per bar and a
 ## Speaking residents
 
 `SunwellCast.cpp` defines the cast and uses stable Unreal text keys for the role and each day or night line. Slot zero belongs to the existing map guide. Other actors spawn on entry. Keep the actor clear of navmesh bottlenecks. `ATownGuide` owns the range check and plays the matching idle on a compatible skeleton. The controller chooses a line when the player arrives, holds it through replays, uses a short camera blend and stops speech on exit. The original view remains available if all three camera angles are blocked. Character lighting uses channel 1.
+
+`ResidentWork.cpp` adds per-trade arm and neck poses to a freshly evaluated idle. A hand socket carries each prop, which recedes with the gesture as a visitor approaches. Keep the post stationary so click targets stay valid. The procedural figures animate independently of the optional skeleton.
 
 For a licensed local build, add Modular Fantasy NPC to the project through Fab. Keep its original directory `Content/Fantacy_NPC` local. `Scripts/sunwell_cast.txt` lists the map, the shared idle animation and four full-body presets. The helper passes those roots to the cooker only when the vendor folder exists. Keep preset numbers in sync with the cast. Test the portable fallback with `PRISTON_BASE_CAST=1 ./Scripts/mac.sh package`. Repackage normally afterwards to restore the detailed models. The editor can see any locally installed outfits independently of the last package.
 
@@ -144,6 +154,9 @@ git lfs fsck
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -RoomWalk -MarketSnow
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -LakeWalk -FishWatch
 ./Scripts/mac.sh tour -RenderOffScreen -DeterministicAudio -SoundCheck
+./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -CourtViews
+./Scripts/mac.sh tour -RenderOffScreen -NoSound -MillWalk
+PRISTON_TOUR_SIZE=1728x1117 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PointerWalk
 ./Scripts/mac.sh screenshots -RenderOffScreen -DeterministicAudio -ResidentsWalk -MarketHour=11
 ./Scripts/mac.sh screenshots -RenderOffScreen -DeterministicAudio -ResidentsWalk -MarketHour=21
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PortalWalk -MarketHour=11
@@ -176,9 +189,11 @@ Use `-DetailViews` to inspect the inn, fishing boat, reeds, grass, balconies, la
 
 `-SoundCheck` validates source direction, seasonal gains, waveform peaks and RMS levels. It writes `SunwellMix.pcm` under the packaged app’s Saved directory. This is 64 seconds of signed 16-bit little-endian stereo at 24 kHz before the master volume. The eight-second sections are the fountain, river, lake with a splash, summer lake at night, winter lake at night, tavern, portal and market with the music off. Use `-DeterministicAudio` to exercise Unreal’s offline audio device and check that the procedural stream is consumed. With `-NoSound` only the generator is checked.
 
-Use `-PortalWalk` alone or with `-SoundCheck`. It tests the HUD route, M key in both directions, landing distance, floor click and clear passage across the seal. Screenshot mode also captures the approach and two views of the animated seal.
+`-PointerWalk` holds a ground press, changes direction, crosses a HUD control, resumes and releases. The tour checks both sides of the Farewell button edge from the physical viewport size. It injects input in the controller and does not move the desktop mouse. `-MillWalk` follows the shortcut, then crosses the arch in both directions. `-CourtViews` captures the galleries, trees, cloth, bridge and wheel.
 
-`-ResidentsWalk` begins after the normal Mira interaction. Each additional visit starts several metres from a resident, then uses a real mouse click on a label or an actor to walk into range, play and replay a reading and leave with Escape. It checks that residents turn back after the visitor leaves. Pass `-RequireWardrobe` for the four local outfits or `-BaseCast` for the portable figures. Run this separately from other walking routes.
+Use `-PortalWalk` alone or with `-SoundCheck`. It tests the HUD route, M key in both directions, landing distance, floor click and clear passage across the seal. Screenshot mode also captures the approach, the resting compass, the light sweep and two views of the active seal.
+
+`-ResidentsWalk` begins after the normal Mira interaction. Each additional visit starts several metres from a resident, then uses a simulated mouse click on a label or an actor to walk into range, play and replay a reading and leave with Escape. It checks that residents turn back after the visitor leaves. Pass `-RequireWardrobe` for the four local outfits or `-BaseCast` for the portable figures. Run this separately from other walking routes.
 
 ### Market performance
 
@@ -216,6 +231,8 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.12 | 22:00 clear, offline mixer | 8.72 ms | 9.23 ms | 114.7 |
 | 0.1.13 | 15:00 clear, sound disabled | 8.33 ms | 9.02 ms | 120.0 |
 | 0.1.13 | 22:00 clear, offline mixer | 8.72 ms | 9.12 ms | 114.7 |
+| 0.1.14 | 15:00 clear, sound disabled | 8.34 ms | 9.17 ms | 119.9 |
+| 0.1.14 | 22:00 clear, offline mixer | 8.73 ms | 9.12 ms | 114.5 |
 
 All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
 
@@ -280,3 +297,13 @@ The packaged 2560 × 1440 tours visited Mira and four other residents. The local
 The ground portal route reached the centre, walked out of range and clicked back onto the seal in daylight, at night and during snowfall. Both timing samples used the detailed outfits with offscreen rendering and no screenshot capture. They measure the ordinary market route. The extended conversations and actual playback through a speaker are outside that sample.
 
 The normal lake route still reaches the pier in 20.7 seconds and returns to the market in 22.0 seconds with Tobin beside the rail. The live editor also reported `/Game/Maps/MarketSquare` after the build.
+
+### Sun Mill and Starwater Court in 0.1.14
+
+The packaged character followed the mill shortcut, crossed the arch back to the west bank and returned to the mill yard. The tour measured 72,826.5 m² of connected navigation surface, checked six bridges and found all 194 posts clear of traffic. The lake walk took 20.7 seconds to the pier and 22.0 seconds back.
+
+Simulated input passed at 2560 × 1440 and 3410 × 2130 in the arm64 package and at 1728 × 1117 in editor game mode. The tour tried both sides of the Farewell button edge, steered around a turn, paused over a button, resumed on the ground and stopped on release. An OS mouse and trackpad still need hands-on testing.
+
+The day and night resident tours used the four detailed outfits, tested the voices and recorded each work pose and conversation. The timing samples above used offscreen Metal rendering with the same outfits. They exclude screenshot capture, desktop presentation and live speaker playback.
+
+The compass returned to its resting state and lit again on re-entry during daylight, at night and in snow. The room walk entered the banking hall, library and inn and restored the street camera after each visit. The live editor reported `/Game/Maps/MarketSquare` after the rebuild.

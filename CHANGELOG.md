@@ -1,5 +1,14 @@
 # Changes
 
+## 0.1.14 · Starwater Court and Sun Mill
+
+- A short click still sets a destination. Hold the left mouse button on the ground to steer continuously, then release to stop. A compass needle and expanding turquoise ripple show where you clicked.
+- Removed the fixed aspect ratio from conversations. The pointer, hover effects and button hits share the same viewport coordinates.
+- Brightened the five existing residents, added work gestures and replaced the dark nameplates with outlined names and brass diamonds. The British English readings are unchanged.
+- Extended the east quay with twin galleries. The ground portal lights in eight sections when a traveller crosses it, then fades as they leave. Intercity travel remains closed.
+- Connected the Upper River road with an arched sixth bridge. Visit the moving wheel, grain sacks and bread stall at Sun Mill.
+- Added pines, broad lindens and tall poplars alongside the orchard trees. Smoothed the waving flags, stall fabric, fountain, barrels, branches and rounded details across town.
+
 ## 0.1.13 · Voices of Sunwell
 
 - Mira, Rowan, Oswin, Aldren and Tobin have distinct British English readings for day and night. Click a name or character to approach, listen, replay or say farewell.
