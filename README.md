@@ -10,7 +10,7 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 
 ### Graphics
 
-Click [**Graphics**](Docs/Views/Graphics.jpg) in the top right or press **G** while exploring. Choose a preset to see the change immediately. The game remembers your choice on this device. Press **G**, **Esc** or click outside to close the menu.
+Click the brass cog on the action bar or press **G** while exploring. Choose a preset to see the change immediately. The game remembers your choice on this device. Press **G**, **Esc** or click outside to close the menu.
 
 | Preset | 3D render scale | Lighting |
 | --- | --- | --- |
@@ -19,6 +19,12 @@ Click [**Graphics**](Docs/Views/Graphics.jpg) in the top right or press **G** wh
 | High (default) | 100% | Full shadows and reflections |
 
 Try **Medium** first if turning the camera feels uneven. The percentages apply to the 3D scene. The window, interface and compass pointer keep their original size.
+
+### The traveller’s HUD
+
+The portrait shows your character and level. Read health in red, mana in blue and RES (stamina) in green. The thin gold line tracks experience. Hover over the portrait to see the numbers. Mana starts empty until Anselm teaches you Waylight.
+
+The outdoor map points north. The ivory arrow shows your facing, the pale fan shows your camera direction and the trail follows your current path. Gold diamonds mark residents and turquoise ones mark landmarks. Hover for names. Indoors, choose **Return outside** to get back to the streets.
 
 ### Controls
 
@@ -29,6 +35,12 @@ Try **Medium** first if turning the camera feels uneven. The percentages apply t
 | Click Walk to mill | Cross the stone arch to the Upper River mill yard |
 | Click either door of Sun Gate | Approach the gate and cross to the opposite side |
 | Click Walk to portal or the portal itself | Approach Starwater Court on the eastern quay |
+| Tab or click the map | Switch between nearby streets and the wider district |
+| L or click the clock | Hide or show the walking shortcuts |
+| 1 / 2 / 3 | Drink a life, mana or vigour potion |
+| Q in Sunwell | Find Anselm or choose a Waylight destination after your lesson |
+| E or hold Space | Toggle sprint with E or sprint while holding Space |
+| V / I | Open inventory and equipment |
 | G | Open or close graphics settings |
 | M | Fade the city music out or back in |
 | Click Walk to university | Follow the road to the reading court across town |
@@ -70,8 +82,8 @@ Coins, equipment, supplies and the lesson carry between areas for the current pl
 ### Learn Waylight
 
 1. Choose **Walk to university**. Click **Master Anselm** by the outdoor reading desk, then **Learn Waylight**.
-2. Choose **Practise** and **Market fountain**. Follow the sparks yourself or click **Find Silvan** to walk to the apothecary beside Oswin. The trail lasts up to a minute.
-3. Buy a **small mana draught** for one coin. Choose **Farewell**, then **Drink draught**. Open **Waylight** and try **Sun Gate**.
+2. Choose **Practise** and **Fountain**. Follow the sparks yourself or click **Find Silvan** to walk to the apothecary beside Oswin. The trail lasts up to a minute.
+3. Buy a **small mana draught** for one coin. Choose **Farewell**, then press **2**. Press **Q** and try **Sun Gate**.
 
 You start with twelve coins, a life potion, a vigour tonic and a sunstone. If your mana, bottles and coins all run out, choose **Find Anselm** and **Restore mana**. The lesson and supplies last until you quit. You can also visit Silvan first and use **Find Anselm** after buying a draught.
 

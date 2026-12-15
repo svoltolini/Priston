@@ -25,6 +25,7 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | 0.1.18 | Cross Sun Mill bridge with clear stone parapets |
 | 0.1.19 | [Learn Waylight with Master Anselm and buy mana draughts from Silvan](RESIDENTS.md#first-playable-test) |
 | 0.1.20 | [Outfit a traveller and upgrade a clasp](RESIDENTS.md#preparing-for-a-journey) with Reto and Lukas. Use three potion slots |
+| 0.1.21 | Follow a route on the compass map, monitor health, mana and RES, and use the traveller’s action bar |
 | Later in town · proposed | [Meet the miller, bell ringer and innkeeper](RESIDENTS.md#life-around-the-mill-and-inn) and follow Rowan’s evening delivery |
 | 0.2.0 | Connect two local clients to a host, replicate movement and validate interaction range on the server |
 | 0.3.0 | Replace the prototype figures with original characters and animation |

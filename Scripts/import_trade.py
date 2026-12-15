@@ -1,9 +1,12 @@
-"""Import the nine Sunwell miniatures. Only the original icon paths are touched."""
+"""Import the Sunwell miniatures or the HUD atlas. Only the requested paths are touched."""
 from pathlib import Path
 import unreal as ue
 
 folder = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Outfit/Icons"
 names = "Boots Belt Clasp SunClasp Life Mana Endurance Bread Sunstone".split()
+if "-PristonHUD" in ue.SystemLibrary.get_command_line():
+    folder = folder.parents[1] / "Hud"
+    names = ["Astrolabe"]
 library = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
 tasks = []
 for name in names:

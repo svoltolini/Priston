@@ -111,7 +111,7 @@ check_content() {
     fi
     files+=(Content/Cursors/Needle.png Content/Cursors/Amber.png)
     local icon
-    for icon in Life Mana Endurance Boots Belt Clasp SunClasp Bread Sunstone; do
+    for icon in Life Mana Endurance Boots Belt Clasp SunClasp Bread Sunstone Astrolabe; do
         files+=("Content/Trade/T_${icon}.uasset")
     done
     if [[ -d Content/Speech/en_GB ]] || git ls-files --error-unmatch -- Content/Speech >/dev/null 2>&1; then
@@ -152,6 +152,13 @@ case "${1:-}" in
   generate) generate_market ;;
   model) model_landmarks ;;
   lighting) generate_market -MarketMaterialOnly ;;
+  hud)
+    mkdir -p Saved/Logs
+    "${HUD_PYTHON:-python3}" Scripts/hud_art.py
+    report="$PWD/Saved/Logs/PristonHUD.log"
+    "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/import_trade.py" -PristonHUD \
+      -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput >"$report" 2>&1
+    grep PRISTON_ICONS_SAVED "$report" ;;
   icons)
     mkdir -p Saved/Logs
     "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" --background --factory-startup --disable-autoexec \
@@ -199,5 +206,5 @@ case "${1:-}" in
     "$APP/Contents/MacOS/Priston" -windowed "-ResX=${resolution%x*}" "-ResY=${resolution#*x}" -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep -F "PristonTour PASS $resolution " "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|model|smooth|alpine|lighting|portal|icons|voices|cobbles|water|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|smooth|alpine|lighting|portal|hud|icons|voices|cobbles|water|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

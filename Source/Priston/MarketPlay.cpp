@@ -140,6 +140,10 @@ void AMarketController::SetupInputComponent()
     Input->BindAction(Map(EKeys::One),ETriggerEvent::Started,this,&AMarketController::QuickUse,ETradeItem::Life);
     Input->BindAction(Map(EKeys::Two),ETriggerEvent::Started,this,&AMarketController::QuickUse,ETradeItem::Mana);
     Input->BindAction(Map(EKeys::Three),ETriggerEvent::Started,this,&AMarketController::QuickUse,ETradeItem::Endurance);
+    Input->BindAction(Map(EKeys::Q),ETriggerEvent::Started,this,&AMarketController::PrimarySkill);
+    Input->BindAction(Map(EKeys::E),ETriggerEvent::Started,this,&AMarketController::ToggleSprint);
+    Input->BindAction(Map(EKeys::Tab),ETriggerEvent::Started,this,&AMarketController::ToggleMap);
+    Input->BindAction(Map(EKeys::L),ETriggerEvent::Started,this,&AMarketController::ToggleRoutes);
     auto* Select=Map(EKeys::LeftMouseButton);
     Input->BindAction(Select,ETriggerEvent::Started,this,&AMarketController::Click);
     Input->BindAction(Select,ETriggerEvent::Completed,this,&AMarketController::ReleaseGround);
@@ -299,6 +303,29 @@ void AMarketController::FlushPressedKeys()
     Super::FlushPressedKeys();
 }
 
+void AMarketController::PrimarySkill()
+{
+    if(InDialogue() || bBag || bGraphicsOpen || !GetPawn()) return;
+    if(Room) { ShowLessonNotice(TEXT("Step outside to use Waylight.")); return; }
+    const auto* Bag=GetGameInstance()->GetSubsystem<UWaylightSession>();
+    UseWaylight(Bag->Learned()?EWaylightAction::Choose:EWaylightAction::FindTeacher);
+}
+
+void AMarketController::ToggleSprint()
+{
+    if(!InDialogue() && !bBag && !bGraphicsOpen) bSprint=!bSprint;
+}
+
+void AMarketController::ToggleMap()
+{
+    if(!InDialogue() && !bBag && !bGraphicsOpen && !Room) bWideMap=!bWideMap;
+}
+
+void AMarketController::ToggleRoutes()
+{
+    if(!InDialogue() && !bBag && !bGraphicsOpen) bRoutes=!bRoutes;
+}
+
 void AMarketController::Click()
 {
     FVector2D Screen;
@@ -340,11 +367,15 @@ void AMarketController::Click()
         else if(UI && UI->OverReplay(Cursor)) ReadLine();
         return;
     }
+    if(UI && UI->OverMap(Cursor)) { ToggleMap(); return; }
+    if(UI && UI->OverClock(Cursor)) { ToggleRoutes(); return; }
+    if(UI && UI->OverSprint(Cursor)) { ToggleSprint(); return; }
     if(UI && UI->OverGraphics(Cursor))
     {
         ToggleGraphics();
         return;
     }
+    if(UI && UI->OverRibbon(Cursor)) return;
     if(UI && !Room && UI->OverMill(Cursor))
     {
         GoTo(MarketRoutes::Mill,false);
@@ -550,7 +581,8 @@ void AMarketController::UpdateTravel(float Dt)
     const bool Run=!(IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift));
     Player->SetRunning(Run);
     Player->GetCharacterMovement()->MaxWalkSpeed*=GetGameInstance()->GetSubsystem<UWaylightSession>()->UpdatePace(
-        Dt,Run && IsInputKeyDown(EKeys::SpaceBar),Player->GetVelocity().SizeSquared2D()>25);
+        Dt,Run && Sprinting(),Player->GetVelocity().SizeSquared2D()>25);
+    if(bSprint && !GetGameInstance()->GetSubsystem<UWaylightSession>()->Stamina()) bSprint=false;
     if(bBag) return;
     if(bTalking && (!Guide() || !Guide()->CanTalkTo(Player))) Cancel();
     if(bTalking) return;

@@ -110,46 +110,6 @@ struct FTradeCanvas
         Star(X,Y,8);
         Text(FString::Printf(TEXT("%d %s"),Bag.Coins(),Bag.Coins()==1?TEXT("coin"):TEXT("coins")),X+14,Y,1.05f,Gold);
     }
-    void Belt()
-    {
-        const float X=W*.5f-257,Y=H-92;
-        Panel(X,Y,514,74);
-        const TCHAR* Titles[]={TEXT("HP"),TEXT("MANA"),TEXT("RES")};
-        const C Colour[]={{.8,.04,.025},{.055,.37,1},{.085,.59,.23}};
-        const int Current[]={Bag.Health(),Bag.ManaNow(),Bag.Stamina()};
-        const int Max[]={Bag.MaxHealth(),Bag.ManaLimit(),100};
-        for(int J=0;J<3;++J)
-        {
-            const I Item=I(J);
-            const float L=X+10+J*136;
-            const FBox2D Bounds=Box(L,Y+9,134,56);
-            const bool Hover=Bounds.IsInside(Cursor);
-            HUD.TradeButtons.Add({A::Apply,Item,Bounds});
-            Frame(L,Y+9,134,56,Hover?Jade:Sable,Hover?Gold:Edge);
-            Icon(Item,L+2,Y+8,57);
-            Text(FString::FromInt(J+1),L+5,Y+19,.87f,Gold);
-            Text(FString::Printf(TEXT("%s   x%d"),Titles[J],Bag.Quantity(Item)),L+62,Y+21,.87f,Cream);
-            Rect(L+62,Y+34,62,6,Steel);
-            const float Fill=62.f*Current[J]/Max[J];
-            if(Fill>0)
-            {
-                Rect(L+62,Y+34,Fill,6,Colour[J]);
-                Rect(L+62,Y+34,Fill,1,C(1,1,1,.47));
-            }
-            Text(FString::Printf(TEXT("%d / %d"),Current[J],Max[J]),L+62,Y+51,.83f,Dim);
-            if(Hover && Player.LessonNotice().IsEmpty())
-            {
-                Frame(L-32,Y-41,219,34,Ink,Edge);
-                Text(TradeInfo(Item).Effect,L+77,Y-24,.95f,Cream,true);
-            }
-        }
-        Button(X+421,Y+20,81,TEXT("Bag   V"),A::Bag);
-        if(!Player.LessonNotice().IsEmpty())
-        {
-            Frame(X+27,Y-44,460,36,Ink,Edge);
-            Text(Player.LessonNotice(),W*.5f,Y-26,1.03f,Cream,true,442);
-        }
-    }
     void Inventory(bool Routes)
     {
         const float X=W*.5f-353,Y=H*.5f-248;
@@ -337,7 +297,7 @@ struct FTradeCanvas
     }
 };
 
-void AMarketHUD::DrawTrade(const AMarketController& Controller,FVector2D Cursor,float S,bool ShowRoutes)
+void AMarketHUD::LoadIcons()
 {
     if(!TradeIcons.Num())
     {
@@ -347,8 +307,17 @@ void AMarketHUD::DrawTrade(const AMarketController& Controller,FVector2D Cursor,
             TradeIcons.Add(LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/Trade/T_%s.T_%s"),Name,Name)));
         }
     }
+}
+
+void AMarketHUD::DrawTrade(const AMarketController& Controller,FVector2D Cursor,float S,bool ShowRoutes)
+{
+    LoadIcons();
+    if(!Controller.BagOpen() && !Controller.InDialogue())
+    {
+        DrawRibbon(Controller,Cursor,S);
+        return;
+    }
     FTradeCanvas View{*this,Controller,*GetGameInstance()->GetSubsystem<UWaylightSession>(),Cursor,S,Canvas->SizeX/S,Canvas->SizeY/S};
     if(Controller.BagOpen()) View.Inventory(ShowRoutes);
-    else if(Controller.InDialogue()) View.Conversation();
-    else View.Belt();
+    else View.Conversation();
 }

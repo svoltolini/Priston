@@ -46,6 +46,9 @@ public:
     bool BagOpen() const { return bBag; }
     bool PreviewingForge() const { return bForgePreview; }
     ETradeItem Selection() const { return ChosenItem; }
+    bool Sprinting() const { return bSprint || IsInputKeyDown(EKeys::SpaceBar); }
+    bool RoutesOpen() const { return bRoutes; }
+    bool WideMap() const { return bWideMap; }
     bool GraphicsOpen() const { return bGraphicsOpen; }
     bool GraphicsSaved() const { return bGraphicsSaved; }
     double MusicNotice() const { return MusicNoticeUntil; }
@@ -54,6 +57,7 @@ public:
     bool ReadingAloud() const;
     const FText& Line() const { return DialogueText; }
     bool InDialogue() const { return bTalking && LocalGuide.IsValid(); }
+    int RouteIndex() const { return Waypoint; }
     const TArray<FVector>& Route() const { return Path; }
     bool ChoosingWaylight() const { return bPickingLight; }
     const FString& LessonNotice() const { return NoticeText; }
@@ -85,6 +89,11 @@ private:
     void CapturePointerInput(EInputEvent Event);
     void Click();
     void ToggleBag();
+    void ToggleSprint();
+    void ToggleMap();
+    void ToggleRoutes();
+    void PrimarySkill();
+    bool bSprint=false, bRoutes=true, bWideMap=false;
     void QuickUse(ETradeItem Item);
     void Trade(ETradeAction Action,ETradeItem Item);
     bool bBag=false, bForgePreview=false;
@@ -160,6 +169,13 @@ public:
     virtual void DrawHUD() override;
     FVector2D LocalPixel(FVector2D Screen) const { return Screen-CanvasOrigin; }
     bool OverControl(FVector2D P) const;
+    bool OverMap(FVector2D P) const { return MapRadius>0 && (P-MapCentre).SizeSquared()<FMath::Square(MapRadius); }
+    bool OverSprint(FVector2D P) const { return SprintBounds.bIsValid && SprintBounds.IsInside(P); }
+    bool OverClock(FVector2D P) const { return ClockBounds.bIsValid && ClockBounds.IsInside(P); }
+    bool OverRibbon(FVector2D P) const { return RibbonBounds.bIsValid && RibbonBounds.IsInside(P); }
+    FVector2D MinimapCentre() const { return MapCentre+CanvasOrigin; }
+    FVector2D SprintCentre() const { return SprintBounds.GetCenter()+CanvasOrigin; }
+    bool HasHudArt() const;
     bool OverGraphics(FVector2D P) const { return GraphicsButton.bIsValid && GraphicsButton.IsInside(P); }
     int32 ProfileAt(FVector2D P) const;
     FVector2D GraphicsCenter() const { return GraphicsButton.GetCenter()+CanvasOrigin; }
@@ -189,6 +205,20 @@ public:
     TOptional<FVector2D> LessonButton(EWaylightAction Action) const;
 private:
     friend struct FTradeCanvas;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> Metalwork;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> Chart;
+    UPROPERTY(Transient) TObjectPtr<class UTextureRenderTarget2D> Likeness;
+    TWeakObjectPtr<APawn> PaintedPawn;
+    int PortraitWarmup=0;
+    FVector2D MapCentre{};
+    float MapRadius=0;
+    FBox2D SprintBounds=FBox2D(ForceInit), ClockBounds=FBox2D(ForceInit), RibbonBounds=FBox2D(ForceInit);
+    void Stamp(float X,float Y,float Width,float Height,float U,float V,float UW,float VH,FLinearColor Tint=FLinearColor::White);
+    void Disc(UTexture* Picture,FVector2D Centre,float Radius,FVector2D UV,float Extent);
+    void PaintPortrait(APawn* Traveller);
+    void DrawMap(const AMarketController& Player,FVector2D Cursor,float S);
+    void DrawRibbon(const AMarketController& Player,FVector2D Cursor,float S);
+    void LoadIcons();
     TArray<FTradeButton> TradeButtons;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UTexture2D>> TradeIcons;

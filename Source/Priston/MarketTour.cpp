@@ -258,6 +258,84 @@ void AMarketController::AdvanceTour(float Dt)
     const bool CheckPlayback=GetWorld()->AllowAudioPlayback() &&
         !FParse::Param(FCommandLine::Get(),TEXT("NoSound"));
     if (Elapsed>(Stage==16 || Stage==18 || Stage==25 || Stage==29 || Stage==31 || Stage==49 || Stage==79 || Stage==102 || Stage==115 ? 95 : 20)) { Fail(TEXT("timeout")); return; }
+    if(Stage>=130 && Stage<150)
+    {
+        const auto* UI=CastChecked<AMarketHUD>(GetHUD());
+        for(FKey K:{EKeys::LeftMouseButton,EKeys::Tab,EKeys::E,EKeys::Q,EKeys::L,EKeys::Escape})
+            if(IsInputKeyDown(K)) Key(K,IE_Released);
+        if(Elapsed<.68f) return;
+        auto Press=[&](FKey K) { Key(K,IE_Pressed); Next(); };
+        auto ClickAt=[&](FVector2D At) { TestCursor=At; Press(EKeys::LeftMouseButton); };
+        auto Shot=[&](const TCHAR* Name)
+        {
+            if(bCapture) FScreenshotRequest::RequestScreenshot(FString(Name),true,false);
+        };
+        switch(Stage)
+        {
+        case 130:
+            if(!UI->HasHudArt() || WideMap() || !RoutesOpen()) { Fail(TEXT("HUD startup")); return; }
+            ClickAt(UI->MinimapCentre());
+            break;
+        case 131:
+            if(!WideMap() || !Path.IsEmpty()) { Fail(TEXT("map click leaked")); return; }
+            TestCursor.Reset();
+            Press(EKeys::L);
+            break;
+        case 132:
+            if(RoutesOpen() || UI->OverRoute(UI->RouteCenter())) { Fail(TEXT("route collapse")); return; }
+            Shot(TEXT("MarketHudWide.png"));
+            ClickAt(UI->SprintCentre());
+            break;
+        case 133:
+            if(!Sprinting() || !Path.IsEmpty()) { Fail(TEXT("sprint control")); return; }
+            Press(EKeys::E);
+            break;
+        case 134:
+            if(Sprinting()) { Fail(TEXT("sprint key")); return; }
+            TestCursor.Reset();
+            Press(EKeys::Tab);
+            break;
+        case 135:
+            if(WideMap() || !UI->LessonButton(EWaylightAction::FindTeacher).IsSet())
+                { Fail(TEXT("map zoom or teacher")); return; }
+            GetGameInstance()->GetSubsystem<UWaylightSession>()->Teach();
+            Press(EKeys::Q);
+            break;
+        case 136:
+            if(!ChoosingWaylight() || !UI->LessonButton(EWaylightAction::Fountain).IsSet() ||
+                !UI->LessonButton(EWaylightAction::Gate).IsSet()) { Fail(TEXT("skill chooser")); return; }
+            Shot(TEXT("MarketHudSkill.png"));
+            Press(EKeys::Q);
+            break;
+        case 137:
+            if(ChoosingWaylight() || !UI->TradeButton(ETradeAction::Bag).IsSet())
+                { Fail(TEXT("skill close or inventory")); return; }
+            Shot(TEXT("MarketHud.png"));
+            ClickAt(*UI->TradeButton(ETradeAction::Bag));
+            break;
+        case 138:
+            if(!BagOpen() || UI->OverMap(UI->LocalPixel(UI->MinimapCentre())))
+                { Fail(TEXT("bag focus")); return; }
+            Press(EKeys::Escape);
+            break;
+        case 139:
+            if(BagOpen()) { Fail(TEXT("close inventory")); return; }
+            ClickAt(UI->GraphicsCenter());
+            break;
+        case 140:
+            if(!GraphicsOpen()) { Fail(TEXT("graphics slot")); return; }
+            Press(EKeys::Escape);
+            break;
+        case 141:
+            if(GraphicsOpen()) { Fail(TEXT("close graphics")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour HUD passed map, route collapse, sprint, skill, bag and graphics"));
+            Stage=15;
+            Elapsed=0;
+            break;
+        default: Fail(TEXT("unknown HUD stage"));
+        }
+        return;
+    }
     if(Stage>=100 && Stage<130)
     {
         using A=ETradeAction;
@@ -1158,6 +1236,12 @@ void AMarketController::AdvanceTour(float Dt)
                 TestCursor=CastChecked<AMarketHUD>(GetHUD())->MillCenter();
                 Key(EKeys::LeftMouseButton,IE_Pressed);
                 Stage=49;
+                Elapsed=0;
+                break;
+            }
+            if(FParse::Param(FCommandLine::Get(),TEXT("HudWalk")))
+            {
+                Stage=130;
                 Elapsed=0;
                 break;
             }

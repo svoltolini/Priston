@@ -32,7 +32,7 @@ void AMarketHUD::DrawLesson(const AMarketController& Controller,FVector2D Cursor
     const FLinearColor Ink(.008,.018,.031,.96), Bronze(.32,.17,.055), Gold(1,.68,.26), Ivory(1,.93,.75);
     const FLinearColor Teal(.012,.115,.14), Blue(.22,.84,1), Muted(.54,.56,.55);
     auto* Font=GEngine->GetMediumFont();
-    const float W=Canvas->SizeX, H=Canvas->SizeY;
+    const float W=Canvas->SizeX;
     auto Text=[&](const FString& Words,float X,float Y,float Size,FLinearColor Colour,bool Centre=false)
     {
         float Width,Height;
@@ -67,24 +67,7 @@ void AMarketHUD::DrawLesson(const AMarketController& Controller,FVector2D Cursor
             X+404*S,Y+19*S,164);
         return;
     }
-    const float X=W-380*S, Y=H-103*S;
-    Frame(X,Y,356,79,Bronze,Ink);
-    Text(!Lesson.Learned()?TEXT("Untrained"):Mana,
-        X+16*S,Y+18*S,1,Blue);
-    Text(FString::Printf(TEXT("%d draughts"),Lesson.Bottles()),X+184*S,Y+18*S,.99f,Ivory);
-    Button(Lesson.Learned()?E::Choose:E::FindTeacher,Lesson.Learned()?TEXT("Waylight"):TEXT("Find Anselm"),
-        X+10*S,Y+34*S,164);
-    if(Lesson.Bottles())
-        Button(Lesson.Learned()?E::Drink:E::None,Lesson.Learned()?TEXT("Drink draught"):TEXT("Mana draught"),X+182*S,Y+34*S,164);
-    else if(Lesson.Coins()) Button(E::FindMerchant,TEXT("Find Silvan"),X+182*S,Y+34*S,164);
-    else Button(E::FindTeacher,TEXT("Find Anselm"),X+182*S,Y+34*S,164);
-    if(Controller.ChoosingWaylight())
-    {
-        Frame(X,Y-84*S,356,80,Bronze,Ink);
-        Text(TEXT("Choose a destination    /    1 mana"),X+178*S,Y-65*S,.96f,Gold,true);
-        Button(E::Fountain,TEXT("Market fountain"),X+10*S,Y-49*S,164);
-        Button(E::Gate,TEXT("Sun Gate"),X+182*S,Y-49*S,164);
-    }
+
 }
 
 void AMarketHUD::DrawTrail(const AMarketController& Controller,float S)

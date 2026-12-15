@@ -15,6 +15,7 @@
 #include "GlobalRenderResources.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Engine/Texture2D.h"
 
 ATownGuide* AMarketHUD::PersonAt(FVector2D Cursor) const
 {
@@ -76,6 +77,11 @@ void AMarketHUD::DrawHUD()
             OverControl(Cursor);
         DrawPointer(Cursor,S,Hover,Controller->IsInputKeyDown(EKeys::LeftMouseButton));
     };
+    ClockBounds.Init();
+    SprintBounds.Init();
+    RibbonBounds.Init();
+    MapRadius=0;
+    if(!Metalwork) Metalwork=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Trade/T_Astrolabe.T_Astrolabe"));
     if(Controller->BagOpen())
     {
         DrawTrade(*Controller,Cursor,S,!Controller->Hall());
@@ -90,8 +96,8 @@ void AMarketHUD::DrawHUD()
     if(!Room && !Controller->InDialogue()) DrawTrail(*Controller,S);
     if(!Controller->InDialogue())
     {
-        DrawRect(Ink,Margin,Margin,211*S,51*S);
-        DrawRect(Gold,Margin,Margin,3*S,51*S);
+        ClockBounds=FBox2D(FVector2D(Margin,Margin),FVector2D(Margin+211*S,Margin+51*S));
+        Stamp(Margin-4*S,Margin-6*S,219*S,60*S,1,160,231,68);
         const auto* Calendar=GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar();
         const float Time=Calendar->Hour;
         const int Minutes=FMath::FloorToInt(Calendar->Hour*60);
@@ -99,7 +105,7 @@ void AMarketHUD::DrawHUD()
         const FString Date=FString::Printf(TEXT("%s %d   /   %02d:%02d"),Names[int32(Calendar->Season())],
             Calendar->DayOfSeason(),Minutes/60,Minutes%60);
         // Match the gilded hands on the belfry, including fractional hours.
-        const FVector2D Pivot(Margin+27*S,Margin+25*S);
+        const FVector2D Pivot(Margin+29*S,Margin+24*S);
         auto Dial=[&](double Turn,float R)
         {
             return Pivot+FVector2D(FMath::Sin(2*UE_DOUBLE_PI*Turn),-FMath::Cos(2*UE_DOUBLE_PI*Turn))*(R*S);
@@ -108,10 +114,6 @@ void AMarketHUD::DrawHUD()
         {
             DrawLine(A.X,A.Y,B.X,B.Y,Color,S*Size);
         };
-        for (int K=0;K<48;++K)
-            Stroke(Dial(K/48.,15),Dial((K+1)/48.,15),1.f,Gold);
-        for (int K=0;K<12;++K)
-            Stroke(Dial(K/12.,K%3?13:11),Dial(K/12.,15),1.4f,Gold);
         Stroke(Pivot,Dial(Time/12.,8),2.2f,Gold);
         Stroke(Pivot,Dial(Time,11),1.2f,Ivory);
         const TCHAR* Ward=Room ? MarketPlaces::Name(Room) : bCollege ? TEXT("UNIVERSITY") : bCivic ? TEXT("CIVIC SQUARE") :
@@ -119,7 +121,9 @@ void AMarketHUD::DrawHUD()
             Place.Y<-5950 ? TEXT("UPPER RIVER") : Place.X>5950 ? TEXT("LINDEN HILL") :
             Place.X<-5950 ? TEXT("ORCHARD WARD") : TEXT("SUNWELL MARKET");
         Label(Ward,Margin+123*S,Margin+7*S,1.01f,Gold);
-        Label(Date,Margin+123*S,Margin+26*S,.92f,Ivory);
+        if(OverClock(Cursor) && !Room)
+            Label(Controller->RoutesOpen()?TEXT("L    Hide routes"):TEXT("L    Show routes"),Margin+123*S,Margin+26*S,.92f,Gold);
+        else Label(Date,Margin+123*S,Margin+26*S,.92f,Ivory);
     }
 
     if(!Controller->InDialogue()) DrawDestination(*Controller,S);
@@ -138,13 +142,17 @@ void AMarketHUD::DrawHUD()
         Destination=bAtLake ? MarketRoutes::Market : MarketRoutes::Landing;
         auto Link=[&](float Top,FBox2D& Bounds,const TCHAR* Text)
         {
-            const FVector2D Start(Margin,Top);
+            if(!Controller->RoutesOpen())
+            {
+                if(&Bounds!=&HallBounds || (!Room && !MarketPlaces::Nearby(Place))) return;
+                Top=Margin+54*S;
+            }
+            const FVector2D Start(Margin,Top+6*S);
+            Top+=6*S;
             Bounds=FBox2D(Start,Start+FVector2D(211*S,31*S));
             const bool Hover=bPointer && Bounds.IsInside(Cursor);
-            DrawRect(Hover?Teal:Ink,Margin,Top,211*S,31*S);
-            DrawRect(Gold,Margin,Top,3*S,31*S);
-            Diamond(Margin+27*S,Top+15*S,7*S);
-            Label(Text,Margin+123*S,Top+7*S,.98f,Hover?Gold:Ivory);
+            Stamp(Margin-2*S,Top-1*S,215*S,33*S,3,Hover?272:237,226,34);
+            Label(Text,Margin+108*S,Top+7*S,.97f,Hover?Gold:Ivory);
         };
         if(Room) Link(Margin+54*S,HallBounds,TEXT("Return outside"));
         else
@@ -181,7 +189,7 @@ void AMarketHUD::DrawHUD()
                 const float Span=Width(Name,1.13f)+15*S;
                 float X=Tag.X-Span*.5f,Y=Tag.Y-25*S;
                 if(X<0 || X+Span>W || (X<Margin+215*S && Y<Margin+260*S)) continue;
-                if(X+Span>W-Margin-298*S && Y<Margin+(Controller->GraphicsOpen()?274:39)*S) continue;
+                if(X+Span>W-Margin-298*S && Y<Margin+(Controller->GraphicsOpen()?274:218)*S) continue;
                 if(MarketPortal::Near(Place) && Y<Margin+85*S && FMath::Abs(Tag.X-W*.5)<240*S) continue;
                 FBox2D Rect(FVector2D(X,Y),FVector2D(X+Span,Y+32*S));
                 if(NameTags.ContainsByPredicate([&](const FNameTag& A){return A.Rect.Intersect(Rect);})) continue;
@@ -206,8 +214,8 @@ void AMarketHUD::DrawHUD()
         if(Controller->MusicNotice()>GetWorld()->GetTimeSeconds())
         {
             TActorIterator<AMarketSquare> Town(GetWorld());
-            DrawRect(Ink,W*.5f-95*S,H-143*S,190*S,38*S);
-            Label(Town && Town->MusicEnabled() ? TEXT("City music on") : TEXT("City music off"),W*.5f,H-135*S,1.f,Gold);
+            DrawRect(Ink,W*.5f-95*S,H-179*S,190*S,38*S);
+            Label(Town && Town->MusicEnabled() ? TEXT("City music on") : TEXT("City music off"),W*.5f,H-171*S,1.f,Gold);
         }
         else if(!Room && MarketPortal::Near(Place))
         {
@@ -222,26 +230,16 @@ void AMarketHUD::DrawHUD()
         else if (GetWorld()->GetTimeSeconds()<18 &&
                  !GetGameInstance()->GetSubsystem<UWaylightSession>()->Learned() &&
                  !GetGameInstance()->GetSubsystem<UWaylightSession>()->Bottles() &&
-                 Controller->LessonNotice().IsEmpty())
+                 Controller->LessonNotice().IsEmpty() && !FBox2D(FVector2D(W*.5-455*S,H-146*S),FVector2D(W*.5+455*S,H)).IsInside(Cursor))
         {
-            const FString Hint=TEXT("Click or hold to move     /     A D to orbit     /     W S to tilt     /     Scroll to zoom     /     N time     /     F season     /     R rain or snow     /     M music");
+            const FString Hint=TEXT("Click or hold to move      ·      A D orbit      ·      W S tilt      ·      Scroll to zoom      ·      L routes      ·      Tab map");
             float Bar=Width(Hint,1.f)+44*S;
-            DrawRect(Ink,(W-Bar)/2,H-136*S,Bar,36*S);
-            Label(Hint,W*.5f,H-127*S,1.f,Ivory);
+            DrawRect(Ink,(W-Bar)/2,H-176*S,Bar,36*S);
+            Label(Hint,W*.5f,H-167*S,1.f,Ivory);
         }
-        // Draw after nameplates. The hit test uses these same canvas rectangles.
         const float Right=W-Margin;
         const float Top=Margin;
-        const float Left=Right-140*S;
-        GraphicsButton=FBox2D(FVector2D(Left,Top),FVector2D(Right,Top+35*S));
         const bool Open=Controller->GraphicsOpen();
-        const bool Hot=OverGraphics(Cursor);
-        DrawRect(Open||Hot ? Teal : Ink,Left,Top,140*S,35*S);
-        DrawRect(Gold,Right-2*S,Top,2*S,35*S);
-        DrawRect(Gold,Left+8*S,Top+7*S,22*S,21*S);
-        DrawRect(Ink,Left+9*S,Top+8*S,20*S,19*S);
-        Label(TEXT("G"),Left+19*S,Top+9*S,.88f,Gold);
-        Label(Open ? TEXT("Close") : TEXT("Graphics"),Left+82*S,Top+8*S,1.02f,Hot?Gold:Ivory);
         if(Open)
         {
             const float X=Right-288*S, Y=Top+41*S;
@@ -271,8 +269,11 @@ void AMarketHUD::DrawHUD()
             Label(Controller->GraphicsSaved() ? TEXT("Render scale    /    Esc to close") : TEXT("Applied for this session only"),
                 X+144*S,Y+205*S,.88f,Ivory);
         }
-        if(!Open && !Room) DrawLesson(*Controller,Cursor,S,0);
-        if(!Open) DrawTrade(*Controller,Cursor,S,false);
+        if(!Open)
+        {
+            DrawMap(*Controller,Cursor,S);
+            DrawTrade(*Controller,Cursor,S,false);
+        }
         FinishPointer();
         return;
     }
@@ -290,8 +291,9 @@ int32 AMarketHUD::ProfileAt(FVector2D P) const
 
 bool AMarketHUD::OverControl(FVector2D P) const
 {
-    if(TradeAt(P) || OverGraphics(P)) return true;
+    if(TradeAt(P) || OverGraphics(P) || OverRibbon(P) || OverMap(P) || OverClock(P)) return true;
     const auto* Controller=Cast<AMarketController>(PlayerOwner);
+    if(Controller && Controller->BagOpen()) return false;
     if(Controller && Controller->GraphicsOpen()) return ProfileAt(P)!=INDEX_NONE;
     return LessonAt(P)!=EWaylightAction::None || OverRoute(P) || OverCollege(P) || OverBank(P) || OverMill(P) || OverPortal(P) || OverHall(P) || PersonAt(P);
 }

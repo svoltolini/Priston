@@ -173,8 +173,8 @@ ATraveler::ATraveler()
     View->SetupAttachment(Boom, USpringArmComponent::SocketName);
     View->SetConstraintAspectRatio(false);
     View->FieldOfView = 85;
-    // Look a little ahead so the approaching streets stay in frame.
-    View->SetRelativeRotation(FRotator(18.5,0,0));
+    // Leave room below the traveller for the action bar and its prompts.
+    View->SetRelativeRotation(FRotator(8,0,0));
 }
 
 void ATraveler::Tick(float Dt)
@@ -186,7 +186,8 @@ void ATraveler::Tick(float Dt)
     // Look down towards the traveller while crossing the waystone so the
     // whole compass fits on screen even at the default orbit distance.
     const double Weight=FMath::SmoothStep(325.,960.,FVector::Dist2D(GetActorLocation(),MarketPortal::Base));
-    const float Pitch=FMath::FInterpTo(float(View->GetRelativeRotation().Pitch),float(5.+13.5*Weight),Dt,5.f);
+    const float Aim=FMath::Lerp(-6.f,float(5.+3.*Weight),FMath::SmoothStep(490.f,900.f,Boom->TargetArmLength));
+    const float Pitch=FMath::FInterpTo(float(View->GetRelativeRotation().Pitch),Aim,Dt,5.f);
     View->SetRelativeRotation(FRotator(Pitch,0,0));
 }
 
@@ -203,7 +204,7 @@ void ATraveler::SetHallView(bool Inside)
     Boom->SetWorldRotation(Inside ? FRotator(-49,0,0) : StreetView);
     Boom->Obstruction=0;
     ZoomTarget=Boom->TargetArmLength=Inside ? 1075.f : StreetDistance;
-    View->SetRelativeRotation(FRotator(Inside ? 9 : 18.5,0,0));
+    View->SetRelativeRotation(FRotator(Inside ? 4 : 8,0,0));
 }
 
 void ATraveler::Orbit(float Yaw, float Pitch)

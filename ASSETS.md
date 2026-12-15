@@ -2,6 +2,8 @@
 
 The [MIT license](LICENSE) covers original project code in Source and Scripts, build configuration and accompanying technical documentation. Code that generates meshes or audio is included.
 
+`Scripts/hud_art.py` draws the original brass frames, enamel, gems, gauges and action symbols with vector paths and gradients. The imported asset is `Content/Trade/T_Astrolabe.uasset`. The HUD reuses Priston’s bottle illustrations. Unreal renders the traveller from the active pawn and draws the map from the town’s own layout. Neither image is saved as a project asset.
+
 The 0.1.17 lake uses the original `T_Current` wave texture and the earlier Priston lake palette, blended at the river mouth in `Scripts/weather_art.py`. The bridge lanterns reuse Priston’s procedural fixtures. The updated harbour, lake and Sun Mill views are captures of the Mac game.
 
 The 0.1.16 meshes reuse Priston’s original Blender designs and palettes. `Scripts/craft_models.py` generates the edge bevels, stone arches and door fittings. `Facets.h`, `MarketSquare.cpp` and the town builders generate the curved street furniture, fountain stones and clothing. The refreshed harbour, lake, inn, barrel and fountain views are in-game captures. No new external artwork or textures were added.

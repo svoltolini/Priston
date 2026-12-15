@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.21 · The traveller’s astrolabe
+
+- Read HP, mana and RES beside a portrait of your character. Check each bottle’s stock before drinking.
+- Follow your route on the compass map. Click it or press **Tab** to change scale. Click the clock or press **L** to fold away the walking shortcuts.
+- Use **Q** to seek Anselm or cast Waylight in Sunwell. Toggle sprint with **E**. The bag and graphics controls now sit beside the skills.
+
 ## 0.1.20 · The outfitter and the forge
 
 - Meet Reto at the ochre stall and Lukas at his covered forge. Listen to their day and night greetings.

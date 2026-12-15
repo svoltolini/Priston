@@ -156,6 +156,14 @@ The local game instance owns one UWaylightSession. It starts with twelve coins a
 
 Run `./Scripts/mac.sh screenshots -RenderOffScreen -DeterministicAudio -WaylightWalk -MarketHour=15` to walk to the university, learn, cancel, cast, try an empty cast, walk to Silvan, buy two draughts, check the potion capacity and full mana guards and cast towards Sun Gate. Run the day and night resident walks below to inspect the work gestures and replay the voices.
 
+### The traveller’s HUD
+
+`MarketHUD.cpp` owns layout and pointer coordinates. `Astrolabe.cpp` reads the session’s vitals and inventory, captures a portrait once per pawn and registers action buttons. `TownChart.cpp` builds one transient map per outdoor HUD from the road plan and collision hulls. World +X is north and +Y is east. The chart uses centimetres. Update its water mask when reshaping a shore.
+
+The imported texture ships with the project. To edit the artwork, install `resvg-py==0.5.0` in a Python virtual environment, then run `HUD_PYTHON=/path/to/venv/bin/python ./Scripts/mac.sh hud` with the editor closed. This regenerates the 2048 × 1024 texture from a 1024 × 512 layout. Keep the intermediate SVG and PNG under `Saved/Hud`.
+
+After packaging, run `./Scripts/mac.sh screenshots -RenderOffScreen -DeterministicAudio -HudWalk -MarketHour=13`. Repeat with `PRISTON_TOUR_SIZE=1280x720`. Check the PASS dimensions and inspect MarketStart, MarketHudWide, MarketHudSkill and MarketHud. Run the Waylight and outfit walks for the merchant and lesson flows.
+
 ### Inventory and trade
 
 `UWaylightSession` owns the purse, stacks, equipment, mana and stamina for this solo session. `TravellerInventory.cpp` enforces capacity and validates exchanges before spending. A build with the local field subsystem reads HP from that subsystem. The town-only build has no source of damage so a life potion stays in the bag at full health. The first equipment pass changes stats and the inventory display. It does not replace clothing on a character rig.
