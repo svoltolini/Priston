@@ -28,6 +28,7 @@ public:
     int32 DayOfSeason() const { return Day%2+1; }
     UFUNCTION(BlueprintPure, Category="Climate")
     float SolarAltitude() const;
+    float FreshSnow() const;
     UFUNCTION(BlueprintPure, Category="Climate")
     float SolarArc() const { return 65.f+6.f*Weights.G-22.f*Weights.A-7.f*Weights.B; }
     UFUNCTION(BlueprintCallable, Category="Climate")

@@ -14,6 +14,7 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | 0.1.7 | Follow the canal to Lake Sunwell, cross five bridges and explore the orchards and waterfront streets |
 | 0.1.8 | Cross Sun Gate, gather by the orchard fire and follow the cobblestones to the bank and assembly on Civic Square |
 | 0.1.9 | Walk around either end of the Sun Gate wall and visit the reading court at Priston University |
+| 0.1.10 | Watch fresh snow fill the lanes, gather around trees and posts and recede after a flurry |
 | 0.2.0 | Connect two local clients to a host, replicate movement and validate interaction range on the server |
 | 0.3.0 | Replace the prototype figures with original characters and animation |
 | 0.4.0 | Leave the town gate for a wilderness encounter |

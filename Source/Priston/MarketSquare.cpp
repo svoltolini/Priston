@@ -118,6 +118,7 @@ void FMarketBuilder::Lantern(V P, double Scale, float Radius, float Peak)
 
 void FMarketBuilder::Lamp(V P)
 {
+    Drift(P,121.);
     Frame(P);
     Solid(V(0,0,150),V(41,41,300),false);
     Town.Ring(V(0,0,0),36,28,23,8,Stone);
@@ -129,6 +130,7 @@ void FMarketBuilder::Lamp(V P)
 
 void FMarketBuilder::Torch(V P)
 {
+    Drift(P,111.);
     Frame(P);
     Solid(V(0,0,112),V(47,47,224),false);
     Town.Ring(V(0,0,0),44,40,16,8,Stone);
@@ -193,7 +195,7 @@ void AMarketSquare::Assemble(bool bPlay)
     };
     Layout.Flush();
     Chimneys=MoveTemp(Layout.Flues);
-    BuildWeather(Layout.Waterways,bPlay);
+    BuildWeather(Layout.Waterways,Layout.Drifts,bPlay);
     if (bPlay) Lights = MoveTemp(Layout.Fixtures);
     for (FFacets& Parts : Layout.Luminous)
     {

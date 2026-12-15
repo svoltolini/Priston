@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.10 · Fresh snow
+
+- Let the duration and strength of a flurry determine how much snow settles. At full intensity, a fresh layer takes about 90 seconds to build up and six and a half minutes to settle back to the winter base.
+- Filled more of the cobblestones with fresh powder and added raised drifts around trees, lamps and torches. The snow leaves walking routes and collision unchanged.
+- Removed the two lights aimed at the bank flag. It now shares the cathedral flags’ natural light. The bank’s entrance and façade keep their evening lighting.
+
 ## 0.1.9 · The university reading court
 
 - Shortened the inner wall at Sun Gate. Two round towers mark the ends, leaving room to walk around either side and keeping all five cross streets open.

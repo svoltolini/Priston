@@ -97,6 +97,40 @@ bool CheckTwilight()
     return true;
 }
 
+// A brief flurry, a pause and a second shower must carry the same snowpack
+// between them, independently of the frame rate or the preview key.
+bool CheckSnowpack()
+{
+    for (int Hz : {1,60})
+    {
+        auto* State=NewObject<UPristonCalendar>();
+        State->Start(10,4292,EPristonSeason::Winter,false);
+        const float Base=State->Cover;
+        auto Run=[&](int Seconds,bool bBuilding)
+        {
+            for(int Frame=0;Frame<Seconds*Hz;++Frame)
+            {
+                const float Old=State->Cover;
+                State->Advance(1.f/Hz,60.f,false);
+                const float Change=(State->Cover-Old)*Hz;
+                if (State->Cover<Base || State->Cover>1.f ||
+                    (bBuilding ? Change<0 || Change>.006f : Change>0 || Change<-.0015f)) return false;
+            }
+            return true;
+        };
+        State->ToggleShower();
+        if(!Run(30,true) || State->Cover<.62f || State->Cover>.67f) return false;
+        State->ToggleShower();
+        if(!Run(45,false) || State->Cover<.56f || State->Cover>.61f) return false;
+        State->ToggleShower();
+        if(!Run(90,true) || State->FreshSnow()<.999f) return false;
+        State->ToggleShower();
+        if(!Run(195,false) || FMath::Abs(State->Cover-.74f)>.01f) return false;
+        if(!Run(200,false) || State->Cover!=Base || State->FreshSnow()!=0) return false;
+    }
+    return true;
+}
+
 // Simulate an entire eight-day year with the same runtime solver. Serialize
 // mid-year and compare every subsequent tick without touching the player save.
 bool CheckCalendar()
@@ -257,33 +291,50 @@ void AMarketController::AdvanceTour(float Dt)
         if (SeasonStage==1 && Elapsed>=1.45f && Elapsed-Dt<1.45f &&
             (State->Weights.G<.24f || State->Weights.G>.71f))
             { Fail(TEXT("season did not blend")); return; }
-        if (Elapsed<4) return;
-        if (SeasonStage==0 && (!FMath::IsNearlyEqual(Town->CycleMinutes,60.f) || !CheckCalendar()))
-            { Fail(TEXT("60-minute day, natural year or save/load")); return; }
-        struct FSeasonView { const TCHAR* Name; int Index; bool bSnow; FKey NextKey; };
+        struct FSeasonView
+        {
+            const TCHAR* Name;
+            int Index;
+            bool bSnow;
+            FKey NextKey;
+            float ExpectedCover=0;
+            int ExtraSeconds=0;
+        };
         const FSeasonView Views[]={
             {TEXT("Spring"),0,false,EKeys::F},
             {TEXT("Summer"),1,false,EKeys::F},
             {TEXT("Autumn"),2,false,EKeys::F},
-            {TEXT("Winter"),3,false,EKeys::R},
-            {TEXT("Snow"),3,true,EKeys::N},
-            {TEXT("SnowDusk"),3,true,EKeys::N},
-            {TEXT("SnowNight"),3,true,EKeys::R},
-            {TEXT("AfterSnow"),3,false,EKeys::F},
+            {TEXT("Winter"),3,false,EKeys::R,.48f},
+            {TEXT("SnowStart"),3,true,EKeys::Invalid,.495f},
+            {TEXT("SnowBuilding"),3,true,EKeys::Invalid,.74f,38},
+            {TEXT("Snow"),3,true,EKeys::N,1.f,45},
+            {TEXT("SnowDusk"),3,true,EKeys::N,1.f},
+            {TEXT("SnowNight"),3,true,EKeys::R,1.f},
+            {TEXT("AfterSnow"),3,false,EKeys::Invalid,.997f},
+            {TEXT("Settling"),3,false,EKeys::Invalid,.74f,188},
+            {TEXT("WinterRest"),3,false,EKeys::F,.48f,198},
             {TEXT("Thaw"),0,false,EKeys::Invalid}
         };
         const auto& View=Views[SeasonStage];
+        // Simulate the long waits in the isolated tour calendar, then give
+        // the materials and camera three seconds to settle before capture.
+        if (Elapsed>=1 && Elapsed-Dt<1)
+            for(int I=0;I<View.ExtraSeconds;++I) State->Advance(1.f,Town->CycleMinutes,false);
+        if (Elapsed<4) return;
+        if (SeasonStage==0 && (!FMath::IsNearlyEqual(Town->CycleMinutes,60.f) || !CheckCalendar()))
+            { Fail(TEXT("60-minute day, natural year or save/load")); return; }
+        if (SeasonStage==0 && !CheckSnowpack()) { Fail(TEXT("snow depth over repeated flurries")); return; }
         UE_LOG(LogTemp,Display,TEXT("PristonTour %s season=%d hour=%.3f snow=%.3f cover=%.3f wet=%.3f"),
             View.Name,int32(State->Season()),State->Hour,State->Snow,State->Cover,State->Wet);
         if (!Town->WeatherReady() || int32(State->Season())!=View.Index || State->Weights.Component(View.Index)<.999f ||
             FMath::Abs(State->Snow-(View.bSnow?1.f:0.f))>.01f || State->Rain>.001f ||
-            (SeasonStage==3 && State->Cover<.4f) || (View.bSnow && State->Cover<.94f) ||
-            (SeasonStage==6 && State->Hour<22) || (SeasonStage==7 && State->Cover<.96f) ||
-            (SeasonStage==8 && (State->Cover>.01f || State->Wet<.35f)))
+            FMath::Abs(State->Cover-View.ExpectedCover)>.012f ||
+            (View.bSnow && View.NextKey==EKeys::R && State->Hour<22) ||
+            (SeasonStage==UE_ARRAY_COUNT(Views)-1 && State->Wet<.35f))
             { Fail(TEXT("season, flurry, settling or thaw")); return; }
         if (bCapture) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%s.png"),View.Name),true,false);
         if (++SeasonStage==UE_ARRAY_COUNT(Views)) SeasonStage=INDEX_NONE;
-        else Key(View.NextKey,IE_Pressed);
+        else if (View.NextKey.IsValid()) Key(View.NextKey,IE_Pressed);
         Elapsed=0;
         return;
     }

@@ -168,17 +168,24 @@ float moss = smoothstep(.65,.84,stain.a+.13*worn.a);
 float3 tint = lerp(Pigment.rgb,Pigment.rgb*float3(.63,.86,.52),.53*moss);
 float3 bare=tint*(worn.b*1.64)*(.81+stain.b*.31)*(1-.39*Weather.y-.21*pool);
 float dust = WinterState.y + (stain.a-.5)*.62 + (worn.b-.5)*.36;
-// High-traffic stones stay visible through the snow.
+// A winter dusting leaves the busy paths worn. Fresh powder fills in the
+// gaps between stones until only a faint trace of the traffic remains.
+float fresh = smoothstep(.48,1.,WinterState.y);
 float tread = smoothstep(.20,.44,Pigment.r);
-float frost = smoothstep(.12,.88,dust-.32*tread)*smoothstep(.4,.82,SurfaceNormal.z)*saturate(WinterState.y*6.);
-return lerp(bare,float3(.67,.78,.90)*(.81+.31*worn.b),frost);
+float depth = dust + fresh*.10 - lerp(.32,.13,fresh)*tread;
+float frost = smoothstep(.12,.88,depth)*smoothstep(.4,.82,SurfaceNormal.z)*saturate(WinterState.y*6.);
+float3 oldSnow = float3(.67,.78,.90)*(.81+.31*worn.b);
+float3 powder = float3(.88,.93,.98)*(.91+.11*worn.b+.055*stain.a-.065*tread);
+return lerp(bare,lerp(oldSnow,powder,fresh),frost);
 """)
     g.output("NORMAL",3,"Coord Seconds Weather Atlas WinterState",stone+drops+"""
-float2 n=(worn.rg-.5)*(.72-pool*.55-.29*WinterState.y)+strike*.45;
+float relief = lerp(.72-pool*.55-.29*WinterState.y,.12,smoothstep(.48,1.,WinterState.y));
+float2 n=(worn.rg-.5)*relief+strike*.45;
 return normalize(float3(n,1));
 """)
-    g.output("ROUGHNESS",1,"Coord Atlas Weather",stone+"""
-return lerp(.68+.25*worn.b-.34*Weather.y,.092,pool);
+    g.output("ROUGHNESS",1,"Coord Atlas Weather WinterState",stone+"""
+float rough=lerp(.68+.25*worn.b-.34*Weather.y,.092,pool);
+return lerp(rough,.91,smoothstep(.48,1.,WinterState.y));
 """)
     g.output("EMISSIVE_COLOR",3,"Coord Atlas Weather LightState Eye Seconds",stone+drops+"""
 float f = pow(1-saturate(Eye.z),3.);

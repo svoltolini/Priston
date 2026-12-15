@@ -50,7 +50,7 @@ The new houses use variations in storeys, roof pitch, façade colour, shutters a
 
 The peninsula adds 57 × 62.5 metres of land west of the central pier. Its three exposed sides join the lake wall. Keep the bank avenue at X = −3100 cm clear of benches and lights. `CivicSquare.h` stores stable component tags, building footprints, names and approach points. The controller resolves clicks on a building or its steps to the same entrance used in route tests. The sites are exterior landmarks. Future services can use the tags independently of the mesh, with permissions and account state on the server.
 
-`MarketCivic.cpp` builds the stone courses, columned entrances, roofs, windows and lettering in the existing town material. The bank’s main lighting belongs to the lantern group. The roof flag shares the cathedral’s cloth update. If the bank moves, check its pole against the small lights on either side of the flag.
+`MarketCivic.cpp` builds the stone courses, columned entrances, roofs, windows and lettering in the existing town material. The bank’s main lighting belongs to the lantern group. The roof flag shares the cathedral’s cloth update and ambient lighting. Keep the façade lights below the roofline so the flag stays in balance with the other standards after dark.
 
 House flue locations match the first pair of chimney pots in `Scripts/craft_models.py`. Changing the Blender heights, pitches or pot locations requires updating `House` in `MarketArchitecture.cpp`. The registry and bank register their own outlets. The town batches 18 translucent quads per flue into one non-colliding mesh. In M_Spray, U from 2 to 3 identifies smoke, separate from the fountain’s U range. Inspect two Smoke frames and the fountain when changing the material.
 
@@ -75,6 +75,8 @@ In standalone play the local save slot `PristonSeasons1` records the calendar, s
 For new maps, get **Priston Climate** from the Game Instance, then use **Get Calendar**. Read its date, hour, solar altitude, wind and precipitation values. Bind **Apply to Material** to each shared dynamic material instance on the map, passing the sky flag for the sky dome. Place the local lights and precipitation geometry to match the map and set the shelter parameter for covered areas. Map-specific presentation lives in the level. Never create a separate clock or advance time from a level actor.
 
 - A forecast draws 5–12 game hours of fair weather, extended by 32% in summer. Precipitation lasts 36–78 game minutes, plus a gradual fade. Clouds build over the preceding 22 game minutes. Winter produces snow and the other three seasons produce rain. The R preview changes the local weather immediately with a short fade. The next interval is random.
+- `UPristonCalendar::Advance` integrates snowfall in game minutes. A winter base of 0.48 leaves room for 0.52 of fresh powder. Full snowfall adds that amount in 36 game minutes and clear winter weather removes it in 156 game minutes. At the default 60-minute day these are 90 and 390 seconds of play. R only accelerates the falling flakes and clouds. F still previews a change of season in three seconds.
+- `FreshSnow()` and the paving material both use a smooth curve from 0.48 to 1.0. Keep the thresholds in sync. `FMarketBuilder::Drift` builds a single visual mesh for the banks. It scales vertically with the fresh layer and stays out of navigation. With the editor closed, `./Scripts/mac.sh cobbles` rebuilds just M_Cobbles from `Scripts/weather_art.py`.
 - `MarketWeather.cpp` shares material instances between meshes. The RGB channels in `Weather` are rain, wetness and wind. `WinterState` carries snowfall, snowpack and cloud cover. `Season` carries the spring, autumn and winter weights, with the balance representing summer. `LightState` holds daylight, twilight and solar altitude. GPU motion drives the flakes, rain, canal and leaves. The streams, rings, clock hands and cloth update at 45 Hz.
 - `T_Current` stores slope in RG, refracted light patterns in B and the cloud field in A. The cloud field breaks up snow cover on roof slopes. `T_Sett` stores cobble relief in RG, value in B and the pooled water mask in A. Both use 1024 × 1024 linear samples.
 - Save manual graph work before running `./Scripts/mac.sh seasons` with the editor closed. The command rebuilds nine generated materials including M_Sunwell. The larger `weather` upgrade also refreshes the town and navigation. Reimport textures separately after editing their generators.
@@ -114,7 +116,7 @@ git lfs fsck
 
 Use `-MarketRain`, `-MarketSnow`, `-MarketHour=22` or `-MarketSeason=Autumn` for isolated tours. Use `-ClimateSeed=4292` in a normal development run to reproduce a forecast without using the local save.
 
-`-SeasonCycle` checks the real F, R and N inputs, intermediate season blending, winter snowpack, snow after dark, clearing and wet thaw. A separate in-memory test advances 28,801 one-second steps, checking daily rollovers, precipitation spacing, seasonal weather and a save/load midway through the first summer transition. These tests run independently of the player save.
+`-SeasonCycle` checks the real F, R and N inputs, intermediate season blending, the start, midpoint and peak of a flurry, snow after dark, gradual settling and wet thaw. The tour skips long waits by running the same calendar in one-second steps between captures. It also repeats two interrupted showers at 1 and 60 updates per second. A separate in-memory test advances 28,801 one-second steps, checking daily rollovers, precipitation spacing, seasonal weather and a save/load midway through the first summer transition. These tests run independently of the player save.
 
 The separate `-ClimateTravel` tour requests a winter shower and reloads the market. It checks that the same calendar survives the world change, snowfall builds and the clock continues once. Run this test on its own with the standard starting conditions.
 
@@ -162,6 +164,8 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.9 | 15:00 clear | 17.05 ms | 21.86 ms | 58.7 |
 | 0.1.9 | 15:00 rain | 15.12 ms | 18.25 ms | 66.1 |
 | 0.1.9 | 22:00 snow | 16.23 ms | 22.49 ms | 61.6 |
+| 0.1.10 | 15:00 clear | 8.33 ms | 9.18 ms | 120.0 |
+| 0.1.10 | 15:00 snow | 8.33 ms | 11.42 ms | 120.0 |
 
 All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
 
@@ -196,3 +200,9 @@ In clear weather, the fire fade from 1% to 99% took 245 seconds in spring, 231 s
 The packaged tour measured 72,127 m² of connected ground, 5.09 times the original town footprint. The route from Mira to the university took 52.8 seconds. The tour verified the paths to both desks, both ends of the wall and all five cross streets. The gate walk crossed in both directions and waited for the doors to close each time. The town had 127 lamp posts, 59 torches, one court fire and 18 smoking chimneys.
 
 The clear walk averaged 58.7 FPS, below the 60 FPS target. Rain and night snow averaged over 60 FPS. All three runs exceeded the 16.67 ms frame budget at the 95th percentile. Use repeated walks under comparable system load before attributing differences to the weather.
+
+### Snow and flag checks in 0.1.10
+
+The seasonal tour measured a winter base of 0.480. Snow depth rose to 0.493 after four seconds of the shower, 0.736 after 46 seconds and 1.000 after 95 seconds. After pressing R again, the depth was 0.997 at four seconds, 0.741 at 196 seconds and back to 0.480 at 398 seconds. The switch to spring left the stones wet. These are normalised depth values. The test advances the clock between captures.
+
+Two flurries separated by a pause passed the depth and rate checks with both one and 60 updates per second. The eight-day simulation retained the same forecast after loading and the travel test retained the winter calendar. The clear and snow timing runs each averaged 120 FPS. Treat the difference from the previous build as run-to-run variation until repeated under controlled load.

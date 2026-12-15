@@ -4,7 +4,7 @@ import unreal as ue
 import sys
 
 sys.path.insert(0, str(Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())) / "Scripts"))
-from weather_art import weather_materials, winter_paint
+from weather_art import Surface, cobbles, weather_materials, winter_paint
 
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
@@ -287,7 +287,16 @@ def build():
     ue.log("PRISTON_MARKET_SAVED")
 
 
-if "-MarketSeasons" in ue.SystemLibrary.get_command_line():
+if "-MarketCobblesOnly" in ue.SystemLibrary.get_command_line():
+    # Rebuild just the existing paving material without resaving the town.
+    paving = ASSETS.load_asset("/Game/Art/M_Cobbles")
+    assert paving
+    ue.MaterialEditingLibrary.delete_all_material_expressions(paving)
+    graph = Surface(paving, craft_texture("T_Sett"))
+    cobbles(graph)
+    graph.finish()
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-MarketSeasons" in ue.SystemLibrary.get_command_line():
     # Rebuild only weather materials and their references, preserving the level.
     material()
     shaders = weather_materials(create, craft_texture, craft_material(), craft_material(True))

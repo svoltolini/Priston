@@ -57,7 +57,7 @@ A day takes **60 minutes of play**. At sunset, the first windows light up, follo
 
 Spring brings fruit blossom. Summer has the longest evenings and driest weather. Leaves turn copper in autumn. In winter the sun stays lower, the trees thin out and snow gathers on the roof tiles and bridge. The spring thaw leaves the streets wet. Rain and snow come at irregular intervals, usually with long spells of clear weather in between.
 
-To see winter on a fresh start, press **F** three times, pausing three seconds between presses to see each transition. Press **R** for snow. Press **N** for sunset and again for night. Watch the lanterns come on along the river. Each preview changes the current calendar and ordinary play continues from there.
+To see winter on a fresh start, press **F** three times, pausing three seconds between presses to see each transition. Press **R** for [snow in the market](Docs/Views/Snow.jpg). The flakes appear quickly. Watch the snow build up beside the lamp posts and trees over the next minute and a half. Press **R** again during the flurry to stop it. The extra snow recedes over several minutes, leaving a light winter covering. Press **N** for sunset and again for night. Watch the lanterns come on along the river. Each preview changes the current calendar and ordinary play continues from there.
 
 ## Build from source
 

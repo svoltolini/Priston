@@ -281,9 +281,7 @@ void FMarketBuilder::Office(const FOffice& Site)
             LightAt(V(Front-151,S*235,Lintel+49),Dye(0xffd598),541,45500,EMarketGlow::Lantern);
             LightAt(V(-D-154,S*813,H-180),Dye(0xffcb92),689,39500,EMarketGlow::Lantern);
         }
-        // Place lights across the cloth normal, away from its moving edge.
-        LightAt(V(-239,13,H+609),Dye(0xfff7e1),536,83900,EMarketGlow::Lantern);
-        LightAt(V(123,-163,H+585),Dye(0xffefce),445,42800,EMarketGlow::Lantern);
+        // Leave the roof standard in the same ambient light as the cathedral flags.
     }
     else
     {

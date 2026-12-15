@@ -127,8 +127,41 @@ void FMarketBuilder::Ivy(V P, int Length)
     }
 }
 
+// A wind-sculpted bank at the foot of a tree or street post. Build once,
+// then raise the whole non-colliding section as the fresh snow accumulates.
+void FMarketBuilder::Drift(V P, double Radius)
+{
+    if (!bPlay) return;
+    // Skip posts on bridge parapets and the lip of the open channel.
+    if (P.X>1850 && P.X<3050) return;
+    const int Sides=16;
+    const double Phase=P.X*.018+P.Y*.009;
+    const double Height=Radius*(.18+.035*FMath::Sin(Phase));
+    const C Powder(.87f,.92f,.99f);
+    const int Centre=Drifts.Points.Num();
+    Drifts.Vertex(P+V(0,0,Height),V::UpVector,Powder);
+    for(int Ring=1;Ring<=5;++Ring)
+    {
+        const double R=Ring/5.;
+        const double Falloff=1.-R*R;
+        const int Row=Drifts.Points.Num();
+        for(int I=0;I<Sides;++I)
+        {
+            const double A=2.*UE_DOUBLE_PI*I/Sides;
+            const V Out(FMath::Cos(A),FMath::Sin(A),0);
+            const double Reach=Radius*(1.+.22*Out.X+.11*FMath::Sin(3*A+Phase)+.07*FMath::Sin(5*A-Phase));
+            const V N=(V::UpVector+Out*(4.*Height*R*Falloff/Reach)).GetSafeNormal();
+            Drifts.Vertex(P+Out*(Reach*R)+V(0,0,Height*Falloff*Falloff),N,Powder*(1.f-.12f*R));
+            const int J=Row+I, K=Row+(I+1)%Sides;
+            if(Ring==1) Drifts.Indices.Append({Centre,K,J});
+            else Drifts.Indices.Append({J-Sides,K,J,J-Sides,K-Sides,K});
+        }
+    }
+}
+
 void FMarketBuilder::Tree(V P, float Size)
 {
+    Drift(P,194.);
     Frame(P);
     Solid(V(0,0,125),V(144,144,250),false);
     Town.Ring(V(0,0,0),105,100,20,16,Stone);

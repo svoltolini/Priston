@@ -8,7 +8,7 @@ namespace MarketArt
 {
 struct FMarketBuilder
 {
-    FFacets Town, Waterways;
+    FFacets Town, Waterways, Drifts;
     FFacets Luminous[int32(EMarketGlow::Count)];
     TArray<FMarketLight> Fixtures;
     FRandomStream Candle = FRandomStream(802); // Separate from the town layout seed.
@@ -51,6 +51,7 @@ struct FMarketBuilder
     void Fountain();
     void Lantern(V P, double Scale, float Radius, float Peak);
     void Lamp(V P);
+    void Drift(V P, double Radius);
     void Torch(V P);
     void FireBasket(V P);
     void Bench(V P, double Yaw);

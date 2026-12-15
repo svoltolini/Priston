@@ -23,7 +23,8 @@ UMaterialInstanceDynamic* AMarketSquare::ClimateMaterial(UMaterialInterface* Par
 
 bool AMarketSquare::WeatherReady() const
 {
-    return Smoke && Chimneys.Num()>=3 && Showers && Flurries && Calendar && Ripples && Jets && Hands && Climate.Num()>=9 &&
+    return Smoke && Chimneys.Num()>=3 && Showers && Flurries && Snowbanks && Calendar && Ripples && Jets && Hands && Climate.Num()>=9 &&
+        Snowbanks->IsVisible()==(Calendar->FreshSnow()>.01f) &&
         Showers->IsVisible()==(Rain>.001f) && Flurries->IsVisible()==(Calendar->Snow>.001f);
 }
 
@@ -35,13 +36,16 @@ void AMarketSquare::AdvanceWeather(float Dt)
     Wind=Calendar->Wind;
     for (const auto& Instance : Climate)
         Calendar->ApplyToMaterial(Instance,Instance->Parent==SkyPaint);
+    const float Depth = Calendar->FreshSnow();
+    if (Snowbanks->IsVisible()!=(Depth>.01f)) Snowbanks->SetVisibility(Depth>.01f);
+    if (Depth>.01f) Snowbanks->SetRelativeScale3D(FVector(1,1,Depth));
     if (Flurries && Flurries->IsVisible()!=(Calendar->Snow>.001f)) Flurries->SetVisibility(Calendar->Snow>.001f);
     if (Showers && Showers->IsVisible()!=(Rain>.001f)) Showers->SetVisibility(Rain>.001f);
 }
 
 using namespace MarketArt;
 
-void AMarketSquare::BuildWeather(FFacets& Waterways, bool bPlay)
+void AMarketSquare::BuildWeather(FFacets& Waterways, FFacets& Drifts, bool bPlay)
 {
     auto Section=[this](FFacets& Geometry, UMaterialInterface* Material,
                        const TArray<FVector2D>* UV=nullptr)
@@ -64,6 +68,10 @@ void AMarketSquare::BuildWeather(FFacets& Waterways, bool bPlay)
     UpdateJets();
     UpdateBunting();
     if (!bPlay) return;
+
+    Snowbanks=Section(Drifts,Paint);
+    Snowbanks->SetRelativeLocation(V(0,0,-2.5));
+    Snowbanks->SetVisibility(false);
 
     FFacets SkyDome;
     for (int I=0;I<52;++I)

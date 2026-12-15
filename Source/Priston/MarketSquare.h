@@ -127,7 +127,8 @@ private:
     int32 Swing=1;
     bool bOpening=false;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Bunting;
-    void BuildWeather(MarketArt::FFacets& Waterways, bool bPlay);
+    void BuildWeather(MarketArt::FFacets& Waterways, MarketArt::FFacets& Drifts, bool bPlay);
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Snowbanks;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Jets;
     float Rain=0, Wet=0, Wind=0, JetInterval=0, WeatherTime=0;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UPristonCalendar> Calendar;
