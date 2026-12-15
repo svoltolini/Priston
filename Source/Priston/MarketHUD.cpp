@@ -1,5 +1,6 @@
 #include "MarketPlay.h"
 #include "MarketRoutes.h"
+#include "SunwellCast.h"
 #include "MarketPortal.h"
 #include "MarketSquare.h"
 #include "EngineUtils.h"
@@ -11,6 +12,13 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+
+ATownGuide* AMarketHUD::PersonAt(FVector2D Cursor) const
+{
+    for(const auto& Tag:NameTags)
+        if(Tag.Rect.IsInside(Cursor)) return Tag.Owner.Get();
+    return nullptr;
+}
 
 bool AMarketHUD::OverClose(float X, float Y) const
 {
@@ -48,39 +56,42 @@ void AMarketHUD::DrawHUD()
     };
     const float S = Scale;
     const float Margin = 24*S;
-    DrawRect(Ink,Margin,Margin,211*S,51*S);
-    DrawRect(Gold,Margin,Margin,3*S,51*S);
-    const auto* Calendar=GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar();
-    const float Time=Calendar->Hour;
-    const int Minutes=FMath::FloorToInt(Calendar->Hour*60);
-    const TCHAR* Names[]={TEXT("Spring"),TEXT("Summer"),TEXT("Autumn"),TEXT("Winter")};
-    const FString Date=FString::Printf(TEXT("%s %d   /   %02d:%02d"),Names[int32(Calendar->Season())],
-        Calendar->DayOfSeason(),Minutes/60,Minutes%60);
-    // Match the gilded hands on the belfry, including fractional hours.
-    const FVector2D Pivot(Margin+27*S,Margin+25*S);
-    auto Dial=[&](double Turn,float R)
-    {
-        return Pivot+FVector2D(FMath::Sin(2*UE_DOUBLE_PI*Turn),-FMath::Cos(2*UE_DOUBLE_PI*Turn))*(R*S);
-    };
-    auto Stroke=[&](FVector2D A,FVector2D B,float Size,FLinearColor Color)
-    {
-        DrawLine(A.X,A.Y,B.X,B.Y,Color,S*Size);
-    };
-    for (int K=0;K<48;++K)
-        Stroke(Dial(K/48.,15),Dial((K+1)/48.,15),1.f,Gold);
-    for (int K=0;K<12;++K)
-        Stroke(Dial(K/12.,K%3?13:11),Dial(K/12.,15),1.4f,Gold);
-    Stroke(Pivot,Dial(Time/12.,8),2.2f,Gold);
-    Stroke(Pivot,Dial(Time,11),1.2f,Ivory);
     const FVector Place=Controller->GetPawn() ? Controller->GetPawn()->GetActorLocation() : FVector::ZeroVector;
     const bool bCivic=CivicSquare::Contains(Place);
     const bool bCollege=CivicSquare::OnCampus(Place);
     const int Room=Controller->Hall();
-    const TCHAR* Ward=Room ? MarketPlaces::Name(Room) : bCollege ? TEXT("UNIVERSITY") : bCivic ? TEXT("CIVIC SQUARE") : Place.Y>5850 ? TEXT("LAKE SUNWELL") :
-        Place.Y<-5950 ? TEXT("UPPER RIVER") : Place.X>5950 ? TEXT("LINDEN HILL") :
-        Place.X<-5950 ? TEXT("ORCHARD WARD") : TEXT("SUNWELL MARKET");
-    Label(Ward,Margin+123*S,Margin+7*S,1.01f,Gold);
-    Label(Date,Margin+123*S,Margin+26*S,.92f,Ivory);
+    if(!Controller->InDialogue())
+    {
+        DrawRect(Ink,Margin,Margin,211*S,51*S);
+        DrawRect(Gold,Margin,Margin,3*S,51*S);
+        const auto* Calendar=GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar();
+        const float Time=Calendar->Hour;
+        const int Minutes=FMath::FloorToInt(Calendar->Hour*60);
+        const TCHAR* Names[]={TEXT("Spring"),TEXT("Summer"),TEXT("Autumn"),TEXT("Winter")};
+        const FString Date=FString::Printf(TEXT("%s %d   /   %02d:%02d"),Names[int32(Calendar->Season())],
+            Calendar->DayOfSeason(),Minutes/60,Minutes%60);
+        // Match the gilded hands on the belfry, including fractional hours.
+        const FVector2D Pivot(Margin+27*S,Margin+25*S);
+        auto Dial=[&](double Turn,float R)
+        {
+            return Pivot+FVector2D(FMath::Sin(2*UE_DOUBLE_PI*Turn),-FMath::Cos(2*UE_DOUBLE_PI*Turn))*(R*S);
+        };
+        auto Stroke=[&](FVector2D A,FVector2D B,float Size,FLinearColor Color)
+        {
+            DrawLine(A.X,A.Y,B.X,B.Y,Color,S*Size);
+        };
+        for (int K=0;K<48;++K)
+            Stroke(Dial(K/48.,15),Dial((K+1)/48.,15),1.f,Gold);
+        for (int K=0;K<12;++K)
+            Stroke(Dial(K/12.,K%3?13:11),Dial(K/12.,15),1.4f,Gold);
+        Stroke(Pivot,Dial(Time/12.,8),2.2f,Gold);
+        Stroke(Pivot,Dial(Time,11),1.2f,Ivory);
+        const TCHAR* Ward=Room ? MarketPlaces::Name(Room) : bCollege ? TEXT("UNIVERSITY") : bCivic ? TEXT("CIVIC SQUARE") : Place.Y>5850 ? TEXT("LAKE SUNWELL") :
+            Place.Y<-5950 ? TEXT("UPPER RIVER") : Place.X>5950 ? TEXT("LINDEN HILL") :
+            Place.X<-5950 ? TEXT("ORCHARD WARD") : TEXT("SUNWELL MARKET");
+        Label(Ward,Margin+123*S,Margin+7*S,1.01f,Gold);
+        Label(Date,Margin+123*S,Margin+26*S,.92f,Ivory);
+    }
 
     if (Controller->Route().Num())
     {
@@ -129,21 +140,31 @@ void AMarketHUD::DrawHUD()
             if(!MarketPortal::Near(Place)) Link(Top+(ShowInn?34*S:0),PortalBounds,TEXT("Walk to portal"));
         }
     }
-    NameBounds.Init();
+    NameTags.Reset();
+    ReplayBounds.Init();
     ATownGuide* Guide=Controller->Guide();
     if (!Controller->InDialogue())
     {
-        if (!Room && Guide)
+        if(!Room)
         {
-            const FVector Tag = Project(Guide->GetActorLocation()+FVector(0,0,157));
-            if (Tag.Z>0 && Controller->LineOfSightTo(Guide))
+            for(TActorIterator<ATownGuide> It(GetWorld());It;++It)
             {
-                const float NameWidth = Width(Guide->DisplayName.ToString(),1.2f)+46*S;
-                NameBounds = FBox2D(FVector2D(Tag.X-NameWidth/2,Tag.Y-25*S),FVector2D(Tag.X+NameWidth/2,Tag.Y+8*S));
-                DrawRect(Ink,Tag.X-NameWidth/2,Tag.Y-25*S,NameWidth,29*S);
-                Label(Guide->DisplayName.ToString(),Tag.X,Tag.Y-22*S,1.2f,Ivory);
-                DrawLine(Tag.X-NameWidth/2,Tag.Y+3*S,Tag.X+NameWidth/2,Tag.Y+3*S,Gold,S);
-                Diamond(Tag.X,Tag.Y+7*S,4*S);
+                const FVector At=It->GetActorLocation();
+                if(FVector::DistSquared2D(Place,At)>FMath::Square(2350.)) continue;
+                const FVector Tag=Project(At+FVector(0,0,It->HasOutfit()?124:153));
+                if(Tag.Z<=0 || Tag.Y<40*S || Tag.Y>H-64*S || !Controller->LineOfSightTo(*It)) continue;
+                const FString Name=It->DisplayName.ToString();
+                const float Span=Width(Name,1.05f)+34*S;
+                float X=Tag.X-Span*.5f,Y=Tag.Y-25*S;
+                if(X<0 || X+Span>W || (X<Margin+215*S && Y<Margin+224*S)) continue;
+                if(MarketPortal::Near(Place) && Y<Margin+85*S && FMath::Abs(Tag.X-W*.5)<240*S) continue;
+                FBox2D Rect(FVector2D(X,Y),FVector2D(X+Span,Y+32*S));
+                if(NameTags.ContainsByPredicate([&](const FNameTag& A){return A.Rect.Intersect(Rect);})) continue;
+                NameTags.Add(FNameTag{*It,Rect});
+                DrawRect(Ink,X,Y,Span,27*S);
+                DrawRect(Gold,X,Y+26*S,Span,S);
+                Label(Name,Tag.X,Y+4*S,1.05f,Ivory);
+                Diamond(Tag.X,Y+30*S,4*S);
             }
         }
         if(Controller->MusicNotice()>GetWorld()->GetTimeSeconds())
@@ -172,10 +193,10 @@ void AMarketHUD::DrawHUD()
         return;
     }
 
-    const float PanelWidth = FMath::Min(W-32*S,640*S);
+    const float PanelWidth = FMath::Min(W-32*S,665*S);
     const float X=(W-PanelWidth)/2;
     TArray<FString> Words,Lines;
-    Guide->Greeting.ToString().ParseIntoArrayWS(Words);
+    Controller->Line().ToString().ParseIntoArrayWS(Words);
     FString Line;
     for (const auto& Word:Words)
     {
@@ -188,18 +209,39 @@ void AMarketHUD::DrawHUD()
         else Line=Candidate;
     }
     Lines.Add(Line);
-    const float Height = (121+Lines.Num()*25)*S;
-    const float Y = H-Height-42*S;
-    DrawRect(Ink,X,Y,PanelWidth,Height);
-    DrawRect(Gold,X,Y,PanelWidth,2*S);
-    Diamond(X+30*S,Y+32*S,8*S);
-    DrawText(Guide->DisplayName.ToString(),Gold,X+49*S,Y+16*S,Font,1.65f*S);
-    for (int I=0; I<Lines.Num(); ++I)
-        DrawText(Lines[I],Ivory,X+30*S,Y+(59+25*I)*S,Font,1.18f*S);
-    CloseMax=FVector2D(X+PanelWidth-22*S,Y+Height-14*S);
-    CloseMin=CloseMax-FVector2D(115*S,35*S);
-    float MX=-1, MY=-1;
+    const float Height=(119+Lines.Num()*25)*S;
+    const float Y=H-Height-36*S;
+    const FLinearColor Edge(.26f,.154f,.064f), Walnut(.019f,.011f,.009f,.965f);
+    DrawRect(FLinearColor(0,0,0,.46f),X-5*S,Y-5*S,PanelWidth+10*S,Height+10*S);
+    DrawRect(Edge,X,Y,PanelWidth,Height);
+    DrawRect(Walnut,X+2*S,Y+2*S,PanelWidth-4*S,Height-4*S);
+    DrawRect(Gold,X+18*S,Y,PanelWidth-36*S,1.5f*S);
+    for(float End:{X,X+PanelWidth})
+        for(float Top:{Y,Y+Height}) Diamond(End,Top,5*S);
+    const float Middle=X+PanelWidth*.5f;
+    const FString Name=Guide->DisplayName.ToString();
+    const FString Trade=SunwellCast::All()[Guide->ResidentIndex].Trade.ToString();
+    const float Span=Width(Name,1.48f)+Width(Trade,1.f)+42*S;
+    const float Left=Middle-Span*.5f;
+    DrawText(Name,Gold,Left,Y+14*S,Font,1.48f*S);
+    Diamond(Left+Width(Name,1.48f)+21*S,Y+28*S,4*S);
+    DrawText(Trade,Ivory,Left+Width(Name,1.48f)+42*S,Y+20*S,Font,S);
+    for(int I=0;I<Lines.Num();++I)
+        Label(Lines[I],Middle,Y+(55+25*I)*S,1.18f,Ivory);
+    float MX=-1,MY=-1;
     Controller->GetMousePosition(MX,MY);
-    DrawRect(OverClose(MX,MY)?Gold:Teal,CloseMin.X,CloseMin.Y,115*S,35*S);
-    Label(TEXT("Close"),CloseMin.X+57*S,CloseMin.Y+7*S,1.1f,OverClose(MX,MY)?Ink:Ivory);
+    auto Button=[&](float Start,const TCHAR* Caption)
+    {
+        const float Top=Y+Height-49*S;
+        FBox2D Box(FVector2D(Start,Top),FVector2D(Start+128*S,Top+34*S));
+        const bool Over=Box.IsInside(FVector2D(MX,MY));
+        DrawRect(Over?Gold:Edge,Start,Top,128*S,34*S);
+        DrawRect(Over?Edge:Ink,Start+S,Top+S,126*S,32*S);
+        Label(Caption,Start+64*S,Top+7*S,1.03f,Over?Ivory:Gold);
+        return Box;
+    };
+    ReplayBounds=Button(Middle-134*S,TEXT("Hear again"));
+    const FBox2D Close=Button(Middle+6*S,TEXT("Farewell"));
+    CloseMin=Close.Min;
+    CloseMax=Close.Max;
 }

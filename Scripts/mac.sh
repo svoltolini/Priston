@@ -104,6 +104,12 @@ check_content() {
         echo "Generating Sunwell Market from the project source..."
         generate_market
     fi
+    if [[ -d Content/Speech/en_GB ]] || git ls-files --error-unmatch -- Content/Speech >/dev/null 2>&1; then
+        local who
+        for who in Mira Rowan Oswin Aldren Tobin; do
+            files+=("Content/Speech/en_GB/VO_${who}_Day.uasset" "Content/Speech/en_GB/VO_${who}_Night.uasset")
+        done
+    fi
     for file in "${files[@]}"; do
         if [[ ! -s "$file" ]] || head -c 64 "$file" | grep -aq '^version https://git-lfs'; then
             echo "Missing asset or Git LFS pointer at $file. Restore the file or run git lfs pull." >&2
@@ -128,6 +134,12 @@ case "${1:-}" in
   generate) generate_market ;;
   model) model_landmarks ;;
   lighting) generate_market -MarketMaterialOnly ;;
+  voices)
+    mkdir -p Saved/Logs
+    report="$PWD/Saved/Logs/ImportVoices.log"
+    "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/import_voices.py" \
+      -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput >"$report" 2>&1
+    grep PRISTON_VOICES_SAVED "$report" ;;
   portal) build_editor; generate_market -MarketPortal; check_content ;;
   cobbles) generate_market -MarketCobblesOnly ;;
   seasons) build_editor; generate_market -MarketSeasons -RefreshWeather; check_content ;;
@@ -136,8 +148,14 @@ case "${1:-}" in
   package)
     if [[ ! -f Content/Maps/MarketSquare.umap ]]; then "$PWD/Scripts/mac.sh" build; fi
     check_content
+    # Load only the chosen outfits and their dependencies on licensed machines.
+    # A public checkout stays playable with the original procedural figures.
+    options=(-iostore)
+    if [[ -d Content/Fantacy_NPC && "${PRISTON_BASE_CAST:-0}" != 1 ]]; then
+      options+=("-AdditionalCookerOptions=-Package=$(paste -sd+ Scripts/sunwell_cast.txt)")
+    fi
     "$BATCH/RunUAT.sh" BuildCookRun -project="$PROJECT" -nop4 -platform=Mac -gamearchitecture=arm64 \
-      -clientconfig=Development -build -cook -stage -pak -iostore -unattended -utf8output
+      -clientconfig=Development -build -cook -stage -pak -unattended -utf8output "${options[@]}"
     copy_bundle ;;
   export) copy_bundle ;;
   tour|screenshots)
@@ -149,5 +167,5 @@ case "${1:-}" in
     "$APP/Contents/MacOS/Priston" -windowed -ResX=2560 -ResY=1440 -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep 'PristonTour PASS 2560x1440' "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|model|lighting|portal|cobbles|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|lighting|portal|voices|cobbles|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

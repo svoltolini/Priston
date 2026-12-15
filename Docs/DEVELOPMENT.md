@@ -16,12 +16,12 @@ If the compiler is missing, use `xcodebuild -downloadComponent MetalToolchain`. 
 
 1. Run `./Scripts/mac.sh build` with the editor closed, then `./Scripts/mac.sh editor`.
 2. Open MarketSquare. The editor script starts the local MCP listener. Verify the connection with a read-only current-level query. The expected response is `/Game/Maps/MarketSquare`.
-3. Use BP_Mira for the name, greeting, clothing colors and interaction radius. BP_Traveler controls the player palette. BP_Sunwell holds the town seed, wood and water colors, and ambient volume. Start a fresh play session after editing these defaults.
+3. Use BP_Mira for the original guide look and interaction radius. Edit spoken greetings in SunwellCast.cpp. BP_Traveler controls the player palette. BP_Sunwell holds the town seed, wood and water colors, and ambient volume. Start a fresh play session after editing these defaults.
 4. Save, check the changed files and commit the source and affected assets together. Avoid concurrent edits to a Blueprint or map.
 
 MarketSquare.cpp assembles the town, lighting groups and collision. MarketStreets.cpp lays out the blocks and street furniture. MarketArchitecture.cpp places the Blender houses, fits the illuminated panes and trade signs, and builds the walls and towers. MarketQuays.cpp builds the canal, walkable bridges and pottery interior. The pottery roof is attached to the shop sign. Both hide when the local player approaches the doorway and return when the player leaves. Each building has a separate mesh for visibility culling. Facets.h projects centimetre-scale coordinates onto weathered surfaces. TownFigure.cpp animates the temporary cast. MarketPlay.cpp handles local Enhanced Input, navigation and interaction requests. MarketHUD.cpp draws the prompts and dialogue. The guide's range check belongs to the character. A future networked version will need server validation, replication and client testing.
 
-The level, ten static meshes, ten materials, four textures and four Blueprints use Git LFS when versioned. A clean source-only checkout generates them automatically on the first build. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
+The level, ten static meshes, ten materials, four textures, ten voice clips and four Blueprints use Git LFS when versioned. A source-only checkout generates the town on first build. Voice clips are separate and can be regenerated as described below. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
 
 ### Blender buildings and vegetation
 
@@ -103,9 +103,21 @@ Use `./Scripts/mac.sh refine` with the editor closed to upgrade an existing 0.1.
 
 ### Starwater and the city theme
 
-With the editor closed, use `./Scripts/mac.sh portal` to regenerate only M_Starwater and its BP_Sunwell reference in an existing 0.1.11 town. The normal build uses the tracked assets. The seal is a two-sided disc with local UVs ranging from −1 to 1. Its custom material rotates the coordinates of T_Current and draws the compass, stars and water. Both the tagged collision and the HUD route use the approach point in `MarketPortal.h`. The HUD route frames the seal within 22 m of the approach point. Manual orbit cancels this adjustment. The seal has no destination or level-loading code.
+With the editor closed, use `./Scripts/mac.sh portal` to regenerate only M_Starwater and its BP_Sunwell reference in an existing 0.1.11 town. The normal build uses the tracked assets. The seal is a two-sided disc with local UVs ranging from −1 to 1. Its custom material rotates the coordinates of T_Current and draws the compass, stars and water. All portals belong in the ground. Use the existing walkable floor and compare the clicked point with the circle in `MarketPortal.h`. Both the HUD and direct clicks target the centre. Do not add a vertical collision volume or automatic travel. The HUD route eases the camera towards the compass. A manual orbit cancels the adjustment.
 
 The original D Dorian melody in `SunwellMusic.cpp` uses six pulses per bar and a quieter night arrangement. The score and its four delay lines advance in audio samples. Their random timing is separate from the weather. BP_Sunwell’s Music Volume defaults to 0.48 before the shared Ambience Volume gain. M mutes only the music bus for this visit. The hourly church bell has a separate bus. Its two strikes lower the target music gain to 37% for five seconds.
+
+## Speaking residents
+
+`SunwellCast.cpp` defines the cast and uses stable Unreal text keys for the role and each day or night line. Slot zero belongs to the existing map guide. Other actors spawn on entry. Keep the actor clear of navmesh bottlenecks. `ATownGuide` owns the range check and plays the matching idle on a compatible skeleton. The controller chooses a line when the player arrives, holds it through replays, uses a short camera blend and stops speech on exit. The original view remains available if all three camera angles are blocked. Character lighting uses channel 1.
+
+For a licensed local build, add Modular Fantasy NPC to the project through Fab. Keep its original directory `Content/Fantacy_NPC` local. `Scripts/sunwell_cast.txt` lists the map, the shared idle animation and four full-body presets. The helper passes those roots to the cooker only when the vendor folder exists. Keep preset numbers in sync with the cast. Test the portable fallback with `PRISTON_BASE_CAST=1 ./Scripts/mac.sh package`. Repackage normally afterwards to restore the detailed models. The editor can see any locally installed outfits independently of the last package.
+
+### British speech
+
+The game plays ten imported SoundWaves under `/Game/Speech/en_GB`. No speech service is required at runtime. A missing clip leaves the subtitle available. British English is the first and only implemented language. For another locale, keep the `Sunwell` text namespace and stable keys, supply a translation catalogue and select a matching audio folder with British English fallback. Test long subtitles and button labels before enabling the locale.
+
+The generated clips are in Git LFS. To regenerate them on a development machine, use Python 3.12 in a separate environment with `kokoro-onnx==0.6.1` and `soundfile==0.14.0`. Place `kokoro-v1.0.onnx` and `voices-v1.0.bin` from [the model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) in an untracked directory. Run `python Scripts/make_voices.py /path/to/model-directory` and audition the WAVs in `Saved/Voice/en_GB`. With the editor closed and the current editor target built, run `./Scripts/mac.sh voices` to import them. This replaces matching clips. Keep the existing UAssets until the new readings have passed review.
 
 ## Verify a change
 
@@ -132,6 +144,8 @@ git lfs fsck
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -RoomWalk -MarketSnow
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -LakeWalk -FishWatch
 ./Scripts/mac.sh tour -RenderOffScreen -DeterministicAudio -SoundCheck
+./Scripts/mac.sh screenshots -RenderOffScreen -DeterministicAudio -ResidentsWalk -MarketHour=11
+./Scripts/mac.sh screenshots -RenderOffScreen -DeterministicAudio -ResidentsWalk -MarketHour=21
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PortalWalk -MarketHour=11
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PortalWalk -MarketHour=22
 ```
@@ -148,7 +162,7 @@ The tour sums horizontal triangle areas across Recast polygons connected to the 
 
 The package command stages a Development build, verifies the Apple Silicon slice, signature and game archives, and copies the signed bundle to Builds/Mac. The export command repeats the copy using the latest successful stage.
 
-The tour requests a 2560 × 1440 window and VSync off. After at least four seconds of warmup and completion of runtime navigation, it supplies input events with a test cursor, checks a detour around the fountain, turns and zooms the camera, tests W and D while stationary, tilts and turns with A and S during a second route, approaches Mira and clicks Close. Look for `PristonTour PASS` in Saved/Logs/tour.log. Compare the mean and 95th percentile frame times with the 16.67 ms budget for 60 FPS. Run `./Scripts/mac.sh screenshots` separately for visual review. Screenshot readback can distort timing.
+The tour requests a 2560 × 1440 window and VSync off. After at least four seconds of warmup and completion of runtime navigation, it supplies input events with a test cursor, checks a detour around the fountain, turns and zooms the camera, tests W and D while stationary, tilts and turns with A and S during a second route, approaches Mira and clicks Farewell. Look for `PristonTour PASS` in Saved/Logs/tour.log. Compare the mean and 95th percentile frame times with the 16.67 ms budget for 60 FPS. Run `./Scripts/mac.sh screenshots` separately for visual review. Screenshot readback can distort timing.
 
 For a manual check, double-click the app with the editor closed, walk along building walls, rotate near a stall, try Shift and test the trackpad. Click the guide's label, orbit while approaching and close dialogue with Escape. Walk inside the shop, step back into the square and check that the roof returns. No account or server is required.
 
@@ -162,7 +176,9 @@ Use `-DetailViews` to inspect the inn, fishing boat, reeds, grass, balconies, la
 
 `-SoundCheck` validates source direction, seasonal gains, waveform peaks and RMS levels. It writes `SunwellMix.pcm` under the packaged app’s Saved directory. This is 64 seconds of signed 16-bit little-endian stereo at 24 kHz before the master volume. The eight-second sections are the fountain, river, lake with a splash, summer lake at night, winter lake at night, tavern, portal and market with the music off. Use `-DeterministicAudio` to exercise Unreal’s offline audio device and check that the procedural stream is consumed. With `-NoSound` only the generator is checked.
 
-Use `-PortalWalk` alone or with `-SoundCheck`. It tests the HUD route, M key in both directions, landing distance, click target and blocked passage. Screenshot mode also captures the approach and two views of the animated seal.
+Use `-PortalWalk` alone or with `-SoundCheck`. It tests the HUD route, M key in both directions, landing distance, floor click and clear passage across the seal. Screenshot mode also captures the approach and two views of the animated seal.
+
+`-ResidentsWalk` begins after the normal Mira interaction. Each additional visit starts several metres from a resident, then uses a real mouse click on a label or an actor to walk into range, play and replay a reading and leave with Escape. It checks that residents turn back after the visitor leaves. Pass `-RequireWardrobe` for the four local outfits or `-BaseCast` for the portable figures. Run this separately from other walking routes.
 
 ### Market performance
 
@@ -198,6 +214,8 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.11 | 22:00 snow | 15.19 ms | 18.54 ms | 65.8 |
 | 0.1.12 | 15:00 clear, sound disabled | 8.34 ms | 8.97 ms | 120.0 |
 | 0.1.12 | 22:00 clear, offline mixer | 8.72 ms | 9.23 ms | 114.7 |
+| 0.1.13 | 15:00 clear, sound disabled | 8.33 ms | 9.02 ms | 120.0 |
+| 0.1.13 | 22:00 clear, offline mixer | 8.72 ms | 9.12 ms | 114.7 |
 
 All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
 
@@ -254,3 +272,11 @@ The generator rendered six eight-second scenes. Both channels carried signal in 
 The signed arm64 package completed three portal walks at 2560 × 1440 in daylight, at night and during snowfall. Each walk reached the landing from the HUD, toggled the theme off and back on, checked the camera heading and collision, then walked away and clicked the seal to return. The approach and two close views showed the moving surface in each lighting condition.
 
 The eight stereo scenes peaked at 12,098 out of 32,768 during the lake splash. In the isolated check, music measured 836.8 RMS before the chime, 269.2 while ducked and 0.0 after the mute fade. The bell alone measured 418.5 with music off. These are 16-bit sample levels before master gain. Both timing walks used offscreen Metal rendering. The offline mixer runs independently of wall time, so these measurements exclude desktop presentation and speaker playback.
+
+### Resident checks in 0.1.13
+
+The packaged 2560 × 1440 tours visited Mira and four other residents. The local outfits passed the day and night tours with the offline audio mixer. A separate package built with PRISTON_BASE_CAST=1 used the procedural models and passed the conversation route. All visits to the four new residents checked the selected line, voice playback, replay, dismissal and return to the street camera. After the visitor left, the four residents faced their work again. The ten original recordings run for 4.29–5.53 seconds apiece.
+
+The ground portal route reached the centre, walked out of range and clicked back onto the seal in daylight, at night and during snowfall. Both timing samples used the detailed outfits with offscreen rendering and no screenshot capture. They measure the ordinary market route. The extended conversations and actual playback through a speaker are outside that sample.
+
+The normal lake route still reaches the pier in 20.7 seconds and returns to the market in 22.0 seconds with Tobin beside the rail. The live editor also reported `/Game/Maps/MarketSquare` after the build.

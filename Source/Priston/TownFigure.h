@@ -41,6 +41,7 @@ class PRISTON_API ATraveler : public ATownFigure
     GENERATED_BODY()
 public:
     ATraveler();
+    virtual void Tick(float DeltaSeconds) override;
     void Orbit(float DeltaYaw, float DeltaPitch);
     void Zoom(float Steps);
     void SetHallView(bool Inside);
@@ -62,6 +63,10 @@ class PRISTON_API ATownGuide : public ATownFigure
     GENERATED_BODY()
 public:
     ATownGuide();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    int32 ResidentIndex=0;
+    bool HasOutfit() const;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conversation")
     FText DisplayName;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conversation", meta=(MultiLine=true))
@@ -69,4 +74,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Conversation", meta=(ClampMin="110",ClampMax="300"))
     float TalkRadius = 185;
     bool CanTalkTo(const APawn* Visitor) const;
+private:
+    double HomeYaw=0;
 };

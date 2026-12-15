@@ -1,5 +1,8 @@
 #include "MarketPlay.h"
 #include "SunwellSound.h"
+#include "SunwellCast.h"
+#include "Sound/SoundWave.h"
+#include "Components/AudioComponent.h"
 #include "MarketSquare.h"
 #include "MarketPlaces.h"
 #include "PristonClimate.h"
@@ -221,6 +224,8 @@ void AMarketController::AdvanceTour(float Dt)
         TestCursor=Screen;
         Key(EKeys::LeftMouseButton,IE_Pressed);
     };
+    const bool CheckPlayback=GetWorld()->AllowAudioPlayback() &&
+        !FParse::Param(FCommandLine::Get(),TEXT("NoSound"));
     if (Elapsed>(Stage==16 || Stage==18 || Stage==25 || Stage==29 ? 80 : 20)) { Fail(TEXT("timeout")); return; }
     if (LightingStage != INDEX_NONE)
     {
@@ -790,6 +795,12 @@ void AMarketController::AdvanceTour(float Dt)
                 Next();
                 break;
             }
+            if(FParse::Param(FCommandLine::Get(),TEXT("ResidentsWalk")))
+            {
+                Stage=37;
+                Elapsed=0;
+                break;
+            }
             if(FParse::Param(FCommandLine::Get(),TEXT("PortalWalk")))
             {
                 if(Elapsed<.4f) break;
@@ -945,6 +956,115 @@ void AMarketController::AdvanceTour(float Dt)
             Key(EKeys::LeftMouseButton,IE_Pressed);
             Next();
             break;
+        case 37:
+        {
+            // Stage each encounter on the public approach, then use real
+            // clicks to travel the last few metres, talk, replay and leave.
+            if(Elapsed<.45f) break;
+            auto People=SunwellCast::All();
+            if(Visiting>=People.Num())
+            {
+                Player->SetActorLocation(MarketRoutes::Market+FVector(0,0,94),false,nullptr,ETeleportType::TeleportPhysics);
+                Stage=43;
+                Elapsed=0;
+                break;
+            }
+            const auto& Person=People[Visiting];
+            FVector Start=Person.Feet+FVector(535,0,0).RotateAngleAxis(Person.Yaw,FVector::UpVector);
+            if(Visiting==4) Start=FVector(830,7240,0);
+            const double Yaw=(Person.Feet-Start).Rotation().Yaw;
+            Player->SetActorLocation(Start+FVector(0,0,94),false,nullptr,ETeleportType::TeleportPhysics);
+            Player->Orbit(Yaw-Player->Heading(),-42-Player->Tilt());
+            Player->Zoom((Player->Distance()-1230)/95.f);
+            Next();
+            break;
+        }
+        case 38:
+        {
+            if(Elapsed<1.2f) break;
+            ATownGuide* Person=nullptr;
+            for(TActorIterator<ATownGuide> It(GetWorld());It;++It)
+                if(It->ResidentIndex==Visiting) Person=*It;
+            if(!Person) { Fail(TEXT("missing town resident")); return; }
+            const auto& Who=SunwellCast::All()[Visiting];
+            if(FParse::Param(FCommandLine::Get(),TEXT("RequireWardrobe")) && !Person->HasOutfit())
+                { Fail(TEXT("local outfit or idle missing")); return; }
+            if(FParse::Param(FCommandLine::Get(),TEXT("BaseCast")) && Person->HasOutfit())
+                { Fail(TEXT("unexpected local outfit in base package")); return; }
+            if(bCapture) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%sStreet.png"),Who.Id),true,false);
+            if(Visiting%2)
+            {
+                FVector2D Pixel;
+                const double Top=Person->HasOutfit()?124.:153.;
+                const auto* UI=CastChecked<AMarketHUD>(GetHUD());
+                if(!ProjectWorldLocationToScreen(Person->GetActorLocation()+FVector(0,0,Top),Pixel) ||
+                    UI->PersonAt(Pixel)!=Person) { Fail(TEXT("resident name tag")); return; }
+                TestCursor=Pixel;
+                Key(EKeys::LeftMouseButton,IE_Pressed);
+            }
+            else ClickWorld(Person->GetActorLocation());
+            Next();
+            break;
+        }
+        case 39:
+        {
+            if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if(!InDialogue())
+            {
+                if(Elapsed>4) { Fail(TEXT("resident approach")); return; }
+                break;
+            }
+            const auto& Who=SunwellCast::All()[Visiting];
+            if(Guide()->ResidentIndex!=Visiting || !Guide()->CanTalkTo(Player) ||
+               !Line().EqualTo(bNightLine ? Who.Night:Who.Day) || !SunwellCast::Voice(Who,bNightLine))
+                { Fail(TEXT("resident line or voice")); return; }
+            if(CheckPlayback && !IsValid(Speech))
+                { Fail(TEXT("resident voice playback")); return; }
+            Next();
+            break;
+        }
+        case 40:
+        {
+            if(Elapsed<.84f) break;
+            const auto& Who=SunwellCast::All()[Visiting];
+            if(bCapture) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Market%s.png"),Who.Id),true,false);
+            TestCursor=CastChecked<AMarketHUD>(GetHUD())->ReplayCenter();
+            Key(EKeys::LeftMouseButton,IE_Pressed);
+            Next();
+            break;
+        }
+        case 41:
+            if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if(Elapsed<.35f) break;
+            if(!InDialogue() || (CheckPlayback && !ReadingAloud()))
+                { Fail(TEXT("resident replay")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour resident=%s outfit=%d night=%d replay passed"),
+                SunwellCast::All()[Visiting].Id,Guide()->HasOutfit(),bNightLine);
+            Key(EKeys::Escape,IE_Pressed);
+            Next();
+            break;
+        case 42:
+            if(IsInputKeyDown(EKeys::Escape)) Key(EKeys::Escape,IE_Released);
+            if(Elapsed<.4f) break;
+            if(InDialogue() || Speech || GetViewTarget()!=Player)
+                { Fail(TEXT("conversation cleanup")); return; }
+            ++Visiting;
+            Stage=37;
+            Elapsed=0;
+            break;
+        case 43:
+            if(Elapsed<2.6f) break;
+            for(TActorIterator<ATownGuide> It(GetWorld());It;++It)
+            {
+                if(!It->ResidentIndex) continue;
+                const auto& Who=SunwellCast::All()[It->ResidentIndex];
+                if(FMath::Abs(FRotator::NormalizeAxis(It->GetActorRotation().Yaw-Who.Yaw))>1)
+                    { Fail(TEXT("resident did not turn back")); return; }
+            }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour residents turned back to their posts"));
+            Stage=15;
+            Elapsed=0;
+            break;
         case 30:
         {
             if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
@@ -974,8 +1094,8 @@ void AMarketController::AdvanceTour(float Dt)
         case 32:
         {
             if(Elapsed<.55f) break;
-            const FVector Eye=MarketPortal::Local(-1245,-218,395);
-            const FVector Focus=MarketPortal::Local(0,0,280);
+            const FVector Eye=MarketPortal::Local(-517,-200,721);
+            const FVector Focus=MarketPortal::Local(0,0,3);
             auto* Camera=GetWorld()->SpawnActor<ACameraActor>(Eye,(Focus-Eye).Rotation());
             Camera->GetCameraComponent()->SetFieldOfView(61);
             GetHUD()->bShowHUD=false;
@@ -992,12 +1112,12 @@ void AMarketController::AdvanceTour(float Dt)
         {
             if(Elapsed<1.6f) break;
             if(bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketStarwaterLater.png"),true,false);
-            FHitResult Seal;
-            const FVector A=MarketPortal::Local(-455,0,265),B=MarketPortal::Local(235,0,265);
-            if(!GetWorld()->LineTraceSingleByChannel(Seal,A,B,ECC_Visibility) ||
-               !Seal.GetComponent() || !Seal.GetComponent()->ComponentHasTag(MarketPortal::Tag) ||
-               !GetWorld()->LineTraceTestByChannel(A,B,ECC_Pawn))
-                { Fail(TEXT("sealed portal collision or tag")); return; }
+            FHitResult Floor;
+            const FVector A=MarketPortal::Local(-325,0,92),B=MarketPortal::Local(325,0,92);
+            if(!GetWorld()->LineTraceSingleByChannel(Floor,Here,Here-FVector(0,0,162),ECC_Visibility) ||
+               !MarketPortal::OnSeal(Floor.ImpactPoint) ||
+               GetWorld()->LineTraceTestByChannel(A,B,ECC_Pawn,FCollisionQueryParams(NAME_None,false,Player)))
+                { Fail(TEXT("portal floor or passage")); return; }
             GoTo(MarketPortal::Local(-712,0,0),false);
             Next();
             break;
@@ -1005,7 +1125,7 @@ void AMarketController::AdvanceTour(float Dt)
         case 35:
             if(Elapsed<1.2f || !Path.IsEmpty()) break;
             if(MarketPortal::Near(Here)) { Fail(TEXT("leave portal")); return; }
-            ClickWorld(MarketPortal::Local(0,0,276));
+            ClickWorld(MarketPortal::Local(32,-33,0));
             Next();
             break;
         case 36:
@@ -1013,7 +1133,7 @@ void AMarketController::AdvanceTour(float Dt)
             if(Elapsed<1.1f || !Path.IsEmpty()) break;
             if(Room || FVector::Dist2D(Here,MarketPortal::Landing())>58)
                 { Fail(TEXT("click on portal")); return; }
-            UE_LOG(LogTemp,Display,TEXT("PristonTour sealed portal click returned to landing"));
+            UE_LOG(LogTemp,Display,TEXT("PristonTour floor portal click returned to centre"));
             GetHUD()->bShowHUD=true;
             SetViewTarget(Player);
             Stage=15;

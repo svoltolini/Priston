@@ -1,5 +1,6 @@
 #include "MarketSquare.h"
 #include "MarketBuilder.h"
+#include "SunwellCast.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/BoxComponent.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -222,6 +223,7 @@ void AMarketSquare::BeginPlay()
     CaptureDaylight();
     Assemble(true);
     StartLighting();
+    SunwellCast::Populate(GetWorld(),Paint);
     StartAmbience();
 }
 

@@ -1,4 +1,5 @@
 #include "MarketSquare.h"
+#include "MarketPlay.h"
 #include "PristonClimate.h"
 #include "SunwellSound.h"
 #include "TownFigure.h"
@@ -53,6 +54,16 @@ void AMarketSquare::MixAmbience()
     FSunwellMix Mix=FSunwellMix::At(GetActorTransform().InverseTransformPosition(Place),
         Player ? Player->Heading():0,*Calendar,RainVolume,TwilightLights.Fire,ActiveRoom,InsidePottery(Place));
     Mix.SetMusicLevel(bMusicEnabled ? MusicVolume : 0.f);
+    if(const auto* Local=Cast<AMarketController>(PC); Local && Local->ReadingAloud())
+    {
+        // Duck the scene under the voice with the same sample-clock fades.
+        for(int I=0;I<FSunwellMix::Count;++I)
+        {
+            const float Gain=I==FSunwellMix::Bell?.8f:I==FSunwellMix::Music?.48f:.58f;
+            Mix.Left[I]*=Gain;
+            Mix.Right[I]*=Gain;
+        }
+    }
     const int Frames=Block*FMath::DivideAndRoundUp(Missing,4*Block);
     Samples.SetNumUninitialized(2*Frames,EAllowShrinking::No);
     Soundscape->Render(Mix,Samples.GetData(),Frames);

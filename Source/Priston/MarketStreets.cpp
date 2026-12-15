@@ -380,27 +380,86 @@ void FMarketBuilder::Stall(V P, double Yaw, C Canvas, int Ware)
     for(int K=-1;K<=1;++K)
     {
         const V B(-68,K*118,101);
-        Town.Plank(B,V(88,106,15),Bronze);
+        // Scuffed trays with separate staves, pegged corners and raised lips.
+        Town.Plank(B,V(88,106,8),Bronze);
+        for(int S : {-1,1})
+        {
+            Town.Plank(B+V(43*S,0,7),V(4,108,13),Oak);
+            Town.Plank(B+V(0,51*S,7),V(90,4,13),Oak);
+            for(int J : {-1,1}) Town.Gem(B+V(-45,S*44,8+J*3),V(1.6),Brass,5);
+        }
         if(Ware%3==0)
         {
-            for(int I=-2; I<=2; ++I)
-                Town.Gem(B+V(I*14,0,20),V(10,42,12),I%2?Light:Sand,7);
+            for(int I=-2;I<=2;++I)
+            {
+                const V Loaf=B+V(I*15,0,13);
+                Town.Gem(Loaf,V(9,39,10),I%2?Dye(0xb4692d):Dye(0xcf853a),9);
+                for(int J=-2;J<=2;++J)
+                    Town.Beam(Loaf+V(-4,J*11-2,8),Loaf+V(4,J*11+2,8),1.9,Linen);
+            }
         }
         else if(Ware%3==1)
         {
+            FRandomStream Orchard(283+K);
             for(int I=-2;I<=2;++I)
                 for(int J=-2;J<=2;++J)
-                    Town.Gem(B+V(I*15,J*18,17+(4-FMath::Abs(I)-FMath::Abs(J))*3),
-                        V(10),K==0 ? Gold : K>0 ? Poppy : Leaf,5);
+                {
+                    V Q=B+V(I*15,J*18,11+(4-FMath::Abs(I)-FMath::Abs(J))*1.6);
+                    const C Fruit=(K==0?Dye(0xd7a445):K>0?Poppy:Dye(0x8c983e))*Orchard.FRandRange(.71,1.18);
+                    Town.Gem(Q,V(8,9,8),Fruit,7);
+                    if(K<=0) Town.Gem(Q+V(0,0,6),V(5,5,6),Fruit,7);
+                    Town.Beam(Q+V(0,0,7),Q+V(1,-2,15),1.3,Oak);
+                    if(Orchard.FRand()<.39) Town.Gem(Q+V(1,-5,12),V(2,5,1),Leaf,5);
+                }
         }
         else for (int I : {-1,1})
         {
-            V Q=B+V(0,25*I,7);
-            C Clay=K==0 ? Jade : Dye(0xbb6e43);
-            Town.Ring(Q,12,22,22,9,Clay);
-            Town.Ring(Q+V(0,0,22),22,9,14,9,Clay);
-            Town.Ring(Q+V(0,0,36),9,11,12,9,Clay);
-            Town.Ring(Q+V(0,0,48),13,13,3,9,Gold);
+            V Q=B+V(0,24*I,4);
+            const double R=I>0 ? 1.0:.77;
+            auto Turn=[&](int Z,int From,int To,int Height,C Colour)
+            {
+                Town.Ring(Q+V(0,0,Z*R),From*R,To*R,Height*R,16,Colour);
+            };
+            const C Clay=K==0 ? Jade : K>0?Dye(0x9d4d2b):Dye(0xdbb57b);
+            Turn(0,13,19,12,Clay);
+            Turn(12,19,19,11,Clay);
+            Turn(23,19,8,12,Clay);
+            Turn(35,8,9,9,Clay);
+            Turn(44,11,11,3,Clay);
+            Turn(47,8,8,1,Dark);
+            for(int Z : {13,16,21}) Turn(Z,20,20,1,Linen);
+            // Thumbed strap handle on each jug.
+            V Prev=Q+V(-8,0,39)*R;
+            for(int J=1;J<=9;++J)
+            {
+                const double A=J*UE_DOUBLE_PI/18.;
+                const V Tip=Q+V(-8-8*J/9.-17*FMath::Sin(A),0,30+10*FMath::Cos(A))*R;
+                Town.Beam(Prev,Tip,3.8*R,Clay);
+                Prev=Tip;
+            }
+        }
+    }
+    if(Ware==1)
+    {
+        // An equal-arm balance suspended from the front beam. The pan
+        // loaded with fruit hangs slightly lower than the brass weights.
+        const V Pivot(-132,110,173);
+        Town.Beam(Pivot,Pivot+V(7,0,45),2.3,Iron);
+        Town.Gem(Pivot,V(4),Gold,8);
+        for(int Side : {-1,1})
+        {
+            const V End=Pivot+V(0,Side*37,Side*3);
+            Town.Beam(Pivot,End,2.5,Brass);
+            V Pan=End-V(0,0,40);
+            Town.Ring(Pan,9,18,6,14,Brass);
+            Town.Ring(Pan+V(0,0,6),18,18,1,14,Gold);
+            for(int J=0;J<3;++J)
+            {
+                const V Arm=V(1,0,0).RotateAngleAxis(120*J,V::UpVector);
+                Town.Beam(End,Pan+Arm*17+V(0,0,6),.88,Iron);
+                if(Side<0) Town.Gem(Pan+Arm*6+V(0,0,12),V(6,6,6),Poppy,7);
+                else Town.Ring(Pan+Arm*6+V(0,0,7),4,3,6+J*2,8,Brass);
+            }
         }
     }
     Flush();

@@ -1,5 +1,11 @@
 #include "TownFigure.h"
 #include "Facets.h"
+#include "SunwellCast.h"
+#include "MarketPortal.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
+#include "Misc/PackageName.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -24,11 +30,13 @@ ATownFigure::ATownFigure()
     Torso = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Outfit"));
     Torso->SetupAttachment(GetRootComponent());
     Torso->SetCanEverAffectNavigation(false);
+    Torso->SetLightingChannels(true,true,false);
     for (const TCHAR* Name : {TEXT("LeftBoot"),TEXT("RightBoot"),TEXT("LeftSleeve"),TEXT("RightSleeve")})
     {
         auto* Part = CreateDefaultSubobject<UProceduralMeshComponent>(Name);
         Part->SetupAttachment(GetRootComponent());
         Part->SetCanEverAffectNavigation(false);
+        Part->SetLightingChannels(true,true,false);
         Limbs.Add(Part);
     }
 }
@@ -36,6 +44,7 @@ ATownFigure::ATownFigure()
 void ATownFigure::BeginPlay()
 {
     Super::BeginPlay();
+    if(GetMesh()->GetSkeletalMeshAsset()) return;
     const C Skin = Dye(0xefab78), Boot = Dye(0x552f2a), Gold = Dye(0xffbd4e);
     const C Cream = Dye(0xffe3ae), Ink = Dye(0x241d29);
     FFacets Body;
@@ -105,6 +114,7 @@ void ATownFigure::BeginPlay()
 void ATownFigure::Tick(float Dt)
 {
     Super::Tick(Dt);
+    if(GetMesh()->GetSkeletalMeshAsset()) return;
     const float Speed = GetVelocity().Size2D();
     Stride = FMath::FInterpTo(Stride, FMath::Min(Speed / 375.f,1.f), Dt,14.f);
     Phase += Dt * (5 + 0.022f * Speed);
@@ -135,6 +145,17 @@ ATraveler::ATraveler()
     View->FieldOfView = 85;
     // Look a little ahead so the approaching streets stay in frame.
     View->SetRelativeRotation(FRotator(18.5,0,0));
+}
+
+void ATraveler::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    if(bIndoors) return;
+    // Look down towards the traveller while crossing the waystone so the
+    // whole compass fits on screen even at the default orbit distance.
+    const double Weight=FMath::SmoothStep(325.,960.,FVector::Dist2D(GetActorLocation(),MarketPortal::Base));
+    const float Pitch=FMath::FInterpTo(float(View->GetRelativeRotation().Pitch),float(5.+13.5*Weight),Dt,5.f);
+    View->SetRelativeRotation(FRotator(Pitch,0,0));
 }
 
 void ATraveler::SetHallView(bool Inside)
@@ -191,4 +212,71 @@ ATownGuide::ATownGuide()
 bool ATownGuide::CanTalkTo(const APawn* Visitor) const
 {
     return Visitor && FVector::DistSquared(GetActorLocation(),Visitor->GetActorLocation()) <= FMath::Square(TalkRadius);
+}
+
+bool ATownGuide::HasOutfit() const
+{
+    return GetMesh()->GetSkeletalMeshAsset()!=nullptr;
+}
+
+void ATownGuide::BeginPlay()
+{
+    HomeYaw=GetActorRotation().Yaw;
+    const auto& Person=SunwellCast::All()[ResidentIndex];
+    UAnimSequence* Idle=nullptr;
+    if(Person.Preset)
+    {
+        // Resolve optional Fab content by name so the public map and Blueprints
+        // never serialise a reference to the purchased source assets.
+        const FString Name=FString::Printf(TEXT("SKM_Preset_Male_%02d"),Person.Preset);
+        const FString Path=TEXT("/Game/Fantacy_NPC/Mesh/Male/Presets/")+Name;
+        const FString Motion=TEXT("/Game/Fantacy_NPC/Demo/Animations/Male/A_MM_Idle");
+        if(FPackageName::DoesPackageExist(Path) && FPackageName::DoesPackageExist(Motion))
+        {
+            auto* Body=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Name));
+            Idle=LoadObject<UAnimSequence>(nullptr,*(Motion+TEXT(".A_MM_Idle")));
+            if(Body && Idle && Body->GetSkeleton()==Idle->GetSkeleton())
+            {
+                GetMesh()->SetSkeletalMeshAsset(Body);
+                GetMesh()->SetRelativeLocationAndRotation(FVector(0,0,-92),FRotator(0,-90,0));
+                GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                GetMesh()->SetCanEverAffectNavigation(false);
+                GetMesh()->SetLightingChannels(true,true,false);
+                GetMesh()->SetCullDistance(6400);
+                GetMesh()->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+            }
+        }
+        if(!HasOutfit())
+        {
+            static constexpr uint32 Colours[]={0x7d3953,0x917338,0x774125,0x7e2839,0x215648};
+            Cloth=Dye(Colours[ResidentIndex]);
+            Trim=Dye(0xe0bf81);
+        }
+    }
+    Super::BeginPlay();
+    if(HasOutfit())
+    {
+        GetMesh()->PlayAnimation(Idle,true);
+        GetMesh()->SetPosition(Idle->GetPlayLength()*FMath::Frac(ResidentIndex*.38197f),false);
+        GetMesh()->SetPlayRate(.90f+.038f*ResidentIndex);
+    }
+}
+
+void ATownGuide::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    const auto* Local=GetWorld()->GetFirstPlayerController();
+    const APawn* Traveller=Local ? Local->GetPawn():nullptr;
+    if(!Traveller) return;
+    const FVector ToVisitor=Traveller->GetActorLocation()-GetActorLocation();
+    const double Range=ToVisitor.Size2D();
+    // A passing visitor draws a glance. Return to the counter after they leave.
+    const double Desired=ToVisitor.Rotation().Yaw;
+    const double Offset=FRotator::NormalizeAxis(Desired-HomeYaw);
+    const double Interest=1.-FMath::SmoothStep(double(TalkRadius)+10.,475.,Range);
+    const double Turn=Range<=TalkRadius+10 ? Offset:FMath::Clamp(Offset,-60.,60.);
+    const double Target=HomeYaw+Interest*Turn;
+    const double Angle=GetActorRotation().Yaw;
+    if(FMath::Abs(FRotator::NormalizeAxis(Target-Angle))>.2)
+        SetActorRotation(FRotator(0,FMath::FixedTurn(Angle,Target,85.*Dt),0));
 }

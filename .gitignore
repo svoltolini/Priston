@@ -29,3 +29,6 @@ __pycache__/
 .mcp.json
 Content/Developers/
 Content/Collections/
+
+# Locally installed Fab source assets, never published with Priston.
+/Content/Fantacy_NPC/

@@ -28,13 +28,21 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | N | Advance through sunset, dark night, dawn and noon |
 | F | Advance to the next season at the same time of day |
 | R | Start or stop a shower, or a flurry in winter |
-| Click Mira or her name | Approach her and open the conversation |
-| Close or Escape | Dismiss dialogue or cancel a route |
+| Click a resident or their name | Approach and start a conversation |
+| Hear again | Replay the current line |
+| Farewell or Escape | End the conversation |
+| Escape while walking | Cancel the route |
 | Command + Q | Quit |
+
+### Meet the neighbours
+
+Mira at the fountain knows the way to Oswin's pottery stall. Find Rowan beside the red fruit awning, Aldren by the compass and Tobin on the central pier. Each has a daytime and an evening greeting voiced in British English. See the [cast and future neighbours](Docs/RESIDENTS.md).
+
+The public build uses Priston's original figures. A local installation of Quantum Assets’ Modular Fantasy NPC pack adds four animated outfits. The pack is optional and its files are excluded from the repository. [Setup and voice production](Docs/DEVELOPMENT.md#speaking-residents) cover both builds.
 
 ### Find the Starwater Portal
 
-Choose **Walk to portal** under the clock. A ring of limestone and bronze frames a pool of moving stars, just off the road towards Sun Gate. The camera turns to face the portal as you arrive. You can take over by orbiting at any time. Clicking the seal directly also walks you there and keeps your current camera angle. The portal has no linked cities yet. You can walk around it without leaving Sunwell.
+Choose **Walk to portal** under the clock or click the glowing compass on the road towards Sun Gate. The camera looks down as you approach. The limestone and brass ring sits flush with the paving. Walk across it freely. No cities are linked yet.
 
 [Starwater by day](Docs/Views/Starwater.jpg) · [Starwater at night](Docs/Views/StarwaterNight.jpg)
 
@@ -99,7 +107,7 @@ git lfs fsck
 open Builds/Mac/Priston.app
 ```
 
-Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the twenty-nine assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, five house designs, the inn, fishing skiff, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
+Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the thirty-nine assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, five house designs, the inn, fishing skiff, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
 
 Run `./Scripts/mac.sh tour` to test the standalone build and print frame times at 2560 × 1440. See [development notes](Docs/DEVELOPMENT.md) for instructions on editing the market and testing changes.
 

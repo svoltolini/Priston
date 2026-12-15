@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.13 · Voices of Sunwell
+
+- Mira, Rowan, Oswin, Aldren and Tobin have distinct British English readings for day and night. Click a name or character to approach, listen, replay or say farewell.
+- Added optional local outfits and idle animation for the four new residents, close conversation views, soft portrait lighting and a turn towards nearby visitors.
+- Added brass scales, pears, pottery and bread trays to the stalls. Set the Starwater compass in the paving and made its centre walkable.
+- Softened the fountain, river, lake, wind and street sounds. The score and ambient sounds recede during speech and recover as the line ends.
+
 ## 0.1.12 · Starwater
 
 - Added the Starwater Portal beside the market with a bronze compass, shifting water and a local sound. The route button and the seal lead to the same landing. Intercity travel remains inactive.

@@ -34,23 +34,23 @@ FSunwellMix FSunwellMix::At(FVector P,float Heading,const UPristonCalendar& Stat
     const FVector Water=MarketShore::NearestLake(P);
     const float Lake=1.f-FMath::SmoothStep(450.f,2850.f,float(FVector::Dist2D(P,Water)));
     const float Trees=FMath::SmoothStep(4900.f,8900.f,float(P.Size2D()));
-    Bed(Air,(.55f+State.Wind*.49f)*(.84f+.26f*Trees)*(1-.42f*W.A)*Outside);
+    Bed(Air,(.45f+State.Wind*.39f)*(.84f+.26f*Trees)*(1-.42f*W.A)*Outside);
     // Low street activity fades towards the water. The city music
     // continues there at a lower level and leaves space for the waves.
     const float Market=1.f-FMath::SmoothStep(2100.f,7200.f,float(P.Size2D()));
-    Bed(Streets,Day*Market*Outside*(1-State.Cloud*.56f)*(1-.48f*W.A));
+    Bed(Streets,.78f*Day*Market*Outside*(1-State.Cloud*.56f)*(1-.48f*W.A));
     Bed(Music,(.74f+.26f*Day)*(1-.33f*Lake)*(Room?.72f:1.f));
     Bed(Bell,1.28f*(Room?.31f:bShelter?.55f:1.f));
-    if(!Room) Source(Portal,MarketPortal::Base,355,1390,.91f);
-    Source(Fountain,FVector::ZeroVector,315,1870,Outside*.77f);
-    Source(River,Riverbed,360,1920,Outside*.83f*(1-.74f*Lake));
-    Source(Shore,Water,450,2850,Outside*(1-.28f*W.A));
-    if(Room==MarketPlaces::Inn) Bed(Fire,.84f,.37f);
-    else Source(Fire,MarketRoutes::Hearth,310,1590,Heat*Outside);
-    Bed(Shower,RainVolume*State.Rain*(Room ? .16f : bShelter?.30f:1.f));
-    Bed(Song,.76f*Day*Fair*(.71f+.54f*Dawn+.15f*Trees)*(.99f*W.R+.79f*W.G+.54f*W.B+.23f*W.A));
+    if(!Room) Source(Portal,MarketPortal::Base,310,1180,.62f);
+    Source(Fountain,FVector::ZeroVector,315,1870,Outside*.405f);
+    Source(River,Riverbed,360,1920,Outside*.38f*(1-.74f*Lake));
+    Source(Shore,Water,450,2850,.63f*Outside*(1-.28f*W.A));
+    if(Room==MarketPlaces::Inn) Bed(Fire,.62f,.37f);
+    else Source(Fire,MarketRoutes::Hearth,310,1590,.78f*Heat*Outside);
+    Bed(Shower,.8f*RainVolume*State.Rain*(Room ? .16f : bShelter?.30f:1.f));
+    Bed(Song,.66f*Day*Fair*(.71f+.54f*Dawn+.15f*Trees)*(.99f*W.R+.79f*W.G+.54f*W.B+.23f*W.A));
     Bed(Waterbird,Lake*Fair*(.18f+.82f*Day)*(1-.63f*W.A));
-    Bed(Cricket,.77f*(1-Day)*Fair*(.32f*W.R+W.G+.43f*W.B));
+    Bed(Cricket,.61f*(1-Day)*Fair*(.32f*W.R+W.G+.43f*W.B));
     Bed(Owl,(1-Day)*Fair*(.44f+.43f*Trees));
     return M;
 }
@@ -170,7 +170,7 @@ void FSunwellSound::CityDetails(const FMix& Target)
         }
         else NextCart=Rate;
     }
-    // A fifth and a high harmonic drift across the two faces of the seal.
+    // A fifth and a high harmonic drift above the inlaid compass.
     if(--NextRipple<=0)
     {
         if(Target.Left[FMix::Portal]+Target.Right[FMix::Portal]>.04f)
@@ -273,15 +273,15 @@ bool FSunwellSound::Check()
     Season->Start(9,9,EPristonSeason::Spring,false);
     const auto Near=Hear(FVector(370,0,0)), Current=Hear(Quay), Lake=Hear(MarketRoutes::Landing);
     // Check both ends of each gain window, including the quieter mix.
-    if(!FMath::IsNearlyEqual(Near.Left[FMix::Fountain],.767f,.005f) || Near.Left[FMix::Shore]!=0 ||
-       !FMath::IsNearlyEqual(Current.Left[FMix::River],.796f,.005f) || Lake.Left[FMix::Fountain]!=0 ||
-       Lake.Left[FMix::Shore]<.9f || Lake.Left[FMix::Waterbird]<=0 ||
+    if(!FMath::IsNearlyEqual(Near.Left[FMix::Fountain],.403f,.005f) || Near.Left[FMix::Shore]!=0 ||
+       !FMath::IsNearlyEqual(Current.Left[FMix::River],.365f,.005f) || Lake.Left[FMix::Fountain]!=0 ||
+       !FMath::IsNearlyEqual(Lake.Left[FMix::Shore],.63f,.01f) || Lake.Left[FMix::Waterbird]<=0 ||
        Hear(Quay,90).Left[FMix::River]<=Hear(Quay,-90).Left[FMix::River] ||
        Hear(Quay,0,MarketPlaces::Bank).Left[FMix::River]>.15f) return false;
 
     const auto Seal=Hear(MarketPortal::Landing());
     if(Seal.Left[FMix::Portal]<.6f || Lake.Left[FMix::Portal]!=0 || Lake.Left[FMix::Streets]!=0 ||
-       Lake.Left[FMix::Music]>=Near.Left[FMix::Music] || Near.Left[FMix::Streets]<.8f) return false;
+       Lake.Left[FMix::Music]>=Near.Left[FMix::Music] || Near.Left[FMix::Streets]<.74f) return false;
     auto Muted=Near;
     Muted.SetMusicLevel(0);
     if(Muted.Left[FMix::Music]!=0 || Muted.Right[FMix::Music]!=0 ||
@@ -327,7 +327,7 @@ bool FSunwellSound::Check()
         if(I==6) Season->Start(12,9,EPristonSeason::Spring,false);
         const FMix M=I==6 ? Seal:I==7 ? Muted:I==0 ? Near:I==1 ? Current:I==2 ? Lake:
             I==5 ? Hear(MarketPlaces::Floor(MarketPlaces::Inn),0,MarketPlaces::Inn):Hear(MarketRoutes::Landing);
-        if((I==3 && (!FMath::IsNearlyEqual(M.Left[FMix::Cricket],.77f,.001f) || M.Left[FMix::Song]>0)) ||
+        if((I==3 && (!FMath::IsNearlyEqual(M.Left[FMix::Cricket],.61f,.001f) || M.Left[FMix::Song]>0)) ||
            (I==4 && (M.Left[FMix::Cricket]>0 || M.Left[FMix::Owl]<=0))) return false;
         int Peak=0;
         double Energy=0;

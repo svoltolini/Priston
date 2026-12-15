@@ -7,6 +7,9 @@
 #include "MarketPlay.generated.h"
 
 class ATownGuide;
+class UAudioComponent;
+class UPointLightComponent;
+class ACameraActor;
 class UInputMappingContext;
 struct FInputActionValue;
 
@@ -31,6 +34,8 @@ public:
     double MusicNotice() const { return MusicNoticeUntil; }
     int Hall() const { return Room; }
     ATownGuide* Guide() const { return LocalGuide.Get(); }
+    bool ReadingAloud() const;
+    const FText& Line() const { return DialogueText; }
     bool InDialogue() const { return bTalking && LocalGuide.IsValid(); }
     const TArray<FVector>& Route() const { return Path; }
 private:
@@ -54,6 +59,14 @@ private:
     void Wheel(const FInputActionValue& Value);
     void Cancel();
     void ToggleMusic();
+    void Speak();
+    void ReadLine();
+    FText DialogueText;
+    bool bNightLine=false;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Speech;
+    UPROPERTY(Transient) TObjectPtr<ACameraActor> Portrait;
+    UPROPERTY(Transient) TObjectPtr<UPointLightComponent> KeyLight;
+    UPROPERTY(Transient) TObjectPtr<UPointLightComponent> RimLight;
     double MusicNoticeUntil=0;
     bool bFramePortal=false;
     void PreviewLighting();
@@ -66,6 +79,7 @@ private:
     bool bCapture = false;
     TOptional<FVector2D> TestCursor;
     int32 Stage = 0;
+    int32 Visiting=1;
     int32 FishPhase=0, RoomPhase=0;
     int32 SeasonStage = INDEX_NONE;
     int32 LightingStage = INDEX_NONE;
@@ -85,7 +99,9 @@ class PRISTON_API AMarketHUD : public AHUD
 public:
     virtual void DrawHUD() override;
     bool OverClose(float X, float Y) const;
-    bool OverName(float X, float Y) const { return NameBounds.bIsValid && NameBounds.IsInside(FVector2D(X,Y)); }
+    ATownGuide* PersonAt(FVector2D Cursor) const;
+    bool OverReplay(FVector2D Cursor) const { return ReplayBounds.bIsValid && ReplayBounds.IsInside(Cursor); }
+    FVector2D ReplayCenter() const { return ReplayBounds.GetCenter(); }
     bool OverRoute(FVector2D Cursor) const { return RouteBounds.bIsValid && RouteBounds.IsInside(Cursor); }
     FVector2D RouteCenter() const { return RouteBounds.GetCenter(); }
     bool OverCollege(FVector2D Cursor) const { return CampusBounds.bIsValid && CampusBounds.IsInside(Cursor); }
@@ -105,7 +121,9 @@ private:
     FBox2D BankBounds = FBox2D(ForceInit);
     FBox2D RouteBounds = FBox2D(ForceInit);
     FVector Destination = FVector::ZeroVector;
-    FBox2D NameBounds = FBox2D(ForceInit);
+    struct FNameTag { TWeakObjectPtr<ATownGuide> Owner; FBox2D Rect; };
+    TArray<FNameTag> NameTags;
+    FBox2D ReplayBounds=FBox2D(ForceInit);
     FVector2D CloseMin = FVector2D::ZeroVector;
     FVector2D CloseMax = FVector2D::ZeroVector;
 };
