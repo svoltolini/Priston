@@ -161,26 +161,45 @@ float4 worn = Texture2DSample(Atlas,AtlasSampler,Coord*.0043);
 float4 stain = Texture2DSample(Atlas,AtlasSampler,Coord.yx*.00137);
 float pool = Weather.y*smoothstep(.52,.78,stain.a+.19*(worn.a-.5));
 """
-    g.output("BASE_COLOR",3,"Coord Atlas Weather Pigment WinterState SurfaceNormal",stone+"""
+    g.output("BASE_COLOR",3,"Coord Atlas Weather Pigment WinterState SurfaceNormal Season",stone+"""
 // All districts use shaped stones. Keep the same grain and seam treatment
 // on both sides of the old town line, including the bridge mouths.
 float moss = smoothstep(.65,.84,stain.a+.13*worn.a);
 float3 tint = lerp(Pigment.rgb,Pigment.rgb*float3(.63,.86,.52),.53*moss);
 float3 bare=tint*(worn.b*1.64)*(.81+stain.b*.31)*(1-.39*Weather.y-.21*pool);
+// The actual vertex green is only above red in the meadow. Use the
+// original sett atlas at three scales for clover, stems and damp soil.
+float turf = smoothstep(.008,.067,Pigment.g-Pigment.r);
+if (turf>.001) {
+    float4 herb=Texture2DSample(Atlas,AtlasSampler,Coord*.018+stain.rg*.042);
+    float4 thatch=Texture2DSample(Atlas,AtlasSampler,Coord.yx*float2(.052,.018)+worn.rg*.056);
+    float tips=smoothstep(.31,.72,herb.b*.39+worn.a*.25+thatch.a*.36);
+    float field=saturate(.51*stain.a+.21*worn.b+.38*tips);
+    float3 sod=lerp(float3(.027,.066,.022),float3(.205,.34,.091),field);
+    sod*=.68+.61*thatch.b;
+    sod=lerp(sod,float3(.121,.084,.048),.73*smoothstep(.71,.96,worn.a-.24*tips));
+    sod*=lerp(float3(1.,1.,1.),float3(1.45,.77,.51),Season.y);
+    sod*=lerp(float3(1.,1.,1.),float3(.93,1.14,.96),Season.x);
+    bare=lerp(bare,sod*(.55+.69*herb.b+.23*tips)*(1.-.27*Weather.y),turf);
+}
 float dust = WinterState.y + (stain.a-.5)*.62 + (worn.b-.5)*.36;
 // A winter dusting leaves the busy paths worn. Fresh powder fills in the
 // gaps between stones until only a faint trace of the traffic remains.
-float fresh = smoothstep(.48,1.,WinterState.y);
+float fresh = smoothstep(.48,.91,WinterState.y);
 float tread = smoothstep(.20,.44,Pigment.r);
-float depth = dust + fresh*.10 - lerp(.32,.13,fresh)*tread;
+float depth = dust + fresh*.18 - lerp(.32,.095,fresh)*tread;
 float frost = smoothstep(.12,.88,depth)*smoothstep(.4,.82,SurfaceNormal.z)*saturate(WinterState.y*6.);
 float3 oldSnow = float3(.67,.78,.90)*(.81+.31*worn.b);
-float3 powder = float3(.88,.93,.98)*(.91+.11*worn.b+.055*stain.a-.065*tread);
+float3 powder = float3(.93,.966,1.)*(.94+.072*worn.b+.049*stain.a-.054*tread);
 return lerp(bare,lerp(oldSnow,powder,fresh),frost);
 """)
-    g.output("NORMAL",3,"Coord Seconds Weather Atlas WinterState",stone+drops+"""
+    g.output("NORMAL",3,"Coord Seconds Weather Atlas WinterState Pigment",stone+drops+"""
 float relief = lerp(.72-pool*.55-.29*WinterState.y,.12,smoothstep(.48,1.,WinterState.y));
 float2 n=(worn.rg-.5)*relief+strike*.45;
+if (Pigment.g-Pigment.r>.008) {
+    float2 sod=Texture2DSample(Atlas,AtlasSampler,Coord*.018+stain.rg*.042).rg-.5;
+    n=lerp(n,sod*.88,smoothstep(.008,.067,Pigment.g-Pigment.r)*(1.-WinterState.y));
+}
 return normalize(float3(n,1));
 """)
     g.output("ROUGHNESS",1,"Coord Atlas Weather WinterState",stone+"""
@@ -289,8 +308,11 @@ float edge=(Texture2DSample(Atlas,AtlasSampler,ground*.00117).a-.5)*.33;
 float up=smoothstep(.15,.68,SurfaceNormal.z+edge);
 float alpine=smoothstep(22200.,30500.,length(Position.xy))*smoothstep(240.,2050.,Position.z);
 float drift=saturate(WinterState.y+.44*alpine*Season.z);
-float coverage=smoothstep(.015,.83,drift*(.96+edge))*up;
-return lerp(Dry.rgb,float3(.71,.8,.92)*(.85+.23*saturate(Dry.r)),coverage);
+float fresh=smoothstep(.48,.91,WinterState.y);
+float coverage=smoothstep(.015,.83,drift*(.96+edge)+.14*fresh);
+float cap=lerp(up,smoothstep(.072,.44,SurfaceNormal.z+edge*.39),fresh);
+float3 powder=lerp(float3(.71,.8,.92)*(.85+.23*saturate(Dry.r)),float3(.915,.956,.99)*(.974+.11*edge),fresh);
+return lerp(Dry.rgb,powder,coverage*cap);
 """)
     g.finish()
 
@@ -306,6 +328,8 @@ def weather_materials(create, texture, timber, leaves):
         mats[key] = mat
         if edit.get_num_material_expressions(mat) and "-RefreshWeather" not in ue.SystemLibrary.get_command_line():
             continue
+        if "-MarketRefine" in ue.SystemLibrary.get_command_line() and fn != cobbles:
+            continue
         edit.delete_all_material_expressions(mat)
         if fn in (sky, shower, snow, spray):
             mat.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_UNLIT)
@@ -320,7 +344,18 @@ def weather_materials(create, texture, timber, leaves):
 
     if not edit.get_material_property_input_node(leaves,ue.MaterialProperty.MP_WORLD_POSITION_OFFSET):
         foliage = Surface(leaves)
-        foliage.output("WORLD_POSITION_OFFSET",3,"Position Seconds Coord Weather", """
+        foliage.output("WORLD_POSITION_OFFSET",3,"Position Seconds Coord Weather WinterState", """
+// UV bands above 4 carry blades, flower heads and snow caps respectively.
+if(Coord.x>7.5) {
+    float snow=smoothstep(.33,.96,WinterState.y);
+    return float3(0,0,-Coord.y*(1.-snow));
+}
+if (Coord.x>3.5) {
+    float tip=1.-Coord.y;
+    float gust=sin(dot(Position.xy,float2(.009,.003))+Seconds*1.9)+.41*sin(Seconds*4.1+Position.y*.021);
+    float bury=smoothstep(.24,.87,WinterState.y);
+    return float3(4.,1.9,0.)*Weather.z*gust*tip*tip*(1.-bury)-float3(0,0,bury*tip*23.);
+}
 float phase=dot(Position.xy,float2(.0031,.0014))+Position.z*.005;
 float breeze=sin(Seconds*1.96+phase)+.46*sin(Seconds*3.7+phase*1.45);
 float freeTip=1-Coord.y;
@@ -344,7 +379,16 @@ float r=length(p);
 float theta=atan2(p.y,p.x+.00001)+jitter.y*5.;
 float tip=(.319+.068*sin(theta*5.))*(.71+.26*jitter.y)*density;
 """
-        foliage.output("BASE_COLOR",3,"Leaf Position Season WinterState Pigment Coord", petals+"""
+        foliage.output("BASE_COLOR",3,"Leaf Position Season WinterState Pigment Coord", """
+if (Coord.x>7.5) return Pigment.rgb;
+if (Coord.x>3.5) {
+    if(Coord.x>5.5) return Pigment.rgb;
+    float3 autumn=Pigment.rgb*float3(1.55,.78,.48);
+    float3 spring=Pigment.rgb*float3(1.08,1.19,.93);
+    float3 grass=lerp(lerp(Pigment.rgb,spring,Season.x),autumn,Season.y);
+    return lerp(lerp(grass,grass*float3(1.4,.83,.62),Season.z),float3(.76,.83,.92),smoothstep(.35,.85,WinterState.y));
+}
+"""+petals+"""
 if (Coord.x>1.5) {
     float3 bloom=Pigment.rgb*(.69+.35*smoothstep(.04,.29,r)+.11*jitter.y);
     bloom.gb*=.76+.22*jitter.x;
@@ -359,7 +403,11 @@ float3 branch=lerp(float3(.16,.105,.064),float3(.73,.84,.95),saturate(WinterStat
 float3 summer=Leaf.rgb*float3(.80,1.14,1.);
 return summer*(1.-Season.x-Season.y-Season.z)+bud*Season.x+fall*Season.y+branch*Season.z;
 """)
-        foliage.output("OPACITY_MASK",1,"Mask Pigment Season Coord", petals+"""
+        foliage.output("OPACITY_MASK",1,"Mask Pigment Season Coord WinterState", """
+if (Coord.x>7.5) return smoothstep(.34,.53,WinterState.y);
+if (Coord.x>5.5) return 1.-saturate(Season.z+Season.y*.89);
+if (Coord.x>3.5) return 1.-smoothstep(.56,.84,WinterState.y);
+"""+petals+"""
 if (Coord.x>1.5) return 1.-step(tip*smoothstep(.07+.31*jitter.x,.96,Season.x),r);
 float seed=frac(Pigment.g*7.5+.32*Coord.x+.13*Coord.y);
 float shed=smoothstep(.12,.99,Season.z);
@@ -380,7 +428,11 @@ float2 roofUV=Position.xy*.0026+Position.z*float2(.00063,.00027);
 float patch=(Texture2DSample(Atlas,AtlasSampler,roofUV).a-.5)*.40;
 float facing=smoothstep(.22,.62,SurfaceNormal.z+patch);
 float pack=smoothstep(.04,.79,WinterState.y*(1.+patch))*facing*smoothstep(80.,210.,Position.z);
-return lerp(base,float3(.68,.77,.89)*(.84+.3*Dry.r),pack);
+float fresh=smoothstep(.43,.91,WinterState.y);
+float heavy=smoothstep(.075,.43,SurfaceNormal.z+.23*patch)*smoothstep(22.,112.,Position.z);
+float3 oldSnow=float3(.68,.77,.89)*(.84+.3*Dry.r);
+float3 deepSnow=float3(.928,.959,.998)*(.965+.11*patch);
+return lerp(base,lerp(oldSnow,deepSnow,fresh),lerp(pack,heavy,fresh));
 """)
         house.output("ROUGHNESS",1,"Grain Weather Coord", """
 return max(.17,Grain.x-Weather.y*(.21+.29*step(.5,Coord.y)*step(.5,Coord.x)));

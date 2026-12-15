@@ -24,8 +24,8 @@ UMaterialInstanceDynamic* AMarketSquare::ClimateMaterial(UMaterialInterface* Par
 bool AMarketSquare::WeatherReady() const
 {
     return Smoke && Chimneys.Num()>=3 && Showers && Flurries && Snowbanks && Calendar && Ripples && Jets && Hands && Climate.Num()>=9 &&
-        Snowbanks->IsVisible()==(Calendar->FreshSnow()>.01f) &&
-        Showers->IsVisible()==(Rain>.001f) && Flurries->IsVisible()==(Calendar->Snow>.001f);
+        Snowbanks->IsVisible()==(!ActiveRoom && Calendar->FreshSnow()>.01f) &&
+        Showers->IsVisible()==(!ActiveRoom && Rain>.001f) && Flurries->IsVisible()==(!ActiveRoom && Calendar->Snow>.001f);
 }
 
 void AMarketSquare::AdvanceWeather(float Dt)
@@ -37,10 +37,15 @@ void AMarketSquare::AdvanceWeather(float Dt)
     for (const auto& Instance : Climate)
         Calendar->ApplyToMaterial(Instance,Instance->Parent==SkyPaint);
     const float Depth = Calendar->FreshSnow();
-    if (Snowbanks->IsVisible()!=(Depth>.01f)) Snowbanks->SetVisibility(Depth>.01f);
-    if (Depth>.01f) Snowbanks->SetRelativeScale3D(FVector(1,1,Depth));
-    if (Flurries && Flurries->IsVisible()!=(Calendar->Snow>.001f)) Flurries->SetVisibility(Calendar->Snow>.001f);
-    if (Showers && Showers->IsVisible()!=(Rain>.001f)) Showers->SetVisibility(Rain>.001f);
+    auto Outside=[this](UProceduralMeshComponent* Part,bool Present)
+    {
+        const bool Visible=!ActiveRoom && Present;
+        if(Part && Part->IsVisible()!=Visible) Part->SetVisibility(Visible);
+    };
+    Outside(Snowbanks,Depth>.01f);
+    Outside(Flurries,Calendar->Snow>.001f);
+    Outside(Showers,Rain>.001f);
+    if(!ActiveRoom && Depth>.01f) Snowbanks->SetRelativeScale3D(FVector(1,1,Depth));
 }
 
 using namespace MarketArt;

@@ -137,17 +137,37 @@ ATraveler::ATraveler()
     View->SetRelativeRotation(FRotator(18.5,0,0));
 }
 
+void ATraveler::SetHallView(bool Inside)
+{
+    if(Inside==bIndoors) return;
+    bIndoors=Inside;
+    if(Inside)
+    {
+        StreetView=Boom->GetComponentRotation();
+        StreetDistance=Boom->TargetArmLength;
+    }
+    Boom->bDoCollisionTest=!Inside;
+    Boom->SetWorldRotation(Inside ? FRotator(-49,0,0) : StreetView);
+    Boom->TargetArmLength=Inside ? 1075.f : StreetDistance;
+    View->SetRelativeRotation(FRotator(Inside ? 9 : 18.5,0,0));
+}
+
 void ATraveler::Orbit(float Yaw, float Pitch)
 {
     FRotator R = Boom->GetComponentRotation();
     R.Yaw += Yaw;
     R.Pitch = FMath::Clamp(float(R.Pitch)+Pitch, -68.f, -27.f);
+    if(bIndoors)
+    {
+        R.Yaw=FMath::Clamp(R.Yaw,-48.,48.);
+        R.Pitch=FMath::Min(R.Pitch,-41.);
+    }
     Boom->SetWorldRotation(R);
 }
 
 void ATraveler::Zoom(float Steps)
 {
-    Boom->TargetArmLength = FMath::Clamp(Boom->TargetArmLength - Steps*95.f, 490.f, 3100.f);
+    Boom->TargetArmLength = FMath::Clamp(Boom->TargetArmLength - Steps*95.f, 490.f, bIndoors ? 1200.f : 3100.f);
 }
 
 float ATraveler::Heading() const { return Boom->GetComponentRotation().Yaw; }

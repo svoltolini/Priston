@@ -43,11 +43,15 @@ public:
     ATraveler();
     void Orbit(float DeltaYaw, float DeltaPitch);
     void Zoom(float Steps);
+    void SetHallView(bool Inside);
     float Heading() const;
     float Tilt() const;
     float Distance() const;
     void SetRunning(bool bRunning);
 private:
+    bool bIndoors=false;
+    FRotator StreetView{};
+    float StreetDistance=0;
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Boom;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> View;
 };

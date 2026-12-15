@@ -1,5 +1,7 @@
 #include "MarketPlay.h"
+#include "SunwellSound.h"
 #include "MarketSquare.h"
+#include "MarketPlaces.h"
 #include "PristonClimate.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/GameInstance.h"
@@ -255,6 +257,7 @@ void AMarketController::AdvanceTour(float Dt)
         if (Hour <= Times[LightingStage] || Hour > Times[LightingStage]+.32)
             { Fail(TEXT("clock or preview input")); return; }
         TInlineComponentArray<UPointLightComponent*> Points(*Square);
+        Points.RemoveAll([](const UPointLightComponent* Point){ return !Point->IsVisible(); });
         int32 Lit = 0;
         for (const auto* Point : Points) if (Point->Intensity > 0) ++Lit;
         const bool bClear=LightingStage==0 || LightingStage==2 || LightingStage==6;
@@ -396,15 +399,24 @@ void AMarketController::AdvanceTour(float Dt)
             {TEXT("Colonnade"),{14340,-11330,237},{15429,-12120,207},84},
             {TEXT("Campus"),{16036,-8834,4235},{14000,-12200,447},74},
             {TEXT("Ramparts"),{-1922,326,3860},{-5450,-87,158},81},
-            {TEXT("Turret"),{-4760,3520,667},{-5550,2290,495},84}
+            {TEXT("Turret"),{-4760,3520,667},{-5550,2290,495},84},
+            {TEXT("SunBell"),{1789,-1229,511},{1260,-2590,601},90},
+            {TEXT("Skiff"),{-25,8090,325},{545,7500,-92},73},
+            {TEXT("Reeds"),{2124,7318,15},{1570,7000,-49},72},
+            {TEXT("Meadow"),{10160,-1923,64},{9660,-1524,101},76},
+            {TEXT("Verge"),{9910,-1771,368},{10505,-2304,104},83},
+            {TEXT("Gallery"),{-705,-10860,282},{-2450,-9660,459},64},
+            {TEXT("Lantern"),{421,-993,417},{771,-427,283},58},
+            {TEXT("Rooftops"),{-1032,826,1450},{-1900,2630,578},76}
         };
+        const bool bDetail=FParse::Param(FCommandLine::Get(),TEXT("DetailViews"));
         const bool bCollege=FParse::Param(FCommandLine::Get(),TEXT("CollegeViews"));
         const bool bCivic=FParse::Param(FCommandLine::Get(),TEXT("CivicViews"));
         const bool bGate=FParse::Param(FCommandLine::Get(),TEXT("GateViews"));
         const bool bLake=FParse::Param(FCommandLine::Get(),TEXT("LakeViews"));
-        if (TownView==0 && (bCollege || bCivic || bGate || bLake))
+        if (TownView==0 && (bDetail || bCollege || bCivic || bGate || bLake))
         {
-            const TCHAR* First=bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
+            const TCHAR* First=bDetail ? TEXT("SunBell") : bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
             while(TownView<UE_ARRAY_COUNT(Views) && FCString::Strcmp(Views[TownView].Name,First)!=0)
                 ++TownView;
         }
@@ -418,6 +430,7 @@ void AMarketController::AdvanceTour(float Dt)
         if (TownView == UE_ARRAY_COUNT(Views) ||
                  (bLake && !bGate && !bCivic && FCString::Strcmp(Views[TownView].Name,TEXT("GateFront"))==0) ||
                  (bGate && !bCivic && !bCollege && FCString::Strcmp(Views[TownView].Name,TEXT("Bank"))==0) ||
+                 (bCollege && !bDetail && FCString::Strcmp(Views[TownView].Name,TEXT("SunBell"))==0) ||
                  (bCivic && !bCollege && FCString::Strcmp(Views[TownView].Name,TEXT("University"))==0))
         {
             SetViewTarget(Player);
@@ -435,6 +448,83 @@ void AMarketController::AdvanceTour(float Dt)
         Elapsed=0;
         return;
     }
+    // Use the real HUD and input bindings on both sides of each doorway.
+    // Skip the long inter-district walks already covered by BankWalk /
+    // CollegeWalk, and verify the new tavern path from the player start.
+    if(Stage==0 && FParse::Param(FCommandLine::Get(),TEXT("RoomWalk")) && RoomPhase<18)
+    {
+        if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+        if(Elapsed<.48f) return;
+        const int Door=1+RoomPhase/6;
+        const auto* UI=CastChecked<AMarketHUD>(GetHUD());
+        TActorIterator<AMarketSquare> Town(GetWorld());
+        const FVector Landing=MarketPlaces::Threshold(Door);
+        const FVector Aisle=MarketPlaces::Floor(Door)+FVector(140,0,0);
+        if(!Town) { Fail(TEXT("missing room owner")); return; }
+        switch(RoomPhase%6)
+        {
+            case 0:
+                if(RoomPhase==0)
+                {
+                    if(Elapsed<4 || UNavigationSystemV1::IsNavigationBeingBuiltOrLocked(GetWorld())) return;
+                    Origin=Here;
+                    const auto* ToInn=UNavigationSystemV1::FindPathToLocationSynchronously(
+                        GetWorld(),Player->GetNavAgentLocation(),MarketPlaces::Threshold(MarketPlaces::Inn),Player);
+                    if(!ToInn || ToInn->IsPartial() || ToInn->PathPoints.Num()<2)
+                        { Fail(TEXT("tavern threshold")); return; }
+                }
+                if(Door==MarketPlaces::Inn)
+                {
+                    if(!UI->OverHall(UI->HallCenter())) { Fail(TEXT("missing tavern route")); return; }
+                    TestCursor=UI->HallCenter();
+                    Key(EKeys::LeftMouseButton,IE_Pressed);
+                }
+                else Player->SetActorLocation(Landing+FVector(0,0,100),false,nullptr,ETeleportType::TeleportPhysics);
+                break;
+            case 1:
+                if(Door==MarketPlaces::Inn)
+                {
+                    if(!Path.IsEmpty() || Player->GetVelocity().Size2D()>2) return;
+                    if(FVector::Dist2D(Here,Landing)>65) { Fail(TEXT("tavern arrival")); return; }
+                    UE_LOG(LogTemp,Display,TEXT("PristonTour walked from the market to the inn in %.1fs"),Elapsed);
+                }
+                if(MarketPlaces::Nearby(Here)!=Door || !UI->OverHall(UI->HallCenter()))
+                    { Fail(TEXT("entry prompt")); return; }
+                TestCursor=UI->HallCenter();
+                Key(EKeys::LeftMouseButton,IE_Pressed);
+                break;
+            case 2:
+                if(Room!=Door || FVector::Dist2D(Here,MarketPlaces::Entry(Door))>25 || !Town->WeatherReady())
+                    { Fail(TEXT("room entry or precipitation")); return; }
+                ClickWorld(Aisle);
+                break;
+            case 3:
+                if(!Path.IsEmpty() || Elapsed<1.65f) return;
+                if(FVector::Dist2D(Here,Aisle)>49 || FMath::Abs(Here.Z-90)>29)
+                    { Fail(TEXT("walk inside room")); return; }
+                if(bCapture)
+                {
+                    const TCHAR* Views[]={TEXT("MarketTill.png"),TEXT("MarketStacks.png"),TEXT("MarketTaproom.png")};
+                    FScreenshotRequest::RequestScreenshot(Views[Door-1],true,false);
+                }
+                break;
+            case 4:
+                TestCursor=UI->HallCenter();
+                Key(EKeys::LeftMouseButton,IE_Pressed);
+                break;
+            case 5:
+                if(Room || FVector::Dist2D(Here,Landing)>35 || !Town->WeatherReady() ||
+                   FMath::Abs(Player->Heading()-6)>1 || FMath::Abs(Player->Distance()-2180)>1)
+                    { Fail(TEXT("return to street")); return; }
+                UE_LOG(LogTemp,Display,TEXT("PristonTour visited %s and restored street view"),MarketPlaces::Name(Door));
+                if(Door==MarketPlaces::Library || Door==MarketPlaces::Inn)
+                    Player->SetActorLocation(Origin,false,nullptr,ETeleportType::TeleportPhysics);
+                break;
+        }
+        ++RoomPhase;
+        Elapsed=0;
+        return;
+    }
     switch (Stage)
     {
         case 0:
@@ -443,6 +533,8 @@ void AMarketController::AdvanceTour(float Dt)
             // Measure the complete connected surface, never a partial build.
             if (Elapsed < 4 || UNavigationSystemV1::IsNavigationBeingBuiltOrLocked(GetWorld())) break;
             if (!Guide()) { Fail(TEXT("missing guide")); return; }
+            if(FParse::Param(FCommandLine::Get(),TEXT("SoundCheck")) && !FSunwellSound::Check())
+                { Fail(TEXT("sound zones or waveform levels")); return; }
             if (FParse::Param(FCommandLine::Get(),TEXT("ClimateTravel")))
             {
                 // The standalone test visits the same map twice. Keep only a
@@ -459,9 +551,15 @@ void AMarketController::AdvanceTour(float Dt)
                     UGameplayStatics::OpenLevel(this,GetWorld()->GetOutermost()->GetFName());
                     return;
                 }
+                // Recast can take longer than the four-second warm-up.
+                // Measure the expected clock delta from the new controller's
+                // accumulated game ticks, including the wait for navigation.
+                const double Delta=FMath::Fmod(State->Hour-Departure+24.,24.);
+                const double Expected=Elapsed*24./3600.;
+                UE_LOG(LogTemp,Display,TEXT("PristonTour travel ticks=%.3fs delta=%.6fh expected=%.6fh"),Elapsed,Delta,Expected);
                 if (BeforeTravel.Get()!=State || State->Season()!=EPristonSeason::Winter ||
-                    State->Snow<.99f || State->Hour<=Departure || State->Hour>Departure+.05)
-                    { Fail(TEXT("calendar reset or advanced twice on travel")); return; }
+                    State->Snow<.99f || FMath::Abs(Delta-Expected)>.001)
+                    { Fail(TEXT("calendar reset or advanced at the wrong rate on travel")); return; }
                 UE_LOG(LogTemp,Display,TEXT("PristonTour map travel retained the calendar %.3f to %.3f snow=%.2f"),
                     Departure,State->Hour,State->Snow);
             }
@@ -529,7 +627,7 @@ void AMarketController::AdvanceTour(float Dt)
             TInlineComponentArray<UStaticMeshComponent*> Buildings(*Square);
             int32 Homes=0;
             for (UStaticMesh* Model : {Square->Guildhall.Get(),Square->Weaver.Get(),Square->Malthouse.Get(),
-                Square->CountingHouse.Get(),Square->Dyers.Get(),Square->KilnRoof.Get()})
+                Square->SunBell.Get(),Square->FishingSkiff.Get(),Square->CountingHouse.Get(),Square->Dyers.Get(),Square->KilnRoof.Get()})
             {
                 if (!Model || Model->GetNumLODs()!=3) { Fail(TEXT("market model LODs")); return; }
                 int32 Count=0;
@@ -540,7 +638,8 @@ void AMarketController::AdvanceTour(float Dt)
                     ++Count;
                 }
                 if (!Count) { Fail(TEXT("unused building model")); return; }
-                if (Model!=Square->KilnRoof) Homes+=Count;
+                if (Model==Square->FishingSkiff && Count!=5) { Fail(TEXT("fishing boats")); return; }
+                if (Model!=Square->KilnRoof && Model!=Square->FishingSkiff) Homes+=Count;
             }
             UE_LOG(LogTemp,Display,TEXT("PristonTour %d craft houses and pottery roof, three LODs each"),Homes);
             for (int Y : {-7200,-3600,0,3600,6230})
@@ -793,6 +892,39 @@ void AMarketController::AdvanceTour(float Dt)
         }
         case 17:
             if (Elapsed<1.f) break;
+            if(FParse::Param(FCommandLine::Get(),TEXT("FishWatch")))
+            {
+                TActorIterator<AMarketSquare> Town(GetWorld());
+                if(!Town || Elapsed>6.f) { Fail(TEXT("lake trout timing")); return; }
+                const float Time=Town->TroutTime();
+                if(FishPhase==0)
+                {
+                    const FVector Eye(830,8510,48);
+                    auto* Camera=GetWorld()->SpawnActor<ACameraActor>(Eye,(FVector(830,8930,-94)-Eye).Rotation());
+                    Camera->GetCameraComponent()->SetFieldOfView(49);
+                    SetViewTarget(Camera);
+                    GetHUD()->bShowHUD=false;
+                    Town->WatchTrout();
+                    ++FishPhase;
+                }
+                else if(FishPhase==1 && Time>.42)
+                {
+                    if(bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketLeap.png"),true,false);
+                    ++FishPhase;
+                }
+                else if(FishPhase==2 && Time>1.18)
+                {
+                    if(bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketSplash.png"),true,false);
+                    ++FishPhase;
+                }
+                else if(FishPhase==3 && Time<0)
+                {
+                    GetHUD()->bShowHUD=true;
+                    SetViewTarget(Player);
+                    ++FishPhase;
+                }
+                if(FishPhase<4) break;
+            }
             Player->Orbit(180,0);
             TestCursor=CastChecked<AMarketHUD>(GetHUD())->RouteCenter();
             Key(EKeys::LeftMouseButton,IE_Pressed);
@@ -880,6 +1012,13 @@ void AMarketController::AdvanceTour(float Dt)
             break;
         }
         case 15:
+            if(FParse::Param(FCommandLine::Get(),TEXT("SoundCheck")) &&
+               !FParse::Param(FCommandLine::Get(),TEXT("NoSound")))
+            {
+                TActorIterator<AMarketSquare> Town(GetWorld());
+                if(!Town || Town->StreamSeconds()<2.) { Fail(TEXT("mixer did not consume sound")); return; }
+                UE_LOG(LogTemp,Display,TEXT("PristonTour stereo stream consumed %.3f seconds"),Town->StreamSeconds());
+            }
             FrameTimes.Sort();
             double Total=0;
             for (float Ms:FrameTimes) Total+=Ms;

@@ -1,5 +1,13 @@
 # Changes
 
+## 0.1.11 · Sunwell from the market to the lake
+
+- Gave the Sun & Bell its own bell tower and sundial. Added walkable interiors at the tavern, Priston National Bank and university library. The entrances and return links work locally. Shops and training are still future work.
+- Added carved balconies, shutters, planters and downpipes to waterfront homes. Planted windy grass, seasonal flowers and reed shelves. Mixed glades, juniper and boulders into the lower forest.
+- Moored a fishing skiff at each pier. Trout sometimes leap in open water in the warmer seasons.
+- Replaced the short ambience loop with continuous stereo sound. Water, birds, wind, rain, insects and fire change as the player moves, the light changes and the seasons turn. The town bell sounds during waking hours.
+- Increased fresh snow cover on the streets, tiled roofs and ledges. Added shaped snow caps to the street lanterns. The existing snowpack still settles gradually.
+
 ## 0.1.10 · Fresh snow
 
 - Let the duration and strength of a flurry determine how much snow settles. At full intensity, a fresh layer takes about 90 seconds to build up and six and a half minutes to settle back to the winter base.

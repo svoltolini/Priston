@@ -11,6 +11,7 @@ const TCHAR* Stroke(TCHAR Letter)
 {
     switch (Letter)
     {
+    case '&': return TEXT("46352302102031220105163643");
     case 'A': return TEXT("062046 1434");
     case 'B': return TEXT("060030414233032344453606");
     case 'C': return TEXT("4130100105163645");

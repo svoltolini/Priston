@@ -66,6 +66,10 @@ public:
     UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
     TObjectPtr<UStaticMesh> KilnRoof;
     UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
+    TObjectPtr<UStaticMesh> SunBell;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
+    TObjectPtr<UStaticMesh> FishingSkiff;
+    UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
     TObjectPtr<UMaterialInterface> CraftPaint;
     UPROPERTY(EditDefaultsOnly, Category="Town|Crafts")
     TObjectPtr<UMaterialInterface> LeafPaint;
@@ -100,6 +104,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town|Lighting", meta=(ClampMin="0.5"))
     float CycleMinutes = 60.f;
 
+    void AddHall(UProceduralMeshComponent* Hall,UPointLightComponent* HearthLight);
+    void SetRoom(int Room);
     void BuildDoors(bool bPlay);
     float GatePosition() const { return DoorTravel; }
     void AddDial(FTransform Origin);
@@ -112,7 +118,17 @@ public:
     UMaterialInstanceDynamic* ClimateMaterial(UMaterialInterface* Parent);
     double Hour() const { return LocalHour; }
 
+#if !UE_BUILD_SHIPPING
+    double StreamSeconds() const;
+    void WatchTrout();
+    float TroutTime() const { return LeapTime; }
+#endif
 private:
+    void UpdateFish(float Dt);
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Trout;
+    FRandomStream FishSeed{827};
+    FVector LeapCentre{}, LeapDirection{};
+    float LeapTime=-1.f, WaitForFish=4.f;
     void Assemble(bool bPlay);
     void StartAmbience();
     void CaptureDaylight();
@@ -141,9 +157,16 @@ private:
     void UpdateSmoke();
     UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Climate;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Showers;
-    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<USoundWaveProcedural> Downpour;
-    TWeakObjectPtr<class UAudioComponent> BirdsAudio, RainAudio;
-    TArray<int16> RainSamples;
+    TSharedPtr<class FSunwellSound> Soundscape;
+    int64 FramesQueued=0;
+    int LastChime=INDEX_NONE;
+    float ChimeTime=-45;
+    UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UProceduralMeshComponent>> Halls;
+    TArray<TWeakObjectPtr<class UMeshComponent>> StreetParts;
+    TWeakObjectPtr<UPointLightComponent> TaproomLight;
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> InnFlames;
+    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UMaterialInstanceDynamic> Firelight;
+    int ActiveRoom=0;
     FPristonTwilight TwilightLights;
     void AdvanceLighting(float Dt);
     void UpdateFires(float Strength);

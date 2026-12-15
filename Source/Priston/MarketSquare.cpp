@@ -99,6 +99,7 @@ void FMarketBuilder::Lantern(V P, double Scale, float Radius, float Peak)
     {
         Town.Ring(At(Z),A*Scale,B*Scale,H*Scale,6,Tint);
     };
+    SnowCap(P,Scale);
     Band(-41,17,37,11,Iron);
     Band(-31,37,37,5,Brass);
     Glass(EMarketGlow::Lantern).Ring(At(-26),26*Scale,34*Scale,56*Scale,6,Dye(0xffd993));
@@ -194,6 +195,7 @@ void AMarketSquare::Assemble(bool bPlay)
         return Mesh;
     };
     Layout.Flush();
+    if(bPlay) Layout.Interiors();
     Chimneys=MoveTemp(Layout.Flues);
     BuildWeather(Layout.Waterways,Layout.Drifts,bPlay);
     if (bPlay) Lights = MoveTemp(Layout.Fixtures);
@@ -233,6 +235,7 @@ void AMarketSquare::Tick(float Dt)
     {
         AdvanceLighting(Dt);
         UpdateDoors(Dt);
+        UpdateFish(Dt);
         if (ShopRoof)
         {
             const auto* PC=GetWorld()->GetFirstPlayerController();
@@ -241,6 +244,4 @@ void AMarketSquare::Tick(float Dt)
         }
     }
     if (HasActorBegunPlay()) MixAmbience();
-    if (Air && Air->GetAvailableAudioByteCount()<48000)
-        Air->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()),Samples.Num()*sizeof(int16));
 }

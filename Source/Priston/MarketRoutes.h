@@ -15,7 +15,9 @@ inline const FName GateDoor(TEXT("SunGateDoor"));
 
 inline FVector Bunting(int Side, double T)
 {
-    return FVector(1236+420*T,Side*(1036+1090*T),429-82*FMath::Sin(T*UE_DOUBLE_PI));
+    // The western line follows the edge of the red awning and leaves
+    // the tavern sign, door and landing visible from the square.
+    return FVector(1236+(Side<0 ? -271 : 420)*T,Side*(1036+1090*T),429-82*FMath::Sin(T*UE_DOUBLE_PI));
 }
 
 // The four projecting arms are fixed to the piers, clear of the bridge deck.

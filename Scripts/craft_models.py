@@ -372,10 +372,100 @@ def kiln():
     chimney(-261,82,413)
 
 
-for index, base in enumerate(("Guildhall","Weaver","Malthouse","KilnRoof","CountingHouse","Dyers")):
+def sun_bell():
+    # Extend the gallery house with painted spandrels, fretwork, a gilded
+    # sundial, bellcote and a double row of scalloped bargeboards.
+    house(0)
+    lake, cream, copper = 0x1d5860, 0xffdf95, 0x588477
+    for side in (-1,1):
+        for x in (126,302):
+            box(side*x,-334,423,11,10,251,lake)
+            for z in (313,534):
+                lathe(side*x,-334,z,12,12,13,8,gold)
+        for j in range(9 if level<2 else 4):
+            t=(j+.5)/(9 if level<2 else 4)
+            x=side*(20+310*t)
+            z=935-360*t
+            slab([(x-18,z),(x,z-41),(x+18,z)],-383,15,lake)
+            if not level:
+                rod((x,-393,z-17),(x,-382,z-17),5,cream)
+        brace((side*11,-378,969),(side*355,-378,572),18,walnut)
+        brace((side*11,-389,969),(side*355,-389,572),6,gold)
+        for x in (110,183,282):
+            box(side*x,-354,549,58,15,27,lake)
+            rod((side*x,-368,550),(side*x,-361,550),9,gold)
+    for j in range(-5,5):
+        x=23+46*j
+        slab([(x-20,375),(x-13,349),(x,333),(x+13,349),(x+20,375)],-451,11,lake)
+        rod((x,-456,356),(x,-449,356),8,cream,6)
+    # Clock sun with tapered rays over the lintel.
+    rod((0,-357,821),(0,-385,821),71,lake,24)
+    rod((0,-385,821),(0,-399,821),31,gold,20)
+    for i in range(12):
+        a=2*pi*i/12
+        rod((34*cos(a),-391,821+34*sin(a)),(61*cos(a),-391,821+61*sin(a)),4,cream,5)
+    group("Painted gallery and sundial",WOOD)
+    for side in (-1,1):
+        box(61*side,-159,1052,19,100,190,walnut)
+        box(61*side,-159,1114,26,116,14,trim)
+    box(0,-159,1140,174,149,24,walnut)
+    lathe(0,-159,1151,121,22,130,8,copper,pi/8)
+    lathe(0,-159,1279,16,6,40,8,gold)
+    lathe(0,-159,1085,19,14,47,12,iron)
+    lathe(0,-159,1035,37,23,56,16,gold)
+    lathe(0,-159,1023,47,36,15,16,0x976137)
+    lathe(0,-159,1002,9,10,23,8,iron)
+    group("Copper bellcote",WOOD)
+
+
+def fishing_skiff():
+    # A five-metre clinker-built fishing boat. Curve the strakes up at
+    # the bow and stern. The keel sits 32 cm below the surface.
+    count=(20,14,8)[level]
+    def hull(t,h,s,inner=0):
+        breadth=86*(1-t*t*.95)*(.48+.52*h)
+        return (s*(breadth-inner),t*(227+23*h),-32+h*93+32*t*t)
+    for s in (-1,1):
+        for i in range(count):
+            a,b=2*i/count-1,2*(i+1)/count-1
+            for j in range(5):
+                def section(t):
+                    return [hull(t,j/5,s),hull(t,(j+1)/5,s),hull(t,(j+1)/5,s,3),hull(t,j/5,s,3)]
+                loft(section(a),section(b),(oak,trim,endgrain,0x236361,0xf4ce8e)[j])
+            rod(hull(a,1,s),hull(b,1,s),5,walnut,6)
+        rod((0,s*227,0),(0,s*250,102),7,walnut)
+        for j in (-3,-2,-1,0,1,2,3):
+            rod(hull(j/4,.14,s,4),hull(j/4,.94,s,4),3,trim,5)
+    for j in range(-4,5):
+        box(0,j*41,-5,84-3*j*j,39,6,endgrain)
+    for j in (-1,0,1):
+        box(0,j*113,42,142-28*abs(j),35,8,trim)
+    for s in (-1,1):
+        rod((s*35,-146,60),(s*44,113,53),3.6,oak,7)
+        box(s*44,145,53,18,74,6,0xb88a54)
+    if level<2:
+        for k in range(4):
+            for i in range(16):
+                def knot(q):
+                    a=2*pi*q/16
+                    return (21*cos(a),-58+21*sin(a),4+4*k)
+                rod(knot(i),knot(i+1),2,0xccae79,5)
+        for j in range(6):
+            box(38,-66+10*j,24,7,8,18,0xb94b2b if j%2 else chalk)
+    group("Pine skiff, oars, net floats and coiled line",WOOD)
+
+
+buildings=("Guildhall","Weaver","Malthouse","KilnRoof","CountingHouse","Dyers","SunBell","FishingSkiff")
+for index, base in enumerate(buildings):
+    if "--refine" in sys.argv and index < 6:
+        continue
     for level in range(3):
         rng.seed(5271+index)
-        if index==3:
+        if base=="SunBell":
+            sun_bell()
+        elif base=="FishingSkiff":
+            fishing_skiff()
+        elif index==3:
             kiln()
         else:
             house(index if index<3 else index-1)

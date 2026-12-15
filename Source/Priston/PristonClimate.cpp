@@ -70,7 +70,7 @@ void UPristonCalendar::NextSeason()
 
 float UPristonCalendar::FreshSnow() const
 {
-    return FMath::SmoothStep(WinterBase,1.f,Cover);
+    return FMath::SmoothStep(WinterBase,.91f,Cover);
 }
 
 float UPristonCalendar::SolarAltitude() const

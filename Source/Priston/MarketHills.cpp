@@ -52,7 +52,9 @@ void FMarketBuilder::Highlands()
                 const V N=((Point(I,J+1)-Point(I,J-1))^(Point(I+1,J)-Point(I-1,J))).GetSafeNormal();
                 const float Slope=FMath::Clamp(N.Z,0.,1.);
                 const float Height=P.Z+Ridge.FRandRange(-96,96);
-                const C Pine=FMath::Lerp(Dye(0x203f35),Dye(0x556b49),Slope);
+                const float Glade=FMath::SmoothStep(-.28f,.39f,FMath::PerlinNoise2D(FVector2D(P.X,P.Y)/1350.))*
+                    FMath::SmoothStep(.67f,.98f,Slope)*(1-FMath::SmoothStep(510.f,1930.f,Height));
+                const C Pine=FMath::Lerp(FMath::Lerp(Dye(0x203f35),Dye(0x556b49),Slope),Dye(0x809654),Glade);
                 const C Shale=FMath::Lerp(Dye(0x283a4b),Dye(0x768596),Slope*Slope);
                 const float Snow=FMath::SmoothStep(5820.f,7210.f,Height+940*(Slope-.65f));
                 const C Rock=FMath::Lerp(Pine,Shale,FMath::SmoothStep(1800.f,3490.f,Height+560*(1-Slope)));
@@ -83,7 +85,21 @@ void FMarketBuilder::Highlands()
             if(Root.Y>6350 && Mountain(Root)<-118) continue;
         }
         Root.Z=Mountain(Root)-35;
-        const double H=Ridge.FRandRange(630,1580)*(1-.000022*(Reach-Wall));
+        // Scatter scree, juniper and smaller firs along the broken tree line.
+        // Keep the public streets and lake surface free of rock outcrops.
+        if(I>=1450 && Root.Z>-176 && Ridge.FRand()<.61f)
+        {
+            for(int K=0;K<5;++K)
+            {
+                V P=Root+V(Ridge.FRandRange(-284,284),Ridge.FRandRange(-285,284),0);
+                P.Z=Mountain(P)-16;
+                if(P.Z<-173 || (FMath::Abs(P.X)<18840 && P.Y>-15340)) continue;
+                const double W=Ridge.FRandRange(58,208);
+                if(K%2) Town.Crown(P,V(W,W*.96,W*.68),K==1?Moss:Leaf);
+                else Town.Gem(P,V(W,W*.69,W*.71),Dye(0x59605b)*Ridge.FRandRange(.6,1.4),5);
+            }
+        }
+        const double H=Ridge.FRandRange(630,1580)*(1-.000022*(Reach-Wall))*(I>=1450?Ridge.FRandRange(.43,1.05):1.);
         const C Shade=FMath::Lerp(Dye(0x112d2b),Dye(0x456245),Ridge.FRand());
         const V Tip(Ridge.FRandRange(-39,45),Ridge.FRandRange(-41,34),H);
         Town.Beam(Root,Root+Tip*.58,19,Dark);
@@ -96,7 +112,7 @@ void FMarketBuilder::Highlands()
             V Last=Base+A;
             for (int J=1;J<=14;++J)
             {
-                V Next=Base+A.RotateAngleAxis(360.*J/14.,V::UpVector)*(J%2 ? .63 : 1.);
+                V Next=Base+A.RotateAngleAxis(360.*J/14.,V::UpVector)*(J%2 ? .63 : J==14 ? 1. : Ridge.FRandRange(.84,1.21));
                 if (J!=14) Next.Z+=R*Ridge.FRandRange(-.25,.26);
                 Town.Face(Last,Next,Apex,Shade*Ridge.FRandRange(.73f,1.26f));
                 Last=Next;

@@ -1,4 +1,5 @@
 #include "MarketBuilder.h"
+#include "MarketPlaces.h"
 #include "MarketRoutes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -10,6 +11,7 @@ void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bo
 {
     Frame();
     auto* Pavers=Owner.ClimateMaterial(Owner.Cobbles);
+    FRandomStream Field(Owner.Seed+Left*7+Inland*31);
     const int Rows=FMath::RoundToInt((Right-Left)/34.);
     const double Pitch=double(Right-Left)/Rows;
     constexpr int PatchRows=48;
@@ -42,6 +44,8 @@ void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bo
                 const double Outskirts=FMath::Max(FMath::Abs(X),FMath::Abs(Y));
                 const float Lawn=Bridge ? 0.f : FMath::SmoothStep(5250.,7300.,Outskirts)*
                     FMath::SmoothStep(385.,560.,Distance+Wear*91.)*FMath::SmoothStep(385.,635.,Shore-Y);
+                if(Lawn>.32f && Field.FRand()<(.64f+.31f*Wear)*Lawn)
+                    Tuft(P,Field.FRandRange(.52f,1.27f)+Wear*.31,Field);
                 if(Lawn>0)
                 {
                     const C Grass=FMath::Lerp(Dye(0x415833),Dye(0x859656),.51f+Wear*.7f);
@@ -68,6 +72,7 @@ void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bo
                 }
             }
         }
+        FlushMeadow();
         for(FFacets& Patch : Patches)
         {
             Town=MoveTemp(Patch);
@@ -426,7 +431,8 @@ void FMarketBuilder::Build()
     for(int S : {-1,1})
     {
         const double Yaw=S*90.;
-        House(V(1260,2680*S,0),Yaw+S*15, S>0?7:6,712);
+        if(S>0) House(V(1260,2680,0),105,7,712);
+        else House(MarketPlaces::Tavern,MarketPlaces::InnYaw,6,712);
         House(V(-812,2550*S,0),Yaw-S*9,S>0?3:1,767);
         House(V(-1630,2770*S,0),Yaw-S*14,S>0?1:8,681);
         House(V(-2460,1760*S,0),180-S*26,S>0?6:4,752);
@@ -519,4 +525,5 @@ void FMarketBuilder::Build()
     FireCourt();
     CivicWard();
     College();
+    FlushMeadow();
 }

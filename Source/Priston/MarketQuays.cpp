@@ -204,6 +204,10 @@ void FMarketBuilder::Pottery()
 
 void FMarketBuilder::Garden(V P, double Yaw, int Count)
 {
+    FRandomStream Field(Owner.Seed+int(P.X*19-P.Y));
+    for(int J=0;J<Count*4;++J)
+        Tuft(P+V(Field.FRandRange(-32*Count,32*Count),Field.FRandRange(-53,53),30).RotateAngleAxis(Yaw,V::UpVector),
+            Field.FRandRange(.74f,1.44f),Field);
     FRandomStream GardenSeed(Owner.Seed+int(P.X+P.Y));
     Frame(P,Yaw);
     const double Length=68*Count;

@@ -74,6 +74,8 @@ check_content() {
         Content/Art/SM_Weaver.uasset
         Content/Art/SM_Malthouse.uasset
         Content/Art/SM_KilnRoof.uasset
+        Content/Art/SM_SunBell.uasset
+        Content/Art/SM_FishingSkiff.uasset
         Content/Art/SM_CountingHouse.uasset
         Content/Art/SM_Dyers.uasset
         Content/Art/M_Craft.uasset
@@ -115,6 +117,12 @@ build_editor() {
 
 case "${1:-}" in
   build) build_editor; check_content ;;
+  refine)
+    build_editor
+    "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" --background --factory-startup --disable-autoexec \
+      --python-exit-code 1 --python "$PWD/Scripts/craft_models.py" -- "$PWD/Saved/Blender" --refine
+    generate_market -MarketRefine -RefreshWeather
+    check_content ;;
   editor) shift; exec "$EDITOR" "$PROJECT" -ModelContextProtocolStartServer "$@" ;;
   generate) generate_market ;;
   model) model_landmarks ;;
@@ -139,5 +147,5 @@ case "${1:-}" in
     "$APP/Contents/MacOS/Priston" -windowed -ResX=2560 -ResY=1440 -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep 'PristonTour PASS 2560x1440' "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|model|lighting|cobbles|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|lighting|cobbles|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

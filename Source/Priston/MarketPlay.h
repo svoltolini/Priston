@@ -28,6 +28,7 @@ public:
     virtual void BeginPlay() override;
     virtual void PlayerTick(float DeltaSeconds) override;
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+    int Hall() const { return Room; }
     ATownGuide* Guide() const { return LocalGuide.Get(); }
     bool InDialogue() const { return bTalking && LocalGuide.IsValid(); }
     const TArray<FVector>& Route() const { return Path; }
@@ -41,6 +42,8 @@ private:
     FVector2D CameraKeys = FVector2D::ZeroVector;
     FVector2D OrbitSpeed = FVector2D::ZeroVector;
 
+    int Room=0;
+    void Visit(int NextRoom);
     void Click();
     void OrbitKey(FVector2D Axis);
     void Look(const FInputActionValue& Value, FVector2D Axis);
@@ -59,6 +62,7 @@ private:
     bool bCapture = false;
     TOptional<FVector2D> TestCursor;
     int32 Stage = 0;
+    int32 FishPhase=0, RoomPhase=0;
     int32 SeasonStage = INDEX_NONE;
     int32 LightingStage = INDEX_NONE;
     float FlameLow = MAX_flt, FlameHigh = 0;
@@ -77,16 +81,19 @@ class PRISTON_API AMarketHUD : public AHUD
 public:
     virtual void DrawHUD() override;
     bool OverClose(float X, float Y) const;
-    bool OverName(float X, float Y) const { return NameBounds.IsInside(FVector2D(X,Y)); }
-    bool OverRoute(FVector2D Cursor) const { return RouteBounds.IsInside(Cursor); }
+    bool OverName(float X, float Y) const { return NameBounds.bIsValid && NameBounds.IsInside(FVector2D(X,Y)); }
+    bool OverRoute(FVector2D Cursor) const { return RouteBounds.bIsValid && RouteBounds.IsInside(Cursor); }
     FVector2D RouteCenter() const { return RouteBounds.GetCenter(); }
     bool OverCollege(FVector2D Cursor) const { return CampusBounds.bIsValid && CampusBounds.IsInside(Cursor); }
     FVector2D CollegeCenter() const { return CampusBounds.GetCenter(); }
     bool OverBank(FVector2D Cursor) const { return BankBounds.bIsValid && BankBounds.IsInside(Cursor); }
     FVector2D BankCenter() const { return BankBounds.GetCenter(); }
+    bool OverHall(FVector2D Cursor) const { return HallBounds.bIsValid && HallBounds.IsInside(Cursor); }
+    FVector2D HallCenter() const { return HallBounds.GetCenter(); }
     FVector RouteTarget() const { return Destination; }
     FVector2D CloseCenter() const { return (CloseMin+CloseMax)*.5; }
 private:
+    FBox2D HallBounds = FBox2D(ForceInit);
     FBox2D CampusBounds = FBox2D(ForceInit);
     FBox2D BankBounds = FBox2D(ForceInit);
     FBox2D RouteBounds = FBox2D(ForceInit);

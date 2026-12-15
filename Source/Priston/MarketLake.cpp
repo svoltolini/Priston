@@ -1,25 +1,10 @@
 #include "MarketBuilder.h"
 #include "MarketRoutes.h"
+#include "MarketShore.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace MarketArt;
-
-namespace
-{
-// In centimetres. The two central plots meet the original banks, leaving
-// the canal open. The lake edge changes at each headland and inlet.
-struct FBank
-{
-    int Left, Right, Inland, Shore;
-    int Jetty; // zero leaves this part of the promenade uninterrupted
-};
-constexpr FBank Banks[]={
-    {-18500,-14800,-9900,9600,0}, {-14800,-10600,-13500,12650,-12500},
-    {-10600,-5950,-14800,9150,-7970}, {-5950,2050,-13000,6900,830},
-    {2850,5950,-13000,6900,0}, {5950,10100,-13300,8700,8000},
-    {10100,14500,-15000,12050,0}, {14500,18100,-15000,13900,16150}
-};
-}
+using namespace MarketShore;
 
 void FMarketBuilder::PaveBanks()
 {
@@ -90,6 +75,39 @@ void FMarketBuilder::Embankment(V A, V B, bool Lakeside)
 void FMarketBuilder::Pier(V P)
 {
     Frame(P);
+    // Moored on the side opposite the large sailing boat.
+    const V Mooring(-426,669,WaterZ);
+    const FRotator Hull(0,3,0);
+    PlaceModel(Owner.FishingSkiff,P+Mooring,Hull.Yaw-90,V(1),Owner.CraftPaint);
+    // Dry floorboards sit above the water shader inside the hollow hull.
+    for(int J=-8;J<=8;++J)
+    {
+        const double T=J/9.;
+        Town.Plank(Mooring+Hull.RotateVector(V(0,J*23.6,5+28*T*T)),V(108-77*T*T,24,6),Bronze,Hull);
+    }
+    for(int K : {-1,1})
+    {
+        V Start(-249,630+K*210,73), End=Mooring+Hull.RotateVector(V(0,K*245,85));
+        V Prev=Start;
+        for(int J=1;J<=10;++J)
+        {
+            const V Next=FMath::Lerp(Start,End,J*.1)-V(0,0,26*FMath::Sin(UE_DOUBLE_PI*J/10));
+            Town.Beam(Prev,Next,3,Sand);
+            Prev=Next;
+        }
+    }
+    // A line of cork floats and a folded diamond-mesh net on the rail.
+    for(int K=0;K<10;++K)
+    {
+        const V A(-248,1050+K*21,73);
+        Town.Gem(A,V(6,10,8),K%3?Sand:Poppy,6);
+        for(int J=0;J<4;++J)
+        {
+            const V Q=A+V(-3,0,-16*J);
+            Town.Beam(Q,Q+V(0,21,-16),1.7,Bronze);
+            Town.Beam(Q-V(0,0,16),Q+V(0,21,0),1.7,Sand);
+        }
+    }
     Solid(V(0,735,-24),V(512,1470,48),true,true);
     for (int J=0;J<49;++J)
         Town.Plank(V(0,15+30*J,-6),V(515,29,12),Bronze*Dice.FRandRange(.91f,1.55f));
@@ -286,6 +304,47 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
         Arch(V(-309,S*221,224),54,12,Light,9);
     }
 
+    // Corbelled galleries, carved timber balusters and projecting flower
+    // boxes alternate with the enclosed oriels on the lake streets.
+    if(Style%3!=1)
+    {
+        const double Z=Style%3==0 ? 283 : H-256;
+        const double Span=Style%3==0 ? 292 : 174;
+        for(int I=0;I<7;++I)
+            Town.Plank(V(-316-I*15,0,Z),V(14,Span*2+24,12),Bronze);
+        for(int S : {-1,1})
+        {
+            Town.Rafter(V(-314,S*(Span-22),Z-91),V(-419,S*(Span-22),Z-5),13,Dark);
+            Town.Plank(V(-372,S*Span,Z+85),V(117,11,12),Oak);
+            for(int K=0;K<4;++K)
+                Town.Plank(V(-330-K*26,S*Span,Z+44),V(7,7,84),Shutter);
+        }
+        for(int K=0;K<=16;++K)
+        {
+            const V Post(-421,(K/8.-1.)*Span,Z);
+            Town.Plank(Post+V(0,0,43),V(9,9,85),Shutter);
+            Town.Ring(Post+V(0,0,31),10,6,27,6,Light);
+            if(K%4==0) Town.Gem(Post+V(0,0,96),V(9,9,14),Brass,6);
+        }
+        for(int R : {9,86})
+            Town.Plank(V(-421,0,Z+R),V(18,Span*2+24,13),Oak);
+        for(int S : {-1,1})
+        {
+            Town.Plank(V(-445,S*Span*.58,Z+67),V(33,123,28),Bronze);
+            for(int J=-4;J<=4;++J)
+            {
+                const V Shoot(-451,S*Span*.58+J*13,Z+87);
+                Town.Gem(Shoot,V(16,15,14),Moss,5);
+                Town.Gem(Shoot+V(-6,0,10+6*(J%2)),V(10,9,8),Style%2 ? Poppy:Linen,5);
+            }
+        }
+    }
+    for(int S : {-1,1})
+    {
+        const V Pipe(-339,S*(Half-11),0);
+        Town.Beam(Pipe+V(0,0,26),Pipe+V(0,0,H-38),11,Dye(0x58756c));
+        for(int K=0;K<Floors;++K) Town.Ring(Pipe+V(0,0,114+K*242),10,10,8,8,Brass);
+    }
     // A small repeated casement. Give the rear and gable walls windows too.
     auto Casement=[&](V Center,bool Louvers)
     {
@@ -308,6 +367,41 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
             }
         }
     };
+    // Ground-floor casements, painted corner stones and carved verge boards
+    // give the lanes between the houses inhabited faces as well.
+    for(int Side:{-1,1})
+    {
+        Frame(P,Yaw+Side*90);
+        for(int K:{-1,1})
+        {
+            Casement(V(-Half-3,K*131,157),Style%3!=1);
+            const V Edge(-Half-11,K*281,0);
+            for(int J=0;J<((H-101)/44);++J)
+            {
+                const int Width=J%2 ? 45 : 73;
+                Town.Box(Edge+V(0,K*(23-Width*.5),112+44*J),V(14,Width,41),
+                    (Style%4==2 ? Sand:Light)*Kiln.FRandRange(.83f,1.08f));
+            }
+            const V Gable(-Half-21,0,Peak-28);
+            const V Foot(-Half-21,K*308,H+3);
+            Town.Rafter(Gable,Foot,17,Dark);
+            for(int J=1;J<10;++J)
+            {
+                const V Dentil=FMath::Lerp(Gable,Foot,J*.1);
+                Town.Plank(Dentil-V(0,0,16),V(18,9,29),Shutter);
+                Town.Gem(Dentil-V(0,0,31),V(7,7,10),Brass,4);
+            }
+        }
+        const V Rose(-Half-15,0,H+(Peak-H)*.74);
+        for(int I=0;I<8;++I)
+        {
+            const V D=V::RightVector.RotateAngleAxis(45.*I,V::ForwardVector);
+            Town.Beam(Rose+D*11,Rose+D*36,8,Shutter);
+        }
+        Town.Gem(Rose,V(12,16,16),Gold,6);
+    }
+    Frame(P,Yaw+180);
+    for(int K:{-1,1}) Casement(V(-307,K*151,153),true);
     for(int J=1;J<Floors;++J)
     {
         const double Z=J*242+153;
@@ -330,7 +424,7 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
         for(int S : {-1,1})
         {
             Frame(P,Yaw+S*90);
-            for(int K : {-1,1}) Casement(V(-Half-2,K*128,Z),false);
+            for(int K : {-1,1}) Casement(V(-Half-2,K*128,Z),Style%2==0);
             if(J==Floors-1) Casement(V(-Half-2,0,H+117),false);
         }
     }
@@ -361,6 +455,25 @@ void FMarketBuilder::LakeWard()
         Waterways.Quad(P,P+V(250,0,0),P+V(250,250,0),P+V(0,250,0),Water);
     }
 
+    // Reed shelves and stones bridge the cut quay edge to the open lake.
+    FRandomStream Rush(227);
+    for(const auto& B:Banks)
+    {
+        for(int X=B.Left+210;X<B.Right-130;X+=437)
+        {
+            if((B.Left==-5950 && X<0) || (B.Jetty && FMath::Abs(X-B.Jetty)<666)) continue;
+            if(Rush.FRand()<.28f && B.Jetty!=830) continue;
+            for(int K=0;K<21;++K)
+            {
+                V Root(X+Rush.FRandRange(-154,154),B.Shore+Rush.FRandRange(31,142),WaterZ-14);
+                Town.Gem(Root,V(41,53,Rush.FRandRange(19,54)),Stone*Rush.FRandRange(.38,.72),6);
+                Tuft(Root,Rush.FRandRange(2.8,4.9),Rush,true);
+                Tuft(Root+V(0,34,0),Rush.FRandRange(2.2,3.4),Rush,true);
+            }
+        }
+        Flush();
+        FlushMeadow();
+    }
     int LastX=0, LastBank=0, LastShore=0;
     for(const FBank& B : Banks)
     {

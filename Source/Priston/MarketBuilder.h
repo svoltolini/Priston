@@ -46,12 +46,18 @@ struct FMarketBuilder
     // Local -X faces the street. Distances in centimetres.
     void Solid(V P, V Size, bool bCamera=true, bool bWalkable=false, FName Site=NAME_None);
     void Build();
+    void Interiors();
     UProceduralMeshComponent* Flush(UMaterialInterface* Surface=nullptr, const TArray<FVector2D>* UV=nullptr);
     void Paving();
     void Fountain();
     void Lantern(V P, double Scale, float Radius, float Peak);
     void Lamp(V P);
     void Drift(V P, double Radius);
+    FFacets Sward;
+    TArray<FVector2D> BladeUV;
+    void Tuft(V P, double Size, FRandomStream& Field, bool Reeds=false);
+    void FlushMeadow();
+    void SnowCap(V P, double Scale);
     void Torch(V P);
     void FireBasket(V P);
     void Bench(V P, double Yaw);

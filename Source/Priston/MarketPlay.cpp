@@ -1,5 +1,8 @@
 #include "MarketPlay.h"
 #include "MarketRoutes.h"
+#include "MarketSquare.h"
+#include "MarketPlaces.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "CivicSquare.h"
 #include "PristonClimate.h"
 #include "Engine/GameInstance.h"
@@ -43,6 +46,7 @@ void AMarketController::BeginPlay()
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("SeasonCycle"))) SeasonStage = 0;
     if (bTour && bCapture && (FParse::Param(FCommandLine::Get(),TEXT("TownViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("LakeViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("DetailViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("CollegeViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("CivicViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("GateViews")))) TownView = 0;
@@ -127,6 +131,22 @@ void AMarketController::Cancel()
     bApproaching = bTalking = false;
 }
 
+void AMarketController::Visit(int NextRoom)
+{
+    auto* Player=Cast<ATraveler>(GetPawn());
+    TActorIterator<AMarketSquare> Town(GetWorld());
+    if(!Player || !Town || (!NextRoom && !Room)) return;
+    if(NextRoom && (Room || NextRoom!=MarketPlaces::Nearby(Player->GetActorLocation()))) return;
+    const FVector Landing=NextRoom ? MarketPlaces::Entry(NextRoom) : MarketPlaces::Threshold(Room);
+    Cancel();
+    OrbitSpeed=FVector2D::ZeroVector;
+    Player->GetCharacterMovement()->StopMovementImmediately();
+    Player->SetActorLocation(Landing+FVector(0,0,100),false,nullptr,ETeleportType::TeleportPhysics);
+    Player->SetHallView(NextRoom!=0);
+    Room=NextRoom;
+    Town->SetRoom(Room);
+}
+
 void AMarketController::Click()
 {
     if (!GetPawn()) return;
@@ -137,6 +157,13 @@ void AMarketController::Click()
     if (InDialogue())
     {
         if (UI && UI->OverClose(Cursor.X,Cursor.Y)) Cancel();
+        return;
+    }
+    if(UI && UI->OverHall(Cursor))
+    {
+        if(Room) Visit(0);
+        else if(const int Door=MarketPlaces::Nearby(GetPawn()->GetActorLocation())) Visit(Door);
+        else GoTo(MarketPlaces::Threshold(MarketPlaces::Inn),false);
         return;
     }
     if (UI && UI->OverCollege(Cursor))
@@ -161,6 +188,16 @@ void AMarketController::Click()
     }
     FHitResult Hit;
     if (!GetHitResultAtScreenPosition(Cursor,ECC_Visibility,false,Hit)) return;
+    if(Room)
+    {
+        if(Hit.ImpactNormal.Z>.65) GoTo(Hit.ImpactPoint,false);
+        return;
+    }
+    if(Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(MarketPlaces::InnTag))
+    {
+        GoTo(MarketPlaces::Threshold(MarketPlaces::Inn),false);
+        return;
+    }
     if (Hit.GetComponent())
         for (const auto& Office:CivicSquare::Offices)
             if (Hit.GetComponent()->ComponentHasTag(Office.Id))

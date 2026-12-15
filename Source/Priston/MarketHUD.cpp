@@ -1,5 +1,6 @@
 #include "MarketPlay.h"
 #include "MarketRoutes.h"
+#include "MarketPlaces.h"
 #include "CivicSquare.h"
 #include "TownFigure.h"
 #include "PristonClimate.h"
@@ -71,7 +72,8 @@ void AMarketHUD::DrawHUD()
     const FVector Place=Controller->GetPawn() ? Controller->GetPawn()->GetActorLocation() : FVector::ZeroVector;
     const bool bCivic=CivicSquare::Contains(Place);
     const bool bCollege=CivicSquare::OnCampus(Place);
-    const TCHAR* Ward=bCollege ? TEXT("UNIVERSITY") : bCivic ? TEXT("CIVIC SQUARE") : Place.Y>5850 ? TEXT("LAKE SUNWELL") :
+    const int Room=Controller->Hall();
+    const TCHAR* Ward=Room ? MarketPlaces::Name(Room) : bCollege ? TEXT("UNIVERSITY") : bCivic ? TEXT("CIVIC SQUARE") : Place.Y>5850 ? TEXT("LAKE SUNWELL") :
         Place.Y<-5950 ? TEXT("UPPER RIVER") : Place.X>5950 ? TEXT("LINDEN HILL") :
         Place.X<-5950 ? TEXT("ORCHARD WARD") : TEXT("SUNWELL MARKET");
     Label(Ward,Margin+123*S,Margin+7*S,1.01f,Gold);
@@ -90,6 +92,7 @@ void AMarketHUD::DrawHUD()
 
     // A mouse destination uses the ordinary walking path. Re-clicking
     // the ground or pressing Escape cancels the trip at any point.
+    HallBounds.Init();
     RouteBounds.Init();
     BankBounds.Init();
     CampusBounds.Init();
@@ -109,15 +112,23 @@ void AMarketHUD::DrawHUD()
             Diamond(Margin+27*S,Top+15*S,7*S);
             Label(Text,Margin+123*S,Top+7*S,.98f,Hover?Gold:Ivory);
         };
-        Link(Margin+54*S,RouteBounds,bAtLake?TEXT("Walk to market"):TEXT("Walk to lake"));
-        if(!bCivic) Link(Margin+88*S,BankBounds,TEXT("Walk to bank"));
-        if(!bCollege) Link(Margin+(bCivic?88:122)*S,CampusBounds,TEXT("Walk to university"));
+        if(Room) Link(Margin+54*S,HallBounds,TEXT("Return outside"));
+        else
+        {
+            Link(Margin+54*S,RouteBounds,bAtLake?TEXT("Walk to market"):TEXT("Walk to lake"));
+            if(!bCivic) Link(Margin+88*S,BankBounds,TEXT("Walk to bank"));
+            if(!bCollege) Link(Margin+(bCivic?88:122)*S,CampusBounds,TEXT("Walk to university"));
+            const int Door=MarketPlaces::Nearby(Place);
+            if(Door || Place.Size2D()<4800)
+                Link(Margin+(bCivic||bCollege?122:156)*S,HallBounds,
+                    Door ? MarketPlaces::Prompt(Door) : TEXT("Walk to tavern"));
+        }
     }
     NameBounds.Init();
     ATownGuide* Guide=Controller->Guide();
     if (!Controller->InDialogue())
     {
-        if (Guide)
+        if (!Room && Guide)
         {
             const FVector Tag = Project(Guide->GetActorLocation()+FVector(0,0,157));
             if (Tag.Z>0 && Controller->LineOfSightTo(Guide))

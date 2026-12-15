@@ -202,11 +202,16 @@ def landmark_mesh(name, width_cm, height_cm, lods=False):
     return mesh
 
 
+def waterside():
+    return dict(sun_bell=landmark_mesh("SM_SunBell", 794, 1319, True),
+                fishing_skiff=landmark_mesh("SM_FishingSkiff", 514, 136, True))
+
+
 def landmarks():
     timber = craft_material()
     leaves = craft_material(True)
     weather = weather_materials(create, craft_texture, timber, leaves)
-    return dict(**weather, sun_gate=landmark_mesh("SM_SunGate", 1312, 1235),
+    return dict(**weather, **waterside(), sun_gate=landmark_mesh("SM_SunGate", 1312, 1235),
                 cathedral=landmark_mesh("SM_Cathedral", 1916, 2182),
                 craft_paint=timber, leaf_paint=leaves,
                 guildhall=landmark_mesh("SM_Guildhall", 788, 1051, True),
@@ -287,7 +292,12 @@ def build():
     ue.log("PRISTON_MARKET_SAVED")
 
 
-if "-MarketCobblesOnly" in ue.SystemLibrary.get_command_line():
+if "-MarketRefine" in ue.SystemLibrary.get_command_line():
+    material()
+    weather_materials(create, craft_texture, craft_material(), craft_material(True))
+    blueprint("BP_Sunwell", ue.MarketSquare, **waterside())
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-MarketCobblesOnly" in ue.SystemLibrary.get_command_line():
     # Rebuild just the existing paving material without resaving the town.
     paving = ASSETS.load_asset("/Game/Art/M_Cobbles")
     assert paving

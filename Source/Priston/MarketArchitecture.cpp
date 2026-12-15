@@ -1,4 +1,5 @@
 #include "MarketBuilder.h"
+#include "MarketPlaces.h"
 #include "MarketRoutes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
@@ -132,8 +133,9 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
     const double W=Width/660.;
     Frame(Pos,Yaw);
     const double Height=H*(Tall ? 794. : 571.);
-    Solid(V(0,0,Height*.5),V(556,Width,Height));
-    PlaceModel(Homes[Type],Pos,Yaw,V(W,1,H),Owner.CraftPaint);
+    const bool Tavern=Pos.Equals(MarketPlaces::Tavern,1.);
+    Solid(V(0,0,Height*.5),V(556,Width,Height),true,false,Tavern?MarketPlaces::InnTag:NAME_None);
+    PlaceModel(Tavern ? Owner.SunBell.Get():Homes[Type],Pos,Yaw,V(W,1,H),Owner.CraftPaint);
 
     // The panes sit between the inset backing and the leadwork in the FBX.
     // Animate them with the existing staggered evening lights.
@@ -171,6 +173,13 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
         for(int S : {-1,1}) Pane(V(-320,S*154,625));
     else if(Type==3) Pane(V(-407,0,904));
     else Pane(V(-341,0,Type==2 ? 877 : 661));
+    if(Tavern)
+    {
+        Town.Box(V(-463,0,293),V(24,359,51),Jade);
+        for(int S : {-1,1}) Town.Box(V(-466,0,293+S*27),V(27,379,6),Brass);
+        Inscribe(V(-478,0,293),TEXT("SUN & BELL"),313,Linen);
+        LightAt(V(-515,0,330),Dye(0xffc380),435,39400,EMarketGlow::Lantern);
+    }
     TradeSign(V(-287,0,0),Style);
     if(Inner)
     {
