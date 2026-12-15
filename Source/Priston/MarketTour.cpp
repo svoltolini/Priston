@@ -210,6 +210,7 @@ void AMarketController::AdvanceTour(float Dt)
     const auto Device = FInputDeviceId::CreateFromInternalId(0);
     auto Key = [&](FKey K, EInputEvent Event)
     {
+        if(K==EKeys::LeftMouseButton) CapturePointerInput(Event);
         Super::InputKey(FInputKeyEventArgs(Viewport,Device,K,Event,Event==IE_Released ? 0.f : 1.f,
             false,FPlatformTime::Cycles64()));
     };
@@ -422,17 +423,25 @@ void AMarketController::AdvanceTour(float Dt)
             {TEXT("Standard"),{-4410,10140,1839},{-4885,10439,1842},55},
             {TEXT("Arch"),{2300,-11980,32},{2450,-10780,86},69},
             {TEXT("Mill"),{1150,-10800,581},{3150,-10717,253},79},
-            {TEXT("Wheel"),{1986,-10174,241},{2720,-9790,76},74}
+            {TEXT("Wheel"),{1986,-10174,241},{2720,-9790,76},74},
+            {TEXT("Cellar"),{1405,-1940,108},{1192,-2324,109},55},
+            {TEXT("Cooper"),{1080,-1855,135},{1165,-2325,102},56},
+            {TEXT("TavernFront"),{1438,-1809,223},{1270,-2370,230},81},
+            {TEXT("Summits"),{4761,7880,481},{8500,21000,1890},62},
+            {TEXT("Shore"),{-334,5840,530},{2160,11900,620},65},
+            {TEXT("Grain"),{3012,-10449,110},{3420,-10153,66},52},
+            {TEXT("Landing"),{6130,13500,910},{8785,8312,430},65}
         };
+        const bool bAlpine=FParse::Param(FCommandLine::Get(),TEXT("AlpineViews"));
         const bool bCourt=FParse::Param(FCommandLine::Get(),TEXT("CourtViews"));
         const bool bDetail=FParse::Param(FCommandLine::Get(),TEXT("DetailViews"));
         const bool bCollege=FParse::Param(FCommandLine::Get(),TEXT("CollegeViews"));
         const bool bCivic=FParse::Param(FCommandLine::Get(),TEXT("CivicViews"));
         const bool bGate=FParse::Param(FCommandLine::Get(),TEXT("GateViews"));
         const bool bLake=FParse::Param(FCommandLine::Get(),TEXT("LakeViews"));
-        if (TownView==0 && (bCourt || bDetail || bCollege || bCivic || bGate || bLake))
+        if (TownView==0 && (bAlpine || bCourt || bDetail || bCollege || bCivic || bGate || bLake))
         {
-            const TCHAR* First=bCourt ? TEXT("StarwaterCourt") : bDetail ? TEXT("SunBell") : bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
+            const TCHAR* First=bAlpine ? TEXT("Cellar") : bCourt ? TEXT("StarwaterCourt") : bDetail ? TEXT("SunBell") : bCollege ? TEXT("University") : bCivic ? TEXT("Bank") : bGate ? TEXT("GateFront"):TEXT("Lake");
             while(TownView<UE_ARRAY_COUNT(Views) && FCString::Strcmp(Views[TownView].Name,First)!=0)
                 ++TownView;
         }
@@ -444,6 +453,7 @@ void AMarketController::AdvanceTour(float Dt)
         }
         else if (TownView > 0 && Elapsed < 1.6f) return;
         if (TownView == UE_ARRAY_COUNT(Views) ||
+                 (!bAlpine && FCString::Strcmp(Views[TownView].Name,TEXT("Cellar"))==0) ||
                  (bDetail && !bCourt && FCString::Strcmp(Views[TownView].Name,TEXT("StarwaterCourt"))==0) ||
                  (bLake && !bGate && !bCivic && FCString::Strcmp(Views[TownView].Name,TEXT("GateFront"))==0) ||
                  (bGate && !bCivic && !bCollege && FCString::Strcmp(Views[TownView].Name,TEXT("Bank"))==0) ||
@@ -549,6 +559,7 @@ void AMarketController::AdvanceTour(float Dt)
             // Runtime-generated tiles can outlast warm-up on a busy machine.
             // Measure the complete connected surface, never a partial build.
             if (Elapsed < 4 || UNavigationSystemV1::IsNavigationBeingBuiltOrLocked(GetWorld())) break;
+            if(!PristonGraphics::Matches(Graphics)) { Fail(TEXT("initial graphics preset")); return; }
             if (!Guide()) { Fail(TEXT("missing guide")); return; }
             if(FParse::Param(FCommandLine::Get(),TEXT("SoundCheck")) && !FSunwellSound::Check())
                 { Fail(TEXT("sound zones or waveform levels")); return; }
@@ -743,8 +754,12 @@ void AMarketController::AdvanceTour(float Dt)
             {
                 UE_LOG(LogTemp,Display,TEXT("PristonTour orbit active=%d delta=%.2f"),int(bOrbit),OrbitDelta.X);
                 Key(EKeys::RightMouseButton,IE_Released);
+                Elapsed=0;
                 break;
             }
+            // Count completed camera ticks after dispatch, even at low frame rates.
+            if(Elapsed-Dt<.38f) break;
+            if(FMath::Abs(Player->ActualZoom()-Player->Distance())>3.f) { Fail(TEXT("zoom settling")); return; }
             UE_LOG(LogTemp,Display,TEXT("PristonTour heading=%.1f distance=%.1f"),Player->Heading(),Player->Distance());
             if (!FMath::IsNearlyEqual(Player->Distance(),1420.f) ||
                 !FMath::IsNearlyEqual(Player->Heading(),161.f,.3f))
@@ -755,7 +770,7 @@ void AMarketController::AdvanceTour(float Dt)
             Next();
             break;
         case 4:
-            if (Elapsed<.44f) break;
+            if (Elapsed-Dt<.44f) break;
             Key(EKeys::D,IE_Released);
             Key(EKeys::W,IE_Released);
             if (FVector::Dist2D(Here,Origin)>12 || Player->Tilt()>-46 ||
@@ -769,7 +784,10 @@ void AMarketController::AdvanceTour(float Dt)
             break;
         case 5:
             if (IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
-            if (Elapsed<.5f) break;
+            // Release on the return heading. Under load the two key holds
+            // can have different numbers of completed controller ticks.
+            if(Elapsed<1.f && (FRotator::NormalizeAxis(Player->Heading()-161.f)>5.f ||
+                FVector::Dist2D(Here,Origin)<90)) break;
             Key(EKeys::A,IE_Released);
             Key(EKeys::S,IE_Released);
             if (Path.IsEmpty() || FVector::Dist2D(Here,Origin)<90 || Player->Tilt()<-43 ||
@@ -811,6 +829,16 @@ void AMarketController::AdvanceTour(float Dt)
         case 9:
             if (IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
             if (InDialogue()) { Fail(TEXT("closing dialogue")); return; }
+            if(FParse::Param(FCommandLine::Get(),TEXT("GraphicsWalk")))
+            {
+                if(Elapsed<.45f) break;
+                Origin=Here;
+                TestCursor=CastChecked<AMarketHUD>(GetHUD())->GraphicsCenter();
+                Key(EKeys::LeftMouseButton,IE_Pressed);
+                Stage=54;
+                Elapsed=0;
+                break;
+            }
             if (bCapture && FParse::Param(FCommandLine::Get(),TEXT("TownViews")))
             {
                 Player->Orbit(90-Player->Heading(),-52-Player->Tilt());
@@ -1005,9 +1033,34 @@ void AMarketController::AdvanceTour(float Dt)
             Next();
             break;
         case 45:
-            if(Elapsed<.37f) break;
+            // Input is dispatched after AdvanceTour. Measure from the first
+            // held sample rather than including the previous frame's delta.
+            if(!SteerFrames)
+            {
+                if(!bSteering)
+                {
+                    if(Elapsed>.65f) { Fail(TEXT("held input did not start")); return; }
+                    break;
+                }
+                Elapsed=0;
+            }
+            if(Elapsed<.33f)
+            {
+                // Sweep the OS-independent test cursor continuously over
+                // an open lane. Count distinct simulated steering samples.
+                if(Path.IsEmpty() || !bSteering) { Fail(TEXT("lost held route")); return; }
+                if(!LastSteerAim.Equals(Path.Last(),.1)) ++SteerUpdates;
+                LastSteerAim=Path.Last();
+                ++SteerFrames;
+                FVector2D Point;
+                if(!ProjectWorldLocationToScreen(FVector(-1040,206-260*(Elapsed-.28),0),Point))
+                    { Fail(TEXT("pointer sweep")); return; }
+                TestCursor=Point;
+                break;
+            }
+            if(!SteerFrames || SteerUpdates*5<SteerFrames*4) { Fail(TEXT("stale steering samples")); return; }
             if(!bSteering || Path.IsEmpty() || Here.Y<Origin.Y+32) { Fail(TEXT("hold ground")); return; }
-            if(bCapture && Elapsed-Dt<.37f)
+            if(bCapture && Elapsed-Dt<.33f)
             {
                 FScreenshotRequest::RequestScreenshot(TEXT("MarketSteer.png"),true,false);
                 break;
@@ -1029,7 +1082,14 @@ void AMarketController::AdvanceTour(float Dt)
         case 47:
             if(Elapsed<.21f) break;
             if(!Path.IsEmpty() || InDialogue() || !bSteering) { Fail(TEXT("steer over UI")); return; }
-            TestCursor=FVector2D(Viewport->GetSizeXY())*.5;
+            {
+                // Centre-screen can point at the fountain after a long sweep.
+                // Resume on a known clear part of the road behind us.
+                FVector2D Ground;
+                if(!ProjectWorldLocationToScreen(FVector(-1540,-180,0),Ground))
+                    { Fail(TEXT("resume projection")); return; }
+                TestCursor=Ground;
+            }
             Next();
             break;
         case 48:
@@ -1044,6 +1104,8 @@ void AMarketController::AdvanceTour(float Dt)
             if(Elapsed<.6f) break;
             if(!Path.IsEmpty() || bSteering || FVector::Dist2D(Origin,Here)>20)
                 { Fail(TEXT("release steering")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour steering targets=%d frames=%d release_cm=%.1f"),
+                SteerUpdates,SteerFrames,FVector::Dist2D(Origin,Here));
             UE_LOG(LogTemp,Display,TEXT("PristonTour held ground, turn, UI exclusion, resume and release passed"));
             Stage=15;
             break;
@@ -1372,6 +1434,61 @@ void AMarketController::AdvanceTour(float Dt)
             else { Stage=15; Elapsed=0; }
             break;
         }
+        case 54:
+        case 55:
+        case 56:
+        case 57:
+        {
+            if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            // Let temporal AA accumulate a fresh history after changing scale.
+            if(++GraphicsFrames<14 || Elapsed-Dt<.65f) break;
+            if(!GraphicsOpen() || bGroundDown || !Path.IsEmpty()) { Fail(TEXT("graphics click leaked")); return; }
+            const int32 Choice=Stage-55;
+            if(Choice>=0)
+            {
+                if(Graphics!=Choice || !PristonGraphics::Matches(Choice) || !bGraphicsSaved ||
+                    PristonGraphics::Load(true)!=Choice) { Fail(TEXT("graphics apply or reload")); return; }
+                if(bCapture && TestCursor.IsSet())
+                {
+                    TestCursor.Reset();
+                    FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("MarketGraphics%s.png"),
+                        PristonGraphics::Profiles[Choice].Name),true,false);
+                    break;
+                }
+            }
+            if(Stage<57)
+            {
+                TestCursor=CastChecked<AMarketHUD>(GetHUD())->ProfileCenter(Choice+1);
+                Key(EKeys::LeftMouseButton,IE_Pressed);
+            }
+            else Key(EKeys::Escape,IE_Pressed);
+            GraphicsFrames=0;
+            Next();
+            break;
+        }
+        case 58:
+            if(IsInputKeyDown(EKeys::Escape)) Key(EKeys::Escape,IE_Released);
+            if(Elapsed<.25f) break;
+            if(GraphicsOpen()) { Fail(TEXT("graphics Escape")); return; }
+            Key(EKeys::G,IE_Pressed);
+            Next();
+            break;
+        case 59:
+            if(IsInputKeyDown(EKeys::G)) Key(EKeys::G,IE_Released);
+            if(Elapsed<.25f) break;
+            if(!GraphicsOpen()) { Fail(TEXT("graphics shortcut")); return; }
+            TestCursor=FVector2D(Viewport->GetSizeXY())*.5;
+            Key(EKeys::LeftMouseButton,IE_Pressed);
+            Next();
+            break;
+        case 60:
+            if(IsInputKeyDown(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton,IE_Released);
+            if(Elapsed<.3f) break;
+            if(GraphicsOpen() || bGroundDown || !Path.IsEmpty() || FVector::Dist2D(Here,Origin)>2)
+                { Fail(TEXT("graphics dismissal moved player")); return; }
+            UE_LOG(LogTemp,Display,TEXT("PristonTour Low Medium High apply, reload, shortcut and dismissal passed"));
+            Stage=15;
+            break;
         case 15:
             if(FParse::Param(FCommandLine::Get(),TEXT("SoundCheck")) &&
                !FParse::Param(FCommandLine::Get(),TEXT("NoSound")))

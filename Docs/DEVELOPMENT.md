@@ -21,7 +21,7 @@ If the compiler is missing, use `xcodebuild -downloadComponent MetalToolchain`. 
 
 MarketSquare.cpp assembles the town, lighting groups and collision. MarketStreets.cpp lays out the blocks and street furniture. MarketArchitecture.cpp places the Blender houses, fits the illuminated panes and trade signs, and builds the walls and towers. MarketQuays.cpp builds the canal, walkable bridges and pottery interior. The pottery roof is attached to the shop sign. Both hide when the local player approaches the doorway and return when the player leaves. Each building has a separate mesh for visibility culling. Facets.h projects centimetre-scale coordinates onto weathered surfaces. TownFigure.cpp animates the temporary cast. MarketPlay.cpp handles local Enhanced Input, navigation and interaction requests. MarketHUD.cpp draws the prompts and dialogue. The guide's range check belongs to the character. A future networked version will need server validation, replication and client testing.
 
-The level, ten static meshes, ten materials, four textures, ten voice clips and four Blueprints use Git LFS when versioned. A source-only checkout generates the town on first build. Voice clips are separate and can be regenerated as described below. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
+The level, ten static meshes, ten materials, six textures, ten voice clips and four Blueprints use Git LFS when versioned. A source-only checkout generates the town on first build. Voice clips are separate and can be regenerated as described below. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
 
 ### Blender buildings and vegetation
 
@@ -101,9 +101,32 @@ Use `./Scripts/mac.sh refine` with the editor closed to upgrade an existing 0.1.
 - `MarketMeadow.cpp` batches grass blades, reeds, flowers and snow caps. In M_Leaves the U coordinates 4, 6 and 8 select grass, petals and lamp caps. V represents the inverse bend weight on blades and the lift in centimetres on caps. Keep the roots fixed and exclude all these sections from navigation. M_Cobbles combines the existing T_Sett channels at different scales for pasture, damp soil and stone.
 - `MarketSound.cpp` queues stereo PCM in 25 ms blocks with about 120 ms of headroom. The game thread samples the player position and camera yaw. `SunwellSound.cpp` smooths gains per sample and schedules original sounds at 24 kHz. The river follows its centreline, the lake follows the nearest shore and the fountain and fire court use point sources. The pottery shop and the three rooms reduce the outdoor mix. Wind, season, cloud and solar altitude shape the wildlife and background. The church bell rings on the hour from 07:00 to 21:00, with a cooldown for time previews.
 
+### Alpine materials and woodland
+
+The tracked materials are ready to use. To rebuild their graphs, checkpoint local edits and close the editor. Run `./Scripts/mac.sh build` then `./Scripts/mac.sh alpine`. This updates M_Sunwell, M_Craft, M_Cobbles, M_Leaves, M_River and M_Sky without saving the map or Blueprints. The command imports missing Alpine textures. For changes to existing source textures, rerun the Blender script and reimport the two TGAs before rebuilding graphs.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --disable-autoexec \
+  --python-exit-code 1 --python "$PWD/Scripts/alpine_maps.py" -- "$PWD/Saved/Blender"
+```
+
+T_Limewash stores the relief slope in red and green, brightness in blue and decay in alpha. T_SilverFir contains two crossed-tree profiles. Its four channels store light, needle colour weighting, density and coverage. M_Leaves reserves the U range 10–11 for distant firs. `MarketHills.cpp` batches those trees by angle and keeps them outside the walkable area. For the opaque procedural surfaces in M_Sunwell, vertex alpha selects timber (0.25), mountain (0.5), iron (0.75) or ordinary paint (1). Keep the surface tags constant across a face.
+
+### Graphics presets
+
+`PristonGraphics` applies the scene render percentage together with Unreal's shadow, reflection, post-processing and effects quality groups. Keep UI hit testing at viewport resolution. Opening the menu stops the current trip. A click outside dismisses the menu and consumes that click. Press G again or Escape to close by keyboard.
+
+The controller stores the selected name under the game's local `Saved/Settings/Graphics.txt`. Missing or unrecognised values select High. An unsuccessful save leaves the setting active for the current session and shows a warning in the panel. Play in Editor restores the editor's quality levels at the end of play.
+
+Automated tours start on High unless passed `-GraphicsPreset=Low` or `-GraphicsPreset=Medium`. The graphics walk selects each row, checks Unreal's live settings and reads the choice back from `Saved/Tests/Graphics.txt`. It exercises Escape, G and clicking away, including a check for accidental player movement.
+
 ### Steering, Sun Mill and Starwater Court
 
-A ground press takes the normal path immediately. After 220 ms the controller starts following the pointer, asking Recast for at most one update every 85 ms and skipping small destination changes. Only a press that starts on ground can steer. Buttons, names, doors and buildings retain their own click actions. The cursor tip and button tests share canvas coordinates while traces use viewport pixels. Keep both gameplay cameras unconstrained.
+The controller records the pixel and world hit at button down so a moving camera cannot change a click while Enhanced Input dispatches it. A ground press takes the normal route immediately. After 220 ms the controller projects the pointer onto navigation and checks the direct route every frame. A blocked line falls back to a full route search at most every 50 ms. A brief trace miss has a 60 ms grace period. Moving over a control clears the route immediately. Releasing a held press starts braking on that input event. Only ground presses can start steering.
+
+Run `python3 Scripts/compass_cursor.py` to regenerate the two 64-pixel cursors. The PNGs are staged loose for the native loader. Keep the tip at (2,2) in a 32-point image. The game uses the HUD fallback if native registration fails. Automated screenshots draw the simulated pointer on the canvas because hardware cursors do not appear in a viewport capture. The cursor tip and button tests share canvas coordinates while traces use viewport pixels. Keep both gameplay cameras unconstrained.
+
+The camera eases toward a zoom target. The boom retracts immediately when blocked and eases out along the current trace after the obstruction clears. Camera lag is limited to 28 cm. Mouse drag deltas are conserved across frames, including the brief tail after release.
 
 `MarketRoutes::MillBridge` marks the upper crossing. Its crown function drives the individual stones and the sloped collision slabs in `MarketMill.cpp`. Keep the canal rails open between the lamp pairs. The hoist sits above the towpath. The only rotating part is a single mesh at its hub.
 
@@ -154,6 +177,11 @@ git lfs fsck
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -RoomWalk -MarketSnow
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -LakeWalk -FishWatch
 ./Scripts/mac.sh tour -RenderOffScreen -DeterministicAudio -SoundCheck
+./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -GraphicsWalk
+./Scripts/mac.sh tour -RenderOffScreen -NoSound -PointerWalk -GraphicsPreset=Low
+./Scripts/mac.sh tour -RenderOffScreen -NoSound -PointerWalk -GraphicsPreset=Medium
+./Scripts/mac.sh tour -RenderOffScreen -NoSound -PointerWalk -GraphicsPreset=High
+./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -AlpineViews -MarketHour=9
 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -CourtViews
 ./Scripts/mac.sh tour -RenderOffScreen -NoSound -MillWalk
 PRISTON_TOUR_SIZE=1728x1117 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -PointerWalk
@@ -189,7 +217,7 @@ Use `-DetailViews` to inspect the inn, fishing boat, reeds, grass, balconies, la
 
 `-SoundCheck` validates source direction, seasonal gains, waveform peaks and RMS levels. It writes `SunwellMix.pcm` under the packaged app’s Saved directory. This is 64 seconds of signed 16-bit little-endian stereo at 24 kHz before the master volume. The eight-second sections are the fountain, river, lake with a splash, summer lake at night, winter lake at night, tavern, portal and market with the music off. Use `-DeterministicAudio` to exercise Unreal’s offline audio device and check that the procedural stream is consumed. With `-NoSound` only the generator is checked.
 
-`-PointerWalk` holds a ground press, changes direction, crosses a HUD control, resumes and releases. The tour checks both sides of the Farewell button edge from the physical viewport size. It injects input in the controller and does not move the desktop mouse. `-MillWalk` follows the shortcut, then crosses the arch in both directions. `-CourtViews` captures the galleries, trees, cloth, bridge and wheel.
+`-PointerWalk` holds a ground press, changes direction, crosses a HUD control, resumes and releases. The sweep counts distinct destinations over 330 ms and checks braking distance. The tour checks both sides of the Farewell button edge from the physical viewport size. It injects input in the controller and does not move the desktop mouse. `-MillWalk` follows the shortcut, then crosses the arch in both directions. `-CourtViews` captures the galleries, trees, cloth, bridge and wheel.
 
 Use `-PortalWalk` alone or with `-SoundCheck`. It tests the HUD route, M key in both directions, landing distance, floor click and clear passage across the seal. Screenshot mode also captures the approach, the resting compass, the light sweep and two views of the active seal.
 
@@ -233,6 +261,9 @@ These samples used the packaged Apple Silicon Development app on an M5 Max. Each
 | 0.1.13 | 22:00 clear, offline mixer | 8.72 ms | 9.12 ms | 114.7 |
 | 0.1.14 | 15:00 clear, sound disabled | 8.34 ms | 9.17 ms | 119.9 |
 | 0.1.14 | 22:00 clear, offline mixer | 8.73 ms | 9.12 ms | 114.5 |
+| 0.1.15 | 15:00 clear, Low, sound disabled | 22.08 ms | 30.54 ms | 45.3 |
+| 0.1.15 | 15:00 clear, Medium, sound disabled | 24.77 ms | 32.61 ms | 40.4 |
+| 0.1.15 | 15:00 clear, High, sound disabled | 32.69 ms | 45.34 ms | 30.6 |
 
 All three 0.1.5 runs reached the same 120 FPS cadence, with 784 measured frames per run. The measurements show that these routes met the 16.67 ms budget at the 95th percentile. They do not measure performance with a crowd or the maximum rate the GPU can sustain. Repeat the tests for a populated square when multiplayer is available.
 
@@ -307,3 +338,11 @@ Simulated input passed at 2560 × 1440 and 3410 × 2130 in the arm64 package and
 The day and night resident tours used the four detailed outfits, tested the voices and recorded each work pose and conversation. The timing samples above used offscreen Metal rendering with the same outfits. They exclude screenshot capture, desktop presentation and live speaker playback.
 
 The compass returned to its resting state and lit again on re-entry during daylight, at night and in snow. The room walk entered the banking hall, library and inn and restored the street camera after each visit. The live editor reported `/Game/Maps/MarketSquare` after the rebuild.
+
+### Alpine checks in 0.1.15
+
+The Mac package registered the native pointer pair. During the 1440p sweep the navigation target changed on every sampled frame across Low (19), Medium (12) and High (14). The player moved 6.7, 3.8 and 4.6 cm respectively after release. A separate 30 FPS cap test at 1920 × 1080 included the click on Mira during orbit. The timing walk allows 380 ms of completed camera ticks for drag and zoom to settle.
+
+The three preset runs were consecutive offscreen Metal walks. Each missed the 16.67 ms budget for 60 FPS. The Mac reported a low battery on a 30 W adapter. The same art ran much faster in earlier tests before the menu landed. Power and load were uncontrolled, so repeat these walks at a normal charge before estimating sustained performance. Injected input cannot measure hardware input latency or desktop presentation.
+
+The packaged graphics walk passed at 2560 × 1440 in daylight and 3410 × 2130 at sunset. Both runs switched all three profiles, read back the saved test preferences and checked keyboard and mouse dismissal.

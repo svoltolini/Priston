@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "TownFigure.generated.h"
 
@@ -20,7 +21,15 @@ public:
 
 class UCameraComponent;
 class UProceduralMeshComponent;
-class USpringArmComponent;
+// Pull in immediately at a wall. Return to the orbit gradually when clear.
+UCLASS()
+class PRISTON_API UPristonBoom : public USpringArmComponent
+{
+    GENERATED_BODY()
+public:
+    virtual FVector BlendLocations(const FVector& Desired,const FVector& Hit,bool bBlocked,float Dt) override;
+    float Obstruction=0;
+};
 
 UCLASS(Abstract)
 class PRISTON_API ATownFigure : public ACharacter
@@ -64,12 +73,14 @@ public:
     float Heading() const;
     float Tilt() const;
     float Distance() const;
+    float ActualZoom() const { return Boom->TargetArmLength; }
     void SetRunning(bool bRunning);
 private:
     bool bIndoors=false;
     FRotator StreetView{};
     float StreetDistance=0;
-    UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Boom;
+    float ZoomTarget=2180;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UPristonBoom> Boom;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> View;
 };
 

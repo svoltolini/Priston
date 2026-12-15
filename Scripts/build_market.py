@@ -70,7 +70,7 @@ def material():
         assert not errors, errors
         assert ASSETS.save_loaded_asset(mat, False)
     assert "Radiance" in [str(key) for key in edit.get_vector_parameter_names(mat)]
-    winter_paint(mat, craft_texture("T_Current"))
+    winter_paint(mat, craft_texture)
     return mat
 
 
@@ -292,7 +292,12 @@ def build():
     ue.log("PRISTON_MARKET_SAVED")
 
 
-if "-MarketPortal" in ue.SystemLibrary.get_command_line():
+if "-MarketAlpine" in ue.SystemLibrary.get_command_line():
+    # Only shared surfaces change. Leave the map, Blueprints and cast intact.
+    material()
+    weather_materials(create, craft_texture, craft_material(), craft_material(True))
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-MarketPortal" in ue.SystemLibrary.get_command_line():
     blueprint("BP_Sunwell", ue.MarketSquare, portal_paint=starwater(create, craft_texture, True))
     ue.log("PRISTON_MARKET_SAVED")
 elif "-MarketRefine" in ue.SystemLibrary.get_command_line():

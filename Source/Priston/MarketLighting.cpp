@@ -65,7 +65,7 @@ void AMarketSquare::StartLighting()
     Airlight->SetMobility(EComponentMobility::Movable);
     Airlight->SetStartDistance(1920);
     Airlight->SetFogDensity(.024f);
-    Airlight->SetFogHeightFalloff(.05f);
+    Airlight->SetFogHeightFalloff(.13f);
     Airlight->RegisterComponent();
     Haze=Airlight;
 
@@ -132,7 +132,7 @@ void AMarketSquare::AdvanceLighting(float Dt)
     {
         Sun->SetWorldRotation(FRotator(-Arc*Altitude,Azimuth,0));
         Sun->SetIntensity(ActiveRoom ? 0 : 85000 * (1-.91f*Overcast) * (1-.23f*Winter) * Fade(-.02f,.38f,Altitude));
-        const C Noon = FMath::Lerp(FMath::Lerp(Dye(0xffeed7),Dye(0xffd4a1),Harvest),Dye(0xfff3e7),Winter);
+        const C Noon = FMath::Lerp(FMath::Lerp(Dye(0xfff3e5),Dye(0xffd4a1),Harvest),Dye(0xfff3e7),Winter);
         Sun->SetLightColor(FMath::Lerp(FMath::Lerp(Dye(0xffa359),Noon,Fade(.03f,.68f,Altitude)),Dye(0xa2c0dc),Overcast));
     }
     if (Moon.IsValid())
@@ -147,17 +147,17 @@ void AMarketSquare::AdvanceLighting(float Dt)
         const float Twilight = Fade(-.16f,.14f,Altitude)*(1-Fade(.22f,.55f,Altitude));
         const bool Morning = LocalHour < 12;
         const C Horizon = Morning ? Dye(0xebdcff) : Dye(0xffbb90);
-        const C Ambient = FMath::Lerp(Dye(0x98baff),FMath::Lerp(C::White,Dye(0xc0d6ff),Winter),Day);
-        Sky->SetIntensity(FMath::Lerp(.94f,1.56f,Day) + Overcast*Day*.37f + Twilight*(Morning ? 1.1f : 2.1f));
+        const C Ambient = FMath::Lerp(Dye(0x98baff),FMath::Lerp(Dye(0xd9e9ff),Dye(0xc0d6ff),Winter),Day);
+        Sky->SetIntensity(FMath::Lerp(.94f,1.77f,Day) + Overcast*Day*.37f + Twilight*(Morning ? 1.1f : 2.1f));
         Sky->SetLightColor(FMath::Lerp(FMath::Lerp(Ambient,Horizon,Twilight),Dye(0xb5cae2),Overcast));
     }
     if (Haze.IsValid())
     {
         const float Sunset=Fade(-.18f,.08f,Altitude)*(1-Fade(.14f,.45f,Altitude));
-        const C Airlight=FMath::Lerp(C(114,240,530),C(5810,7230,8250),Day);
+        const C Airlight=FMath::Lerp(C(114,240,530),C(6400,9480,12240),Day);
         Haze->SetFogInscatteringColor(FMath::Lerp(FMath::Lerp(Airlight,C(6230,2430,1270),Sunset),
             FMath::Lerp(C(82,139,230),C(3110,4200,5600),Day),Overcast));
-        Haze->SetFogDensity(.029f+Overcast*(.062f+.034f*Winter));
+        Haze->SetFogDensity(.033f+Overcast*(.062f+.034f*Winter));
         Haze->SetStartDistance(1920-1180*Overcast);
     }
     const float Lit=TwilightLights.Street;

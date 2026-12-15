@@ -137,16 +137,33 @@ void ATownFigure::Tick(float Dt)
     }
 }
 
+FVector UPristonBoom::BlendLocations(const FVector& Desired,const FVector& Hit,bool bBlocked,float Dt)
+{
+    const FVector Ray=Desired-(GetComponentLocation()+TargetOffset);
+    const float Length=Ray.Size();
+    const float Limit=bBlocked ? FVector::Dist(Desired,Hit) : 0.f;
+    Obstruction=FMath::Max(Limit,Obstruction*FMath::Exp(-10.f*Dt));
+    if(Obstruction<.1f) Obstruction=0;
+    if(!Obstruction || Length<1) return bBlocked ? Hit : Desired;
+    return Desired-Ray*(FMath::Min(Obstruction,Length)/Length);
+}
+
 ATraveler::ATraveler()
 {
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
-    Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Orbit"));
+    Boom = CreateDefaultSubobject<UPristonBoom>(TEXT("Orbit"));
     Boom->SetupAttachment(GetRootComponent());
     Boom->SetUsingAbsoluteRotation(true);
     Boom->SetRelativeLocation(V(0,0,45));
     Boom->SetRelativeRotation(FRotator(-37,6,0));
     Boom->TargetArmLength = 2180;
     Boom->ProbeSize = 20;
+    Boom->bEnableCameraLag=true;
+    Boom->CameraLagSpeed=19;
+    Boom->CameraLagMaxDistance=28;
+    Boom->bUseCameraLagSubstepping=true;
+    Boom->CameraLagMaxTimeStep=1.f/120;
+    GetCharacterMovement()->BrakingDecelerationWalking=3100;
     Boom->bDoCollisionTest = true;
     View = CreateDefaultSubobject<UCameraComponent>(TEXT("View"));
     View->SetupAttachment(Boom, USpringArmComponent::SocketName);
@@ -159,6 +176,8 @@ ATraveler::ATraveler()
 void ATraveler::Tick(float Dt)
 {
     Super::Tick(Dt);
+    const float Rest=ZoomTarget-Boom->TargetArmLength;
+    Boom->TargetArmLength+=FMath::Abs(Rest)<.25f ? Rest : Rest*(1.f-FMath::Exp(-17.f*Dt));
     if(bIndoors) return;
     // Look down towards the traveller while crossing the waystone so the
     // whole compass fits on screen even at the default orbit distance.
@@ -174,11 +193,12 @@ void ATraveler::SetHallView(bool Inside)
     if(Inside)
     {
         StreetView=Boom->GetComponentRotation();
-        StreetDistance=Boom->TargetArmLength;
+        StreetDistance=ZoomTarget;
     }
     Boom->bDoCollisionTest=!Inside;
     Boom->SetWorldRotation(Inside ? FRotator(-49,0,0) : StreetView);
-    Boom->TargetArmLength=Inside ? 1075.f : StreetDistance;
+    Boom->Obstruction=0;
+    ZoomTarget=Boom->TargetArmLength=Inside ? 1075.f : StreetDistance;
     View->SetRelativeRotation(FRotator(Inside ? 9 : 18.5,0,0));
 }
 
@@ -197,12 +217,12 @@ void ATraveler::Orbit(float Yaw, float Pitch)
 
 void ATraveler::Zoom(float Steps)
 {
-    Boom->TargetArmLength = FMath::Clamp(Boom->TargetArmLength - Steps*95.f, 490.f, bIndoors ? 1200.f : 3100.f);
+    ZoomTarget = FMath::Clamp(ZoomTarget - Steps*95.f, 490.f, bIndoors ? 1200.f : 3100.f);
 }
 
 float ATraveler::Heading() const { return Boom->GetComponentRotation().Yaw; }
 float ATraveler::Tilt() const { return Boom->GetComponentRotation().Pitch; }
-float ATraveler::Distance() const { return Boom->TargetArmLength; }
+float ATraveler::Distance() const { return ZoomTarget; }
 void ATraveler::SetRunning(bool bRunning) { GetCharacterMovement()->MaxWalkSpeed = bRunning ? 385 : 190; }
 
 ATownGuide::ATownGuide(const FObjectInitializer& Initializer)

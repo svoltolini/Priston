@@ -34,8 +34,8 @@ void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bo
                 const double Distance=MarketRoutes::Verge(X,Y);
                 const double R=P.Size2D();
                 const float Wear=FMath::PerlinNoise2D(FVector2D(X,Y)*.0031);
-                C Tint=Distance<0 ? Dye(0xb8a992) : Distance<39 ? Dye(0x5e5854) :
-                    Distance<81 ? Dye(0xb4a38a) : Dye(0x887e71);
+                C Tint=Distance<0 ? Dye(0xa8a198) : Distance<39 ? Dye(0x786f61) :
+                    Distance<81 ? Dye(0x998d80) : Dye(0x80796b);
                 if (R<514) Tint=Dye(0xb8a58b);
                 else if (R<565) Tint=Dye(0x655043);
                 if (Distance>80 && Wear>.26f) Tint=FMath::Lerp(Tint,Dye(0x646137),Wear);
@@ -44,8 +44,12 @@ void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bo
                 const double Outskirts=FMath::Max(FMath::Abs(X),FMath::Abs(Y));
                 const float Lawn=Bridge ? 0.f : FMath::SmoothStep(5250.,7300.,Outskirts)*
                     FMath::SmoothStep(385.,560.,Distance+Wear*91.)*FMath::SmoothStep(385.,635.,Shore-Y);
-                if(Lawn>.32f && Field.FRand()<(.64f+.31f*Wear)*Lawn)
-                    Tuft(P,Field.FRandRange(.52f,1.27f)+Wear*.31,Field);
+                if(Lawn>.21f && Field.FRand()<(1.08f+.31f*Wear)*Lawn)
+                {
+                    const float H=Field.FRandRange(.65f,1.44f)+Wear*.61;
+                    Tuft(P,H,Field);
+                    if(Wear>-.19f) Tuft(P+V(14,-12,0),H*.84,Field);
+                }
                 if(Lawn>0)
                 {
                     const C Grass=FMath::Lerp(Dye(0x415833),Dye(0x859656),.51f+Wear*.7f);
@@ -223,7 +227,7 @@ void FMarketBuilder::Tree(V P, float Size, ETree Kind)
         // Evergreen boughs are overlapping, forked sprays. Use the town
         // surface for snow on the upper needles and no autumn leaf drop.
         const V Peak(Habit.FRandRange(-33,33),Habit.FRandRange(-25,25),Size*Habit.FRandRange(645,817));
-        const C Needles=FMath::Lerp(Dye(0x184537),Dye(0x325e51),Habit.FRand());
+        const C Needles=FMath::Lerp(Dye(0x1c3324),Dye(0x3b5033),Habit.FRand());
         Limb(Foot,Peak,23*Size,3,14);
         FFacets Sprays;
         Sprays.Frame=Town.Frame;
@@ -374,26 +378,57 @@ void FMarketBuilder::Tree(V P, float Size, ETree Kind)
 
 void FMarketBuilder::Barrel(V P,double Scale)
 {
-    const int N=14;
+    // Individual bowed oak staves with recessed seams. Keep the same
+    // number of shared dice rolls as the previous barrel for shop layouts.
+    FRandomStream Cooper(Dice.GetCurrentSeed());
+    for(int J=0;J<14;++J) Dice.FRand();
+    constexpr int N=22;
+    auto Radius=[](double Z){return 35.+6.8*(1.-FMath::Square((Z-48.)/48.));};
+    // A recessed core keeps daylight out of the gaps between the staves.
+    Town.Ring(P+V(0,0,2*Scale),34*Scale,34*Scale,91*Scale,N,Dark*.53f);
     for(int J=0;J<N;++J)
     {
         V A=V::ForwardVector.RotateAngleAxis(J*360./N,V::UpVector);
-        V B=V::ForwardVector.RotateAngleAxis((J+.97)*360./N,V::UpVector);
-        const C Stave=Bronze*Dice.FRandRange(.81f,1.49f);
-        for(int K=0;K<2;++K)
+        V B=V::ForwardVector.RotateAngleAxis((J+.974)*360./N,V::UpVector);
+        const C Stave=FMath::Lerp(Dye(0x674c35),Dye(0x987956),Cooper.FRand());
+        const int Start=Town.Points.Num();
+        for(int K=0;K<6;++K)
         {
-            V Q=P+V(0,0,48*K*Scale), T=Q+V(0,0,48*Scale);
-            double R=(K?42:36)*Scale, S=(K?36:42)*Scale;
+            const V Q=P+V(0,0,16*K*Scale), T=Q+V(0,0,16*Scale);
+            const double R=Radius(16*K)*Scale, S=Radius(16*K+16)*Scale;
             Town.RoundQuad(Q+A*R,Q+B*R,T+B*S,T+A*S,Stave,A,B);
+            // Unroll each curved stave independently of its shading normals.
+            const int I=Town.Points.Num()-4;
+            const FVector2D From(J*31+K*16,J*13);
+            Town.Strips.Add({I,From,FVector2D(16,11)});
+        }
+        Town.FinishSince(Start,FFacets::EFinish::Timber);
+    }
+    const int Hardware=Town.Points.Num();
+    for(int Z : {4,26,66,88})
+    {
+        const double R=Radius(Z+2)+1.1;
+        Town.Ring(P+V(0,0,Z*Scale),R*Scale,R*Scale,4.5*Scale,N*2,Iron);
+        for(int K=0;K<8;++K)
+        {
+            const V D=V::ForwardVector.RotateAngleAxis(K*45.,V::UpVector);
+            Town.Gem(P+(D*R+V(0,0,Z+2.2))*Scale,V(1.18*Scale),Dye(0x696660),5);
         }
     }
-    for(int Z : {5,27,66,88})
+    Town.FinishSince(Hardware,FFacets::EFinish::Iron);
+    Town.Ring(P+V(0,0,93*Scale),35*Scale,35*Scale,2*Scale,N,Dark);
+    for(int I=-3;I<=3;++I)
     {
-        double R=(Z==5||Z==88 ? 38:41.5)*Scale;
-        Town.Ring(P+V(0,0,Z*Scale),R,R,5*Scale,N,Iron);
+        const double A=I*9.6-4.57, B=A+9.14;
+        const double L=FMath::Sqrt(1170.-A*A), R=FMath::Sqrt(1170.-B*B);
+        const V Mid=P+V(0,0,96)*Scale;
+        const int Base=Town.Points.Num();
+        Town.Quad(Mid+V(-L,A,0)*Scale,Mid+V(L,A,0)*Scale,Mid+V(R,B,0)*Scale,Mid+V(-R,B,0)*Scale,
+            Dye(0x8a694b)*Cooper.FRandRange(.81,1.13));
+        Town.FinishSince(Base,FFacets::EFinish::Timber);
+        Town.Strips.Add({Base,FVector2D(I*17,I*10),FVector2D(2*L,9.)});
     }
-    Town.Ring(P+V(0,0,94*Scale),36*Scale,36*Scale,3*Scale,N,Dye(0x956a44));
-    for(int I=-2;I<=2;++I) Town.Plank(P+V(0,I*12,97)*Scale,V(2*FMath::Sqrt(1225.-144*I*I),1,1)*Scale,Oak);
+    Town.Ring(P+V(0,15,96.3)*Scale,5*Scale,4.7*Scale,2*Scale,12,Oak);
 }
 
 void FMarketBuilder::Crate(V P)

@@ -99,6 +99,7 @@ struct FMarketBuilder
     void Embankment(V A, V B, bool Lakeside);
     void PaveBanks();
     void Cobblestones(int Left, int Right, int Inland, int Shore, bool Bridge=false);
+    void CellarRack();
     void Highlands();
 };
 }

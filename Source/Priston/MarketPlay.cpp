@@ -18,6 +18,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -41,6 +42,15 @@ void AMarketController::BeginPlay()
 {
     Super::BeginPlay();
     if (!IsLocalController()) return;
+    // Let the OS composite the pointer independently of the Metal frame.
+    // The 32 point needle has two points of transparent padding at the tip.
+    if(auto* Viewport=GetWorld()->GetGameViewport())
+    {
+        const FVector2D Hotspot(2./31.,2./31.);
+        bNativeCursor=Viewport->SetHardwareCursor(EMouseCursor::Default,TEXT("Cursors/Needle"),Hotspot)
+            && Viewport->SetHardwareCursor(EMouseCursor::Hand,TEXT("Cursors/Amber"),Hotspot);
+        UE_LOG(LogTemp,Display,TEXT("Priston compass cursor native=%d"),int(bNativeCursor));
+    }
     FInputModeGameAndUI Mode;
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
     Mode.SetHideCursorDuringCapture(false);
@@ -55,26 +65,55 @@ void AMarketController::BeginPlay()
     if (bTour && bCapture && (FParse::Param(FCommandLine::Get(),TEXT("TownViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("LakeViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("CourtViews")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("AlpineViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("DetailViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("CollegeViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("CivicViews")) ||
         FParse::Param(FCommandLine::Get(),TEXT("GateViews")))) TownView = 0;
 #endif
+    if(GetWorld()->WorldType==EWorldType::PIE) PreviousQuality=Scalability::GetQualityLevels();
+    if(!bTour) Graphics=PristonGraphics::Load(false);
+    else
+    {
+        FString Preset;
+        FParse::Value(FCommandLine::Get(),TEXT("GraphicsPreset="),Preset);
+        Graphics=PristonGraphics::Index(Preset);
+    }
+    PristonGraphics::Apply(Graphics);
+}
+
+void AMarketController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if(PreviousQuality.IsSet()) Scalability::SetQualityLevels(PreviousQuality.GetValue());
+    Super::EndPlay(EndPlayReason);
 }
 
 bool AMarketController::InputKey(const FInputKeyEventArgs& Params)
 {
     // Only the optional benchmark owns its input stream. Normal play always uses the viewport.
     if (bTour && Params.Key != EKeys::Escape) return true;
-    // Enhanced Input dispatches Started later in the frame. Keep the
-    // position from the press, even if the mouse moves before dispatch.
-    if(Params.Key==EKeys::LeftMouseButton && (Params.Event==IE_Pressed || Params.Event==IE_DoubleClick))
-    {
-        FVector2D Pixel;
-        PressPixel.Reset();
-        if(Pointer(Pixel)) PressPixel=Pixel;
-    }
+    if(Params.Key==EKeys::LeftMouseButton) CapturePointerInput(Params.Event);
     return Super::InputKey(Params);
+}
+
+void AMarketController::CapturePointerInput(EInputEvent Event)
+{
+    // Don't steer for an extra frame while waiting for Completed.
+    if(Event==IE_Released && bSteering) ReleaseGround();
+    if(Event!=IE_Pressed && Event!=IE_DoubleClick) return;
+    // The camera can orbit between the press and Enhanced Input dispatch.
+    // Preserve the original pick (including a miss) for this click only.
+    PressHit.Reset();
+    PressPixel.Reset();
+    FVector2D Pixel;
+    if(!Pointer(Pixel)) return;
+    PressPixel=Pixel;
+    if(!InDialogue() && !bGraphicsOpen)
+    {
+        FHitResult Hit;
+        GetHitResultAtScreenPosition(Pixel,ECC_Visibility,false,Hit);
+        PressHit=Hit;
+    }
 }
 
 void AMarketController::SetupInputComponent()
@@ -99,7 +138,8 @@ void AMarketController::SetupInputComponent()
     Input->BindAction(Select,ETriggerEvent::Completed,this,&AMarketController::ReleaseGround);
     Input->BindAction(Select,ETriggerEvent::Canceled,this,&AMarketController::ReleaseGround);
     Input->BindAction(Map(EKeys::M),ETriggerEvent::Started,this,&AMarketController::ToggleMusic);
-    Input->BindAction(Map(EKeys::Escape), ETriggerEvent::Started, this, &AMarketController::Cancel);
+    Input->BindAction(Map(EKeys::G),ETriggerEvent::Started,this,&AMarketController::ToggleGraphics);
+    Input->BindAction(Map(EKeys::Escape), ETriggerEvent::Started, this, &AMarketController::Back);
 #if !UE_BUILD_SHIPPING
     Input->BindAction(Map(EKeys::R), ETriggerEvent::Started, this, &AMarketController::PreviewRain);
     Input->BindAction(Map(EKeys::F), ETriggerEvent::Started, this, &AMarketController::PreviewSeason);
@@ -158,6 +198,19 @@ void AMarketController::ClearRoute()
     bApproaching=bFramePortal=false;
 }
 
+void AMarketController::Back()
+{
+    if(bGraphicsOpen) bGraphicsOpen=false;
+    else Cancel();
+}
+
+void AMarketController::ToggleGraphics()
+{
+    if(InDialogue()) return;
+    if(!bGraphicsOpen) Cancel();
+    bGraphicsOpen=!bGraphicsOpen;
+}
+
 void AMarketController::Cancel()
 {
     ReleaseGround();
@@ -183,7 +236,7 @@ void AMarketController::Visit(int NextRoom)
     if(NextRoom && (Room || NextRoom!=MarketPlaces::Nearby(Player->GetActorLocation()))) return;
     const FVector Landing=NextRoom ? MarketPlaces::Entry(NextRoom) : MarketPlaces::Threshold(Room);
     Cancel();
-    OrbitSpeed=FVector2D::ZeroVector;
+    DragRemaining=OrbitSpeed=FVector2D::ZeroVector;
     Player->GetCharacterMovement()->StopMovementImmediately();
     Player->SetActorLocation(Landing+FVector(0,0,100),false,nullptr,ETeleportType::TeleportPhysics);
     Player->SetHallView(NextRoom!=0);
@@ -193,8 +246,14 @@ void AMarketController::Visit(int NextRoom)
 
 EMouseCursor::Type AMarketController::GetMouseCursor() const
 {
-    // Keep GameAndUI's free, absolute mouse. Only replace the artwork.
-    return GetHUD() && GetHUD()->bShowHUD ? EMouseCursor::None : Super::GetMouseCursor();
+    const auto* UI=Cast<AMarketHUD>(GetHUD());
+    if(!UI || !UI->bShowHUD) return Super::GetMouseCursor();
+    if(!bNativeCursor) return EMouseCursor::None;
+    FVector2D Pixel;
+    if(!Pointer(Pixel)) return EMouseCursor::Default;
+    const FVector2D P=UI->LocalPixel(Pixel);
+    const bool Hover=InDialogue() ? UI->OverReplay(P) || UI->OverClose(P.X,P.Y) : UI->OverControl(P);
+    return Hover ? EMouseCursor::Hand : EMouseCursor::Default;
 }
 
 bool AMarketController::Pointer(FVector2D& Screen) const
@@ -216,8 +275,10 @@ bool AMarketController::Pointer(FVector2D& Screen) const
 
 void AMarketController::FlushPressedKeys()
 {
+    PressHit.Reset();
     PressPixel.Reset();
     ReleaseGround();
+    DragRemaining=OrbitDelta=FVector2D::ZeroVector;
     Super::FlushPressedKeys();
 }
 
@@ -227,13 +288,32 @@ void AMarketController::Click()
     if(PressPixel.IsSet()) Screen=PressPixel.GetValue();
     else if(!Pointer(Screen)) return;
     PressPixel.Reset();
+    const TOptional<FHitResult> Selection=MoveTemp(PressHit);
+    PressHit.Reset();
     if(!GetPawn()) return;
     const auto* UI=Cast<AMarketHUD>(GetHUD());
     const FVector2D Cursor=UI ? UI->LocalPixel(Screen):Screen;
+    if(bGraphicsOpen)
+    {
+        const int32 Choice=UI ? UI->ProfileAt(Cursor) : INDEX_NONE;
+        if(Choice==INDEX_NONE) bGraphicsOpen=false;
+        else
+        {
+            Graphics=Choice;
+            PristonGraphics::Apply(Graphics);
+            bGraphicsSaved=PristonGraphics::Save(Graphics,bTour);
+        }
+        return;
+    }
     if (InDialogue())
     {
         if(UI && UI->OverClose(Cursor.X,Cursor.Y)) Cancel();
         else if(UI && UI->OverReplay(Cursor)) ReadLine();
+        return;
+    }
+    if(UI && UI->OverGraphics(Cursor))
+    {
+        ToggleGraphics();
         return;
     }
     if(UI && !Room && UI->OverMill(Cursor))
@@ -276,7 +356,12 @@ void AMarketController::Click()
         return;
     }
     FHitResult Hit;
-    if (!GetHitResultAtScreenPosition(Screen,ECC_Visibility,false,Hit)) return;
+    if(Selection.IsSet())
+    {
+        Hit=Selection.GetValue();
+        if(!Hit.bBlockingHit) return;
+    }
+    else if(!GetHitResultAtScreenPosition(Screen,ECC_Visibility,false,Hit)) return;
     if(Room)
     {
         if(Hit.ImpactNormal.Z>.65) GroundClick(Hit.ImpactPoint);
@@ -352,7 +437,7 @@ void AMarketController::GroundClick(const FVector& Target)
     GoTo(Target,false);
     bGroundDown=true;
     GroundPressedAt=GetWorld()->GetTimeSeconds();
-    RepathIn=0;
+    LostGround=RepathIn=0;
     if(Path.Num())
     {
         MarkerPoint=Path.Last();
@@ -362,11 +447,8 @@ void AMarketController::GroundClick(const FVector& Target)
 
 void AMarketController::ReleaseGround()
 {
-    if(bSteering)
-    {
-        ClearRoute();
-        if(auto* Body=Cast<ATraveler>(GetPawn())) Body->GetCharacterMovement()->StopMovementImmediately();
-    }
+    // Let CharacterMovement brake over the last few centimetres.
+    if(bSteering) ClearRoute();
     bSteering=bGroundDown=false;
 }
 
@@ -385,20 +467,44 @@ void AMarketController::FollowPointer(float Dt)
     if(!Pointer(Screen) || (UI && UI->OverControl(UI->LocalPixel(Screen))))
     {
         ClearRoute();
+        RepathIn=0;
         return;
     }
-    RepathIn-=Dt;
-    if(RepathIn>0) return;
-    RepathIn=.085f;
+    RepathIn=FMath::Max(0.f,RepathIn-Dt);
     FHitResult Hit;
     if(!GetHitResultAtScreenPosition(Screen,ECC_Visibility,false,Hit) ||
-        Hit.ImpactNormal.Z<.65 || Cast<ATownGuide>(Hit.GetActor()) ||
-        FVector::DistSquared2D(Hit.ImpactPoint,GetPawn()->GetActorLocation())<FMath::Square(40.))
+        Hit.ImpactNormal.Z<.65 || Cast<ATownGuide>(Hit.GetActor()))
+    {
+        // One frame on a lamp or stair riser shouldn't break a stride.
+        LostGround+=Dt;
+        if(LostGround>.06f) ClearRoute();
+        return;
+    }
+    LostGround=0;
+    const FVector Start=GetPawn()->GetNavAgentLocation();
+    if(FVector::DistSquared2D(Hit.ImpactPoint,Start)<FMath::Square(40.))
     {
         ClearRoute();
         return;
     }
-    if(!Path.IsEmpty() && FVector::DistSquared2D(Hit.ImpactPoint,Path.Last())<FMath::Square(24.)) return;
+
+    // Update a clear line across walkable ground every frame. Reserve full
+    // path searches for actual obstructions, including the canal and fountain.
+    auto* Nav=FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    FNavLocation End;
+    FVector Block;
+    if(Nav && Nav->ProjectPointToNavigation(Hit.ImpactPoint,End,FVector(48,48,110)) &&
+        !UNavigationSystemV1::NavigationRaycast(this,Start,End.Location,Block,{},this))
+    {
+        Path.Reset(2);
+        Path.Add(Start);
+        Path.Add(End.Location);
+        Waypoint=1;
+        RepathIn=0;
+        return;
+    }
+    if(RepathIn>0 || (!Path.IsEmpty() && FVector::DistSquared2D(Hit.ImpactPoint,Path.Last())<FMath::Square(12.))) return;
+    RepathIn=.05f;
     if(!FindRoute(Hit.ImpactPoint)) ClearRoute();
 }
 
@@ -413,7 +519,11 @@ void AMarketController::UpdateTravel(float Dt)
     const FVector2D TargetSpeed(CameraKeys.Y*95.,-CameraKeys.X*41.);
     OrbitSpeed += (TargetSpeed-OrbitSpeed)*(1.-FMath::Exp(-16.*Dt));
     if (OrbitSpeed.SizeSquared() < .01) OrbitSpeed = FVector2D::ZeroVector;
-    const FVector2D Turn = OrbitSpeed*Dt + (bOrbit ? OrbitDelta*FVector2D(.32,.20) : FVector2D::ZeroVector);
+    // Consume the complete drag, including the tail after button-up.
+    if(bOrbit) DragRemaining+=OrbitDelta*FVector2D(.32,.20);
+    const FVector2D Drag=DragRemaining*(1.-FMath::Exp(-42.*Dt));
+    DragRemaining-=Drag;
+    const FVector2D Turn=OrbitSpeed*Dt+Drag;
     if (!Turn.IsNearlyZero()) Player->Orbit(Turn.X,Turn.Y);
     FollowPointer(Dt);
     // Ease over the compass on a HUD trip until the first manual orbit.

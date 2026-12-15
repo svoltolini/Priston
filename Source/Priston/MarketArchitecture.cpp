@@ -181,6 +181,7 @@ void FMarketBuilder::House(V Pos, double Yaw, int Style, double Width, bool Inne
         LightAt(V(-515,0,330),Dye(0xffc380),435,39400,EMarketGlow::Lantern);
     }
     TradeSign(V(-287,0,0),Style);
+    if(Tavern) CellarRack();
     if(Inner)
     {
         Planter(V(-313,207,84),6,Style%2?Linen:Poppy);
@@ -301,4 +302,73 @@ void FMarketBuilder::Landmarks()
     }
     LightAt(V(-258,0,926),Dye(0x78cfff),650,80400,EMarketGlow::Lantern);
     Flush();
+}
+
+// The west bay is set back from the tavern door and its approach.
+// Work in rigid local centimetres, independent of the facade's scale.
+void FMarketBuilder::CellarRack()
+{
+    const FTransform Facade=Town.Frame;
+    const FRandomStream SavedDice=Dice;
+    Town.Frame.SetScale3D(V::OneVector);
+    const FTransform Wall=Town.Frame;
+    Solid(V(-391,-224,96),V(135,210,192),false);
+    Solid(V(-487,-127,40),V(68,71,80),false);
+    const C Ash=Dye(0x91704f);
+    const C Rivet=Dye(0x756b57);
+    for(int X:{-444,-352})
+    {
+        for(int Side:{-1,1})
+        {
+            const V Foot(X,-224+Side*98,0), Beam(X,-224+Side*90,110);
+            Town.Plank(Foot+V(0,0,22),V(15,16,44),Oak);
+            Town.Rafter(Foot+V(0,0,32),Beam,11,Ash);
+            for(double T:{.1,.87})
+                Town.Gem(FMath::Lerp(Foot+V(0,0,32),Beam,T)-V(6,0,0),V(2,3,3),Rivet,7);
+        }
+        Town.Plank(V(X,-224,42),V(19,211,13),Ash);
+    }
+    for(int Side:{-1,1})
+    {
+        Town.Rafter(V(-445,-224+98*Side,35),V(-354,-224+91*Side,105),8,Ash);
+        Town.Plank(V(-400,-224+90*Side,107),V(105,11,9),Oak);
+    }
+    for(int Y:{-311,-227,-137}) Town.Plank(V(-397,Y,28),V(120,14,12),Bronze);
+    for(const V Centre : {V(-350,-268,87),V(-350,-181,87),V(-355,-225,161)})
+    {
+        Town.Frame=FTransform(FQuat::FindBetweenNormals(V::UpVector,-V::ForwardVector),Centre)*Wall;
+        Barrel(V::ZeroVector,.98);
+        Town.Frame=Wall;
+        const V Tap=Centre-V(96,0,17);
+        Town.Beam(Tap+V(4,0,0),Tap-V(17,0,0),6,Brass);
+        Town.Ring(Tap-V(16,0,10),2.1,3.2,10,10,Brass);
+        Town.Ring(Tap-V(13,0,0),1.5,1.5,8,9,Iron);
+        Town.Plank(Tap+V(-13,0,8),V(3,13,3),Ash);
+    }
+    Barrel(V(-487,-127,0),.82);
+    // A climbing vine with folded leaves tucked under the jetty.
+    FRandomStream Vine(3741);
+    for(int J=0;J<15;++J)
+    {
+        V P(-309.,-335.+J*7,304.);
+        int Length=Vine.RandRange(6,25);
+        for(int K=0;K<Length;++K)
+        {
+            const V Step=P+V(Vine.FRandRange(-3,3),Vine.FRandRange(-5,5),-9);
+            Town.Beam(P,Step,1.2,Bronze);
+            V Axis(-3,K%2 ? 8. : -8.,-11.);
+            const V Side=(Axis^V::ForwardVector)*.43;
+            const V Mid=Step+Axis*.55;
+            const C Blade=FMath::Lerp(Dye(0x20391d),Dye(0x678143),Vine.FRand());
+            for(int S:{-1,1})
+            {
+                const V A=Mid+Side*S+V(2,0,0);
+                Town.Face(Step,A,Step+Axis,Blade);
+                Town.Face(Step,Step+Axis,A,Blade);
+            }
+            P=Step;
+        }
+    }
+    Town.Frame=Facade;
+    Dice=SavedDice;
 }

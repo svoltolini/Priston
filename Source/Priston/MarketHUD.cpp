@@ -64,9 +64,11 @@ void AMarketHUD::DrawHUD()
         }
     };
     const float S = Scale;
+    GraphicsButton.Init();
+    for(auto& Bounds:ProfileBounds) Bounds.Init();
     auto FinishPointer=[&]()
     {
-        if(!bPointer) return;
+        if(!bPointer || !Controller->DrawCursorOnCanvas()) return;
         const bool Hover=Controller->InDialogue() ? OverClose(Cursor.X,Cursor.Y) || OverReplay(Cursor) :
             OverControl(Cursor);
         DrawPointer(Cursor,S,Hover,Controller->IsInputKeyDown(EKeys::LeftMouseButton));
@@ -168,6 +170,7 @@ void AMarketHUD::DrawHUD()
                 const float Span=Width(Name,1.13f)+15*S;
                 float X=Tag.X-Span*.5f,Y=Tag.Y-25*S;
                 if(X<0 || X+Span>W || (X<Margin+215*S && Y<Margin+260*S)) continue;
+                if(X+Span>W-Margin-298*S && Y<Margin+(Controller->GraphicsOpen()?274:39)*S) continue;
                 if(MarketPortal::Near(Place) && Y<Margin+85*S && FMath::Abs(Tag.X-W*.5)<240*S) continue;
                 FBox2D Rect(FVector2D(X,Y),FVector2D(X+Span,Y+32*S));
                 if(NameTags.ContainsByPredicate([&](const FNameTag& A){return A.Rect.Intersect(Rect);})) continue;
@@ -203,6 +206,48 @@ void AMarketHUD::DrawHUD()
             float Bar=Width(Hint,1.f)+44*S;
             DrawRect(Ink,(W-Bar)/2,H-60*S,Bar,36*S);
             Label(Hint,W*.5f,H-51*S,1.f,Ivory);
+        }
+        // Draw after nameplates. The hit test uses these same canvas rectangles.
+        const float Right=W-Margin;
+        const float Top=Margin;
+        const float Left=Right-140*S;
+        GraphicsButton=FBox2D(FVector2D(Left,Top),FVector2D(Right,Top+35*S));
+        const bool Open=Controller->GraphicsOpen();
+        const bool Hot=OverGraphics(Cursor);
+        DrawRect(Open||Hot ? Teal : Ink,Left,Top,140*S,35*S);
+        DrawRect(Gold,Right-2*S,Top,2*S,35*S);
+        DrawRect(Gold,Left+8*S,Top+7*S,22*S,21*S);
+        DrawRect(Ink,Left+9*S,Top+8*S,20*S,19*S);
+        Label(TEXT("G"),Left+19*S,Top+9*S,.88f,Gold);
+        Label(Open ? TEXT("Close") : TEXT("Graphics"),Left+82*S,Top+8*S,1.02f,Hot?Gold:Ivory);
+        if(Open)
+        {
+            const float X=Right-288*S, Y=Top+41*S;
+            const FLinearColor Bronze(.30f,.17f,.07f),Walnut(.017f,.012f,.009f,.98f);
+            DrawRect(Bronze,X,Y,288*S,232*S);
+            DrawRect(Walnut,X+S,Y+S,286*S,230*S);
+            DrawRect(Gold,X+15*S,Y,258*S,1.5f*S);
+            Diamond(X+26*S,Y+21*S,4*S);
+            Diamond(Right-26*S,Y+21*S,4*S);
+            Label(TEXT("GRAPHICS QUALITY"),X+144*S,Y+11*S,1.09f,Gold);
+            for(int32 I=0;I<PristonGraphics::Count;++I)
+            {
+                const auto& P=PristonGraphics::Profiles[I];
+                const float Row=Y+(43+52*I)*S;
+                auto& Box=ProfileBounds[I];
+                Box=FBox2D(FVector2D(X+10*S,Row),FVector2D(Right-10*S,Row+48*S));
+                const bool Active=Controller->GraphicsChoice()==I, Hover=Box.IsInside(Cursor);
+                DrawRect(Active||Hover ? Gold:Bronze,Box.Min.X,Row,268*S,48*S);
+                DrawRect(Active ? Teal:Ink,Box.Min.X+S,Row+S,266*S,46*S);
+                const float Mark=X+32*S;
+                Diamond(Mark,Row+24*S,7*S);
+                if(Active) DrawRect(Gold,Mark-3*S,Row+21*S,6*S,6*S);
+                DrawText(P.Name,Active||Hover ? Gold:Ivory,X+51*S,Row+4*S,Font,1.05f*S);
+                DrawText(P.Description,Ivory,X+51*S,Row+25*S,Font,.84f*S);
+                Label(FString::Printf(TEXT("%d%%"),P.Scale),Right-39*S,Row+6*S,.87f,Gold);
+            }
+            Label(Controller->GraphicsSaved() ? TEXT("Render scale    /    Esc to close") : TEXT("Applied for this session only"),
+                X+144*S,Y+205*S,.88f,Ivory);
         }
         FinishPointer();
         return;
@@ -260,8 +305,18 @@ void AMarketHUD::DrawHUD()
     FinishPointer();
 }
 
+int32 AMarketHUD::ProfileAt(FVector2D P) const
+{
+    for(int32 I=0;I<PristonGraphics::Count;++I)
+        if(ProfileBounds[I].bIsValid && ProfileBounds[I].IsInside(P)) return I;
+    return INDEX_NONE;
+}
+
 bool AMarketHUD::OverControl(FVector2D P) const
 {
+    if(OverGraphics(P)) return true;
+    const auto* Controller=Cast<AMarketController>(PlayerOwner);
+    if(Controller && Controller->GraphicsOpen()) return ProfileAt(P)!=INDEX_NONE;
     return OverRoute(P) || OverCollege(P) || OverBank(P) || OverMill(P) || OverPortal(P) || OverHall(P) || PersonAt(P);
 }
 

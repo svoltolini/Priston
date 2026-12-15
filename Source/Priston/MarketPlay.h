@@ -1,9 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/HitResult.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
+#include "PristonGraphics.h"
 #include "MarketPlay.generated.h"
 
 class ATownGuide;
@@ -29,14 +31,19 @@ public:
     AMarketController();
     virtual void SetupInputComponent() override;
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void PlayerTick(float DeltaSeconds) override;
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     virtual void FlushPressedKeys() override;
     virtual EMouseCursor::Type GetMouseCursor() const override;
     bool Pointer(FVector2D& Screen) const;
+    bool DrawCursorOnCanvas() const { return bTour || !bNativeCursor; }
     double MarkerAge() const { return GetWorld()->GetTimeSeconds()-MarkerTime; }
     FVector Marker() const { return MarkerPoint; }
     bool Steering() const { return bSteering; }
+    int32 GraphicsChoice() const { return Graphics; }
+    bool GraphicsOpen() const { return bGraphicsOpen; }
+    bool GraphicsSaved() const { return bGraphicsSaved; }
     double MusicNotice() const { return MusicNoticeUntil; }
     int Hall() const { return Room; }
     ATownGuide* Guide() const { return LocalGuide.Get(); }
@@ -56,6 +63,7 @@ private:
 
     int Room=0;
     void Visit(int NextRoom);
+    void CapturePointerInput(EInputEvent Event);
     void Click();
     void ReleaseGround();
     void FollowPointer(float Dt);
@@ -63,9 +71,12 @@ private:
     void ClearRoute();
     bool FindRoute(const FVector& Target);
     TOptional<FVector2D> PressPixel;
+    TOptional<FHitResult> PressHit;
     bool bGroundDown=false, bSteering=false;
     double GroundPressedAt=0;
-    float RepathIn=0;
+    bool bNativeCursor=false;
+    float RepathIn=0, LostGround=0;
+    FVector2D DragRemaining=FVector2D::ZeroVector;
     FVector MarkerPoint{};
     double MarkerTime=-10;
     void OrbitKey(FVector2D Axis);
@@ -75,6 +86,11 @@ private:
     void SetOrbit(bool bActive) { bOrbit = bActive; }
     void Wheel(const FInputActionValue& Value);
     void Cancel();
+    void Back();
+    void ToggleGraphics();
+    int32 Graphics=PristonGraphics::Default;
+    bool bGraphicsOpen=false, bGraphicsSaved=true;
+    TOptional<Scalability::FQualityLevels> PreviousQuality;
     void ToggleMusic();
     void Speak();
     void ReadLine();
@@ -97,6 +113,9 @@ private:
     TOptional<FVector2D> TestCursor;
     int32 Stage = 0;
     int32 Visiting=1;
+    int32 SteerFrames=0, SteerUpdates=0;
+    int32 GraphicsFrames=0;
+    FVector LastSteerAim{};
     int32 FishPhase=0, RoomPhase=0;
     int32 SeasonStage = INDEX_NONE;
     int32 LightingStage = INDEX_NONE;
@@ -117,6 +136,10 @@ public:
     virtual void DrawHUD() override;
     FVector2D LocalPixel(FVector2D Screen) const { return Screen-CanvasOrigin; }
     bool OverControl(FVector2D P) const;
+    bool OverGraphics(FVector2D P) const { return GraphicsButton.bIsValid && GraphicsButton.IsInside(P); }
+    int32 ProfileAt(FVector2D P) const;
+    FVector2D GraphicsCenter() const { return GraphicsButton.GetCenter()+CanvasOrigin; }
+    FVector2D ProfileCenter(int32 Choice) const { return ProfileBounds[Choice].GetCenter()+CanvasOrigin; }
     bool OverClose(float X, float Y) const;
     ATownGuide* PersonAt(FVector2D Cursor) const;
     bool OverReplay(FVector2D Cursor) const { return ReplayBounds.bIsValid && ReplayBounds.IsInside(Cursor); }
@@ -137,6 +160,8 @@ public:
     FVector2D CloseCenter() const { return (CloseMin+CloseMax)*.5; }
 private:
     FVector2D CanvasOrigin{};
+    FBox2D GraphicsButton=FBox2D(ForceInit);
+    FBox2D ProfileBounds[PristonGraphics::Count];
     void DrawPointer(FVector2D Tip, float Scale, bool Highlight, bool Pressed);
     void DrawDestination(const AMarketController& Controller,float Scale);
     FBox2D MillBounds = FBox2D(ForceInit);

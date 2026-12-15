@@ -20,6 +20,8 @@ struct FFacets
     TArray<int32> Indices;
     TArray<C> Colors;
     struct FGrain { int32 Start; V Axis; };
+    struct FStrip { int32 Start; FVector2D From, Span; };
+    TArray<FStrip> Strips;
     TArray<FGrain> Grains;
     // Keep one planar texture projection per face even where the lighting
     // normals interpolate across it. Otherwise UVs jump at a 45-degree slope.
@@ -81,6 +83,14 @@ struct FFacets
             Size.X >= Size.Y ? V::ForwardVector : V::RightVector;
         Grains.Add({Points.Num(),Frame.TransformVectorNoScale(Rotation.RotateVector(Axis))});
         Box(P,Size,Color,Rotation);
+        FinishSince(Grains.Last().Start,EFinish::Timber);
+    }
+
+    // M_Sunwell reads vertex alpha as a surface tag on opaque sections.
+    enum class EFinish : uint8 { Timber=1, Cliffs=2, Iron=3 };
+    void FinishSince(int32 Start,EFinish Finish)
+    {
+        for(int32 K=Start;K<Colors.Num();++K) Colors[K].A=.25f*int(Finish);
     }
 
     void Rafter(V A, V B, double Width, C Color)
@@ -199,6 +209,14 @@ struct FFacets
                     UV[I]=N.Z>=FMath::Max(N.X,N.Y) ? FVector2D(P.X,P.Y):FVector2D(N.X>N.Y?P.Y:P.X,P.Z);
                 }
             }
+            for(const auto& Strip:Strips)
+            {
+                const int I=Strip.Start;
+                UV[I]=Strip.From;
+                UV[I+1]=Strip.From+FVector2D(0,Strip.Span.Y);
+                UV[I+2]=Strip.From+Strip.Span;
+                UV[I+3]=Strip.From+FVector2D(Strip.Span.X,0);
+            }
             for (const auto& Grain : Grains)
             {
                 // A box has six quads. Leave end grain in the stone projection.
@@ -206,7 +224,7 @@ struct FFacets
                 {
                     const V Cross=Normals[I]^Grain.Axis;
                     if (Cross.SizeSquared()>.5)
-                        UV[I]=FVector2D((Points[I]|Grain.Axis)*.32,(Points[I]|Cross)*5.8);
+                        UV[I]=FVector2D((Points[I]|Grain.Axis),(Points[I]|Cross));
                 }
             }
         }

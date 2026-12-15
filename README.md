@@ -2,19 +2,34 @@
 
 The lakeside city of Sunwell is the first playable area in an original free-to-play fantasy RPG. Circle the fountain, speak with Mira and follow the lanes past the Sun & Bell inn. Cross the canal to the Cathedral of the Tides, explore the pottery shop under its green roof or take the road past the clock tower to Sun Gate. This build runs locally on Apple Silicon. Multiplayer and Windows are later [milestones](Docs/ROADMAP.md).
 
-![Spring at Lake Sunwell with flowering trees, painted houses and a sailboat at the pier](Docs/Sunwell.png)
+![Sunwell harbour, with the fir woods and snow line beyond the houses](Docs/Sunwell.png)
 
 ## Play on Mac
 
 After packaging, double-click `Builds/Mac/Priston.app`. The app contains the game data and runs with the editor closed. This is a locally signed development build for playtesting.
 
+### Graphics
+
+Click [**Graphics**](Docs/Views/Graphics.jpg) in the top right or press **G** while exploring. Choose a preset to see the change immediately. The game remembers your choice on this device. Press **G**, **Esc** or click outside to close the menu.
+
+| Preset | 3D render scale | Lighting |
+| --- | --- | --- |
+| Low | 55% | Simple lighting without dynamic shadows |
+| Medium | 77% | Nearby shadows and lighter effects |
+| High (default) | 100% | Full shadows and reflections |
+
+Try **Medium** first if turning the camera feels uneven. The percentages apply to the 3D scene. The window, interface and compass pointer keep their original size.
+
+### Controls
+
 | Control | Action |
 | --- | --- |
-| Click the paving | Follow a route around obstacles. The pointer tip marks the click and a ripple marks the destination |
+| Click the paving | Follow a route around obstacles. The native compass pointer marks the click and a ripple marks the destination |
 | Hold the left button on the ground | Steer towards the pointer. Release to stop. Moving over a button pauses steering |
 | Click Walk to mill | Cross the stone arch to the Upper River mill yard |
 | Click either door of Sun Gate | Approach the gate and cross to the opposite side |
 | Click Walk to portal or the portal itself | Approach Starwater Court on the eastern quay |
+| G | Open or close graphics settings |
 | M | Fade the city music out or back in |
 | Click Walk to university | Follow the road to the reading court across town |
 | Click Walk to tavern near the market | Find the Sun & Bell |
@@ -35,6 +50,12 @@ After packaging, double-click `Builds/Mac/Priston.app`. The app contains the gam
 | Farewell or Escape | End the conversation |
 | Escape while walking | Cancel the route |
 | Command + Q | Quit |
+
+### See the Alpine changes
+
+Choose **Walk to lake** and turn towards [the silver firs](Docs/Views/AlpineLake.jpg) on the opposite bank. For a closer look at the materials, visit [the barrel rack](Docs/Views/Cooper.jpg) beside the door of the Sun & Bell and the [weathered houses](Docs/Views/Gallery.jpg) on the Upper River. The mountains, plaster and paving all respond to the same calendar. The player and guide are still temporary figures.
+
+The proposed [next art pass](Docs/ART_DIRECTION.md) starts at the inn and follows the street to the water.
 
 ### Meet the neighbours
 
@@ -113,7 +134,7 @@ git lfs fsck
 open Builds/Mac/Priston.app
 ```
 
-Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the thirty-nine assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, five house designs, the inn, fishing skiff, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
+Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the forty-one assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, five house designs, the inn, fishing skiff, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
 
 Run `./Scripts/mac.sh tour` to test the standalone build and print frame times at 2560 × 1440. See [development notes](Docs/DEVELOPMENT.md) for instructions on editing the market and testing changes.
 

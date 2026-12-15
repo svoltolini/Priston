@@ -37,7 +37,7 @@ copy_bundle() {
 model_landmarks() {
     local blender="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
     local model
-    for model in sun_gate cathedral craft_models craft_maps; do
+    for model in sun_gate cathedral craft_models craft_maps alpine_maps; do
         "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 \
             --python "$PWD/Scripts/$model.py" -- "$PWD/Saved/Blender"
     done
@@ -53,6 +53,9 @@ generate_market() {
            ! -s Content/Art/T_Sett.uasset || ! -s Content/Art/T_Current.uasset ||
            ! -s Content/Art/T_CraftDetail.uasset || ! -s Content/Art/T_LeafSpray.uasset ]]; then
         model_landmarks
+    elif [[ ! -s Content/Art/T_SilverFir.uasset || ! -s Content/Art/T_Limewash.uasset ]]; then
+        "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" --background --factory-startup --disable-autoexec \
+            --python-exit-code 1 --python "$PWD/Scripts/alpine_maps.py" -- "$PWD/Saved/Blender"
     fi
     local report="$PWD/Saved/Logs/GenerateMarket.log"
     "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/build_market.py" \
@@ -89,6 +92,8 @@ check_content() {
         Content/Art/M_Sky.uasset
         Content/Art/M_Rain.uasset
         Content/Art/M_Snow.uasset
+        Content/Art/T_SilverFir.uasset
+        Content/Art/T_Limewash.uasset
         Content/Art/T_Sett.uasset
         Content/Art/T_Current.uasset
         Content/Blueprints/BP_MarketMode.uasset
@@ -104,6 +109,7 @@ check_content() {
         echo "Generating Sunwell Market from the project source..."
         generate_market
     fi
+    files+=(Content/Cursors/Needle.png Content/Cursors/Amber.png)
     if [[ -d Content/Speech/en_GB ]] || git ls-files --error-unmatch -- Content/Speech >/dev/null 2>&1; then
         local who
         for who in Mira Rowan Oswin Aldren Tobin; do
@@ -124,6 +130,9 @@ build_editor() {
 
 case "${1:-}" in
   build) build_editor; check_content ;;
+  alpine)
+    generate_market -MarketAlpine -RefreshWeather -ExitTimeout=210 -NoProgressTimeout=120
+    check_content ;;
   refine)
     build_editor
     "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" --background --factory-startup --disable-autoexec \
@@ -172,5 +181,5 @@ case "${1:-}" in
     "$APP/Contents/MacOS/Priston" -windowed "-ResX=${resolution%x*}" "-ResY=${resolution#*x}" -ForceRes -NoVSync -unattended \
       -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep -F "PristonTour PASS $resolution " "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|model|lighting|portal|voices|cobbles|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|editor|generate|model|alpine|lighting|portal|voices|cobbles|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

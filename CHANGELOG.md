@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.15 · Alpine Sunwell
+
+- Added Low, Medium and High graphics presets. Open Graphics with G or the top-right button. Changes apply immediately and persist on the device.
+- Added wooded foothills, higher passes and a broken snow line. Adjusted the lake, daylight haze and spring meadows.
+- Weathered the plaster, roof tiles and paving. Added individual oak staves and iron hoops to the barrels and a rack beside the inn.
+- Moved the compass pointer to the system cursor. Clicks keep their target during an orbit. Held movement updates every frame on clear routes and braking starts on release. The camera eases through zooms, drags and the return from an obstruction.
+
 ## 0.1.14 · Starwater Court and Sun Mill
 
 - A short click still sets a destination. Hold the left mouse button on the ground to steer continuously, then release to stop. A compass needle and expanding turquoise ripple show where you clicked.
