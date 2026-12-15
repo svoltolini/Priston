@@ -283,7 +283,7 @@ void ATownGuide::BeginPlay()
         }
         if(!HasOutfit())
         {
-            static constexpr uint32 Colours[]={0x7d3953,0x917338,0x774125,0x7e2839,0x215648};
+            static constexpr uint32 Colours[]={0x7d3953,0x917338,0x774125,0x7e2839,0x215648,0x39428b,0x137679};
             Cloth=Dye(Colours[ResidentIndex]);
             Trim=Dye(0xe0bf81);
         }

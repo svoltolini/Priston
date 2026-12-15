@@ -1,6 +1,7 @@
 #include "MarketBuilder.h"
 #include "MarketPlaces.h"
 #include "MarketRoutes.h"
+#include "Apothecary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace MarketArt;
@@ -522,7 +523,18 @@ void FMarketBuilder::Stall(V P, double Yaw, C Canvas, int Ware)
             Town.Plank(B+V(0,51*S,7),V(90,4,13),Oak);
             for(int J : {-1,1}) Town.Gem(B+V(-45,S*44,8+J*3),V(1.6),Brass,5);
         }
-        if(Ware%3==0)
+        if(Ware==5)
+        {
+            // Graduated shelves below the valance. Leave the front row
+            // low enough to see the blue bottles from the square.
+            Town.RoundedBox(B+V(17,0,13),V(39,96,18),Oak,2);
+            for(int J=-1;J<=1;++J)
+            {
+                ManaFlask(Town,B+V(16,J*31,22),J==0?2.1:1.72,Dye(0x1a72cc));
+                ManaFlask(Town,B+V(-21,J*28,4),1.32,Dye(K==0?0x2ca4da:0x268e90));
+            }
+        }
+        else if(Ware%3==0)
         {
             for(int I=-2;I<=2;++I)
             {
@@ -571,6 +583,25 @@ void FMarketBuilder::Stall(V P, double Yaw, C Canvas, int Ware)
                 Town.Beam(Prev,Tip,3.8*R,Clay);
                 Prev=Tip;
             }
+        }
+    }
+    if(Ware==5)
+    {
+        // Double-sided enamel sign. The matching hit box belongs to Silvan.
+        const V Sign=Apothecary::Plaque;
+        Town.Beam(V(-125,175,226),V(-125,308,226),7,Iron);
+        Town.Beam(V(-125,181,182),V(-125,219,226),5,Iron);
+        for(int I:{-1,1}) Town.Beam(Sign+V(0,24*I,32),Sign+V(0,24*I,51),3,Gold);
+        Town.RoundedBox(Sign,V(9,78,77),Gold,4);
+        Town.RoundedBox(Sign,V(11,71,70),Dye(0x143c58),3);
+        for(int I:{-1,1})
+        {
+            const V Face=Sign+V(I*6,0,0);
+            Town.Gem(Face-V(0,0,8),V(3,21,19),Linen,24);
+            Town.Gem(Face+V(I*2,0,-10),V(3,17,14),Dye(0x33b4f5),24);
+            Town.RoundedBox(Face+V(0,0,13),V(3,15,19),Linen,1.3);
+            Town.RoundedBox(Face+V(0,0,24),V(5,22,6),Gold,2);
+            for(int J:{-1,1}) Town.Gem(Face+V(0,22*J,15),V(2,3,5),Gold,8);
         }
     }
     if(Ware==1)
@@ -653,7 +684,7 @@ void FMarketBuilder::Build()
     Tower(V(-3780,-615,0),249,1290,true);
     Stall(V(913,-1610,0),-70,Poppy,1);
     Stall(V(250,-1770,0),-90,Jade,2);
-    Stall(V(-460,-1730,0),-104,Dye(0x9b603b),3);
+    Stall(Apothecary::Stall,Apothecary::Yaw,Dye(0x9b603b),5);
     Stall(V(1080,1640,0),73,Dye(0xb57e34),3);
     Stall(V(-704,1610,0),106,Dye(0x8b4351),1);
     Starwater();

@@ -1,4 +1,5 @@
 #include "MarketPlay.h"
+#include "Apothecary.h"
 #include "SunwellSound.h"
 #include "SunwellCast.h"
 #include "Sound/SoundWave.h"
@@ -256,7 +257,119 @@ void AMarketController::AdvanceTour(float Dt)
     };
     const bool CheckPlayback=GetWorld()->AllowAudioPlayback() &&
         !FParse::Param(FCommandLine::Get(),TEXT("NoSound"));
-    if (Elapsed>(Stage==16 || Stage==18 || Stage==25 || Stage==29 || Stage==31 || Stage==49 ? 80 : 20)) { Fail(TEXT("timeout")); return; }
+    if (Elapsed>(Stage==16 || Stage==18 || Stage==25 || Stage==29 || Stage==31 || Stage==49 || Stage==79 ? 95 : 20)) { Fail(TEXT("timeout")); return; }
+    if(Stage>=70 && Stage<=90)
+    {
+        // Exercise the real HUD rectangles through the same input path as a traveller.
+        using E=EWaylightAction;
+        const auto* UI=CastChecked<AMarketHUD>(GetHUD());
+        auto& Lesson=*GetGameInstance()->GetSubsystem<UWaylightSession>();
+        for(FKey K:{EKeys::LeftMouseButton,EKeys::Escape})
+            if(IsInputKeyDown(K)) Key(K,IE_Released);
+        if(Elapsed<.55f) return;
+        auto Select=[&](E Action)
+        {
+            TestCursor=UI->LessonButton(Action);
+            if(!TestCursor.IsSet() || UI->LessonAt(UI->LocalPixel(*TestCursor))!=Action)
+            {
+                Fail(TEXT("missing or overlapping Waylight button"));
+                return;
+            }
+            Key(EKeys::LeftMouseButton,IE_Pressed);
+            Next();
+        };
+        auto Shot=[&](const TCHAR* Name)
+        {
+            if(bCapture) FScreenshotRequest::RequestScreenshot(FString(Name),true,false);
+        };
+        switch(Stage)
+        {
+        case 70:
+            for(TActorIterator<ATownGuide> It(GetWorld());It;++It)
+            {
+                if(SunwellCast::All()[It->ResidentIndex].Service!=SunwellCast::EService::Lesson) continue;
+                ClickWorld(It->GetActorLocation());
+                Next();
+                return;
+            }
+            Fail(TEXT("missing teacher"));
+            break;
+        case 71:
+            if(!InDialogue()) break;
+            if(Lesson.Learned() || Lesson.Coins()!=2) { Fail(TEXT("initial lesson")); break; }
+            Select(E::Teach);
+            break;
+        case 72:
+            if(!Lesson.Learned() || !Lesson.Charged()) { Fail(TEXT("learning Waylight")); break; }
+            Shot(TEXT("MarketLesson.png"));
+            Select(E::Practise);
+            break;
+        case 73:
+            if(InDialogue() || !bPickingLight) { Fail(TEXT("practice menu")); break; }
+            Key(EKeys::Escape,IE_Pressed);
+            Next();
+            break;
+        case 74:
+            if(bPickingLight || !Lesson.Charged()) { Fail(TEXT("cancel practice")); break; }
+            Select(E::Choose);
+            break;
+        case 75: Select(E::Fountain); break;
+        case 76:
+            if(Lesson.Charged() || Sparks.Num()<100 || !Path.IsEmpty() ||
+                FVector::Dist2D(Sparks.Last(),MarketRoutes::Market)>120)
+                { Fail(TEXT("fountain trail without movement")); break; }
+            Shot(TEXT("MarketWaylight.png"));
+            Select(E::Choose);
+            break;
+        case 77: Select(E::Gate); break;
+        case 78:
+            if(Sparks.IsEmpty() || FVector::Dist2D(Sparks.Last(),MarketRoutes::Market)>120 || NoticeText.IsEmpty())
+                { Fail(TEXT("empty mana guard")); break; }
+            Select(E::FindMerchant);
+            break;
+        case 79:
+            if(!InDialogue()) break;
+            if(SunwellCast::All()[Guide()->ResidentIndex].Service!=SunwellCast::EService::Potions)
+                { Fail(TEXT("find Silvan")); break; }
+            Shot(TEXT("MarketShop.png"));
+            Select(E::Buy);
+            break;
+        case 80:
+            if(Lesson.Bottles()!=1 || Lesson.Coins()!=1) { Fail(TEXT("first draught")); break; }
+            Shot(TEXT("MarketPurchase.png"));
+            Select(E::Buy);
+            break;
+        case 81:
+            if(Lesson.Bottles()!=2 || Lesson.Coins()!=0 || Lesson.Buy() || UI->LessonButton(E::Buy).IsSet())
+                { Fail(TEXT("insufficient coins")); break; }
+            Key(EKeys::Escape,IE_Pressed);
+            Next();
+            break;
+        case 82: Select(E::Drink); break;
+        case 83:
+            if(!Lesson.Charged() || Lesson.Bottles()!=1) { Fail(TEXT("restore mana")); break; }
+            Select(E::Drink);
+            break;
+        case 84:
+            if(!Lesson.Charged() || Lesson.Bottles()!=1) { Fail(TEXT("full mana guard")); break; }
+            Select(E::Choose);
+            break;
+        case 85: Select(E::Gate); break;
+        case 86:
+            if(FVector::Dist(Here,PlayerCameraManager->GetCameraLocation())<360)
+                { Fail(TEXT("camera blocked after leaving Silvan")); break; }
+            if(Lesson.Charged() || Sparks.IsEmpty() || !Path.IsEmpty() ||
+                FMath::Abs(Sparks.Last().X-(MarketRoutes::GateX+440))>120)
+                { Fail(TEXT("gate trail from market")); break; }
+            Shot(TEXT("MarketGateTrail.png"));
+            UE_LOG(LogTemp,Display,TEXT("PristonTour Waylight passed lesson, practice, cancel, two casts, merchant, coins and full mana"));
+            Stage=15;
+            Elapsed=0;
+            break;
+        default: Fail(TEXT("unknown lesson stage"));
+        }
+        return;
+    }
     if (LightingStage != INDEX_NONE)
     {
         // Keep the starting camera still. Exercise the preview key, including midnight.
@@ -959,7 +1072,7 @@ void AMarketController::AdvanceTour(float Dt)
                 Elapsed=0;
                 break;
             }
-            if (FParse::Param(FCommandLine::Get(),TEXT("CollegeWalk")))
+            if (FParse::Param(FCommandLine::Get(),TEXT("CollegeWalk")) || FParse::Param(FCommandLine::Get(),TEXT("WaylightWalk")))
             {
                 if(Elapsed<.35f) break;
                 Player->Orbit(-90-Player->Heading(),-33-Player->Tilt());
@@ -1278,6 +1391,8 @@ void AMarketController::AdvanceTour(float Dt)
                 TestCursor=Pixel;
                 Key(EKeys::LeftMouseButton,IE_Pressed);
             }
+            else if(Who.Service==SunwellCast::EService::Potions)
+                ClickWorld(MarketArt::Apothecary::SignPose().GetLocation());
             else ClickWorld(Person->GetActorLocation());
             Next();
             break;
@@ -1434,7 +1549,8 @@ void AMarketController::AdvanceTour(float Dt)
                 { Fail(TEXT("campus walk")); return; }
             UE_LOG(LogTemp,Display,TEXT("PristonTour arrived at university in %.1f seconds"),Elapsed);
             if(bCapture) FScreenshotRequest::RequestScreenshot(TEXT("MarketScholar.png"),true,false);
-            Stage=15;
+            Stage=FParse::Param(FCommandLine::Get(),TEXT("WaylightWalk")) ? 70 : 15;
+            if(Stage==70) Player->Orbit(63-Player->Heading(),-49-Player->Tilt());
             Elapsed=0;
             break;
         case 25:

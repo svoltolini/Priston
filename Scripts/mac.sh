@@ -112,7 +112,7 @@ check_content() {
     files+=(Content/Cursors/Needle.png Content/Cursors/Amber.png)
     if [[ -d Content/Speech/en_GB ]] || git ls-files --error-unmatch -- Content/Speech >/dev/null 2>&1; then
         local who
-        for who in Mira Rowan Oswin Aldren Tobin; do
+        for who in Mira Rowan Oswin Aldren Tobin Anselm Silvan; do
             files+=("Content/Speech/en_GB/VO_${who}_Day.uasset" "Content/Speech/en_GB/VO_${who}_Night.uasset")
         done
     fi

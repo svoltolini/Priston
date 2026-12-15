@@ -203,6 +203,7 @@ void AMarketController::ClearRoute()
 void AMarketController::Back()
 {
     if(bGraphicsOpen) bGraphicsOpen=false;
+    else if(bPickingLight) bPickingLight=false;
     else Cancel();
 }
 
@@ -215,12 +216,15 @@ void AMarketController::ToggleGraphics()
 
 void AMarketController::Cancel()
 {
+    bPickingLight=false;
+    NoticeText.Reset();
     ReleaseGround();
     MarkerTime=-10;
     if(IsValid(Speech)) Speech->FadeOut(.09f,0.f);
     Speech=nullptr;
     if(bTalking && Portrait && GetPawn())
     {
+        CheckStreetView();
         HiddenActors.Remove(GetPawn());
         if(KeyLight) KeyLight->SetVisibility(false);
         if(RimLight) RimLight->SetVisibility(false);
@@ -243,6 +247,7 @@ void AMarketController::Visit(int NextRoom)
     Player->SetActorLocation(Landing+FVector(0,0,100),false,nullptr,ETeleportType::TeleportPhysics);
     Player->SetHallView(NextRoom!=0);
     Room=NextRoom;
+    Sparks.Reset();
     Town->SetRoom(Room);
 }
 
@@ -254,7 +259,8 @@ EMouseCursor::Type AMarketController::GetMouseCursor() const
     FVector2D Pixel;
     if(!Pointer(Pixel)) return EMouseCursor::Default;
     const FVector2D P=UI->LocalPixel(Pixel);
-    const bool Hover=InDialogue() ? UI->OverReplay(P) || UI->OverClose(P.X,P.Y) : UI->OverControl(P);
+    const bool Hover=InDialogue() ? UI->OverReplay(P) || UI->OverClose(P.X,P.Y) ||
+        UI->LessonAt(P)!=EWaylightAction::None : UI->OverControl(P);
     return Hover ? EMouseCursor::Hand : EMouseCursor::Default;
 }
 
@@ -305,6 +311,11 @@ void AMarketController::Click()
             PristonGraphics::Apply(Graphics);
             bGraphicsSaved=PristonGraphics::Save(Graphics,bTour);
         }
+        return;
+    }
+    if(UI && UI->LessonAt(Cursor)!=EWaylightAction::None)
+    {
+        UseWaylight(UI->LessonAt(Cursor));
         return;
     }
     if (InDialogue())
@@ -421,6 +432,13 @@ void AMarketController::GoTo(FVector Target, bool bMeet)
 
 bool AMarketController::FindRoute(const FVector& Target)
 {
+    if(!PlanRoute(Target,Path)) return false;
+    Waypoint=1;
+    return true;
+}
+
+bool AMarketController::PlanRoute(const FVector& Target,TArray<FVector>& Points) const
+{
     APawn* Player=GetPawn();
     if(!Player) return false;
     auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
@@ -429,8 +447,7 @@ bool AMarketController::FindRoute(const FVector& Target)
     const FVector Start = Player->GetNavAgentLocation();
     UNavigationPath* Result = Nav->FindPathToLocationSynchronously(GetWorld(),Start,Destination.Location,Player);
     if (!Result || !Result->IsValid() || Result->IsPartial() || Result->PathPoints.Num()<2) return false;
-    Path = Result->PathPoints;
-    Waypoint = 1;
+    Points = Result->PathPoints;
     return true;
 }
 
@@ -564,6 +581,7 @@ void AMarketController::PlayerTick(float Dt)
     if (!IsLocalController()) return;
     if (bTour) AdvanceTour(Dt);
     UpdateTravel(Dt);
+    UpdateWaylight(Dt);
     CameraKeys = FVector2D::ZeroVector;
     OrbitDelta = FVector2D::ZeroVector;
 }

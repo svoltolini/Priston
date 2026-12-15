@@ -9,6 +9,7 @@ class USoundWave;
 // are instantiated on entry, so the map has no dependency on the local kit.
 namespace SunwellCast
 {
+enum class EService : uint8 { None, Lesson, Potions };
 struct FResident
 {
     const TCHAR* Id;
@@ -16,6 +17,7 @@ struct FResident
     FVector Feet;
     double Yaw;
     FText Name, Trade, Day, Night;
+    EService Service=EService::None;
 };
 TConstArrayView<FResident> All();
 void Populate(UWorld* World, UMaterialInterface* Paint);

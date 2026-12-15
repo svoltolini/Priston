@@ -13,10 +13,15 @@ SPEAKERS = {
     "Oswin": ("bm_daniel", .96),
     "Aldren": ("bm_george", .98),
     "Tobin": ("bm_lewis", .98),
+    "Anselm": ("bm_george", .92),
+    "Silvan": ("bm_fable", 1.04),
 }
 
 
-def main(folder):
+def main(folder, residents=()):
+    unknown = set(residents) - SPEAKERS.keys()
+    if unknown:
+        raise ValueError(f"Unknown residents {unknown}")
     engine = Kokoro(str(folder / "kokoro-v1.0.onnx"), str(folder / "voices-v1.0.bin"))
     output = ROOT / "Saved/Voice/en_GB"
     output.mkdir(parents=True, exist_ok=True)
@@ -24,9 +29,15 @@ def main(folder):
     lines = re.findall(r'LOCTEXT\("(\w+)_(Day|Night)","([^"]+)"\)', source)
     assert len(lines) == 2 * len(SPEAKERS)
     for name, period, text in lines:
+        if residents and name not in residents:
+            continue
         speaker, speed = SPEAKERS[name]
         if name == "Rowan":
             speaker = .65*engine.get_voice_style(speaker) + .35*engine.get_voice_style("bm_daniel")
+        elif name == "Anselm":
+            speaker = .57*engine.get_voice_style(speaker) + .43*engine.get_voice_style("bm_lewis")
+        elif name == "Silvan":
+            speaker = .54*engine.get_voice_style(speaker) + .46*engine.get_voice_style("bm_george")
         samples, rate = engine.create(text, voice=speaker, speed=speed, lang="en-gb",
                                       sentence_pause=.22, clause_pause=.09)
         samples -= samples.mean()
@@ -46,4 +57,4 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), sys.argv[2:])

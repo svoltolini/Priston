@@ -64,12 +64,14 @@ void AMarketHUD::DrawHUD()
         }
     };
     const float S = Scale;
+    LessonButtons.Reset();
     GraphicsButton.Init();
     for(auto& Bounds:ProfileBounds) Bounds.Init();
     auto FinishPointer=[&]()
     {
         if(!bPointer || !Controller->DrawCursorOnCanvas()) return;
-        const bool Hover=Controller->InDialogue() ? OverClose(Cursor.X,Cursor.Y) || OverReplay(Cursor) :
+        const bool Hover=Controller->InDialogue() ? OverClose(Cursor.X,Cursor.Y) || OverReplay(Cursor) ||
+            LessonAt(Cursor)!=EWaylightAction::None :
             OverControl(Cursor);
         DrawPointer(Cursor,S,Hover,Controller->IsInputKeyDown(EKeys::LeftMouseButton));
     };
@@ -78,6 +80,7 @@ void AMarketHUD::DrawHUD()
     const bool bCivic=CivicSquare::Contains(Place);
     const bool bCollege=CivicSquare::OnCampus(Place);
     const int Room=Controller->Hall();
+    if(!Room && !Controller->InDialogue()) DrawTrail(*Controller,S);
     if(!Controller->InDialogue())
     {
         DrawRect(Ink,Margin,Margin,211*S,51*S);
@@ -166,6 +169,8 @@ void AMarketHUD::DrawHUD()
                 if(FVector::DistSquared2D(Place,At)>FMath::Square(2350.)) continue;
                 const FVector Tag=Project(At+FVector(0,0,It->HasOutfit()?124:153));
                 if(Tag.Z<=0 || Tag.Y<40*S || Tag.Y>H-64*S || !Controller->LineOfSightTo(*It)) continue;
+                const auto& Resident=SunwellCast::All()[It->ResidentIndex];
+                const bool Service=Resident.Service!=SunwellCast::EService::None;
                 const FString Name=It->DisplayName.ToString();
                 const float Span=Width(Name,1.13f)+15*S;
                 float X=Tag.X-Span*.5f,Y=Tag.Y-25*S;
@@ -182,6 +187,14 @@ void AMarketHUD::DrawHUD()
                 for(int Side:{-1,1})
                     DrawLine(Tag.X+Side*6*S,Y+26*S,Tag.X,Y+32*S,Ink,4*S);
                 Diamond(Tag.X,Y+26*S,5*S);
+                if(Service && Rect.IsInside(Cursor))
+                {
+                    const FString Role=Resident.Trade.ToString();
+                    const float RoleX=Tag.X-Width(Role,.96f)*.5f;
+                    for(int DX:{-1,1}) for(int DY:{-1,1})
+                        DrawText(Role,Ink,RoleX+DX*S,Y+(-18+DY)*S,Font,.96f*S);
+                    DrawText(Role,Gold,RoleX,Y-18*S,Font,.96f*S);
+                }
             }
         }
         if(Controller->MusicNotice()>GetWorld()->GetTimeSeconds())
@@ -200,7 +213,9 @@ void AMarketHUD::DrawHUD()
             Label(TEXT("STARWATER PORTAL"),X,Margin+11*S,1.15f,Gold);
             Label(TEXT("No other cities are linked yet."),X,Margin+40*S,1.f,Ivory);
         }
-        else if (GetWorld()->GetTimeSeconds()<18)
+        else if (GetWorld()->GetTimeSeconds()<18 &&
+                 !GetGameInstance()->GetSubsystem<UWaylightSession>()->Learned() &&
+                 !GetGameInstance()->GetSubsystem<UWaylightSession>()->Bottles())
         {
             const FString Hint=TEXT("Click or hold to move     /     A D to orbit     /     W S to tilt     /     Scroll to zoom     /     N time     /     F season     /     R rain or snow     /     M music");
             float Bar=Width(Hint,1.f)+44*S;
@@ -249,6 +264,7 @@ void AMarketHUD::DrawHUD()
             Label(Controller->GraphicsSaved() ? TEXT("Render scale    /    Esc to close") : TEXT("Applied for this session only"),
                 X+144*S,Y+205*S,.88f,Ivory);
         }
+        if(!Open && !Room) DrawLesson(*Controller,Cursor,S,0);
         FinishPointer();
         return;
     }
@@ -269,7 +285,8 @@ void AMarketHUD::DrawHUD()
         else Line=Candidate;
     }
     Lines.Add(Line);
-    const float Height=(119+Lines.Num()*25)*S;
+    const bool Service=SunwellCast::All()[Guide->ResidentIndex].Service!=SunwellCast::EService::None;
+    const float Height=(119+Lines.Num()*25+(Service?83:0))*S;
     const float Y=H-Height-36*S;
     const FLinearColor Edge(.26f,.154f,.064f), Walnut(.019f,.011f,.009f,.965f);
     DrawRect(FLinearColor(0,0,0,.46f),X-5*S,Y-5*S,PanelWidth+10*S,Height+10*S);
@@ -288,6 +305,7 @@ void AMarketHUD::DrawHUD()
     DrawText(Trade,Ivory,Left+Width(Name,1.48f)+42*S,Y+20*S,Font,S);
     for(int I=0;I<Lines.Num();++I)
         Label(Lines[I],Middle,Y+(55+25*I)*S,1.18f,Ivory);
+    if(Service) DrawLesson(*Controller,Cursor,S,Y+Height-139*S);
     auto Button=[&](float Start,const TCHAR* Caption)
     {
         const float Top=Y+Height-49*S;
@@ -317,7 +335,7 @@ bool AMarketHUD::OverControl(FVector2D P) const
     if(OverGraphics(P)) return true;
     const auto* Controller=Cast<AMarketController>(PlayerOwner);
     if(Controller && Controller->GraphicsOpen()) return ProfileAt(P)!=INDEX_NONE;
-    return OverRoute(P) || OverCollege(P) || OverBank(P) || OverMill(P) || OverPortal(P) || OverHall(P) || PersonAt(P);
+    return LessonAt(P)!=EWaylightAction::None || OverRoute(P) || OverCollege(P) || OverBank(P) || OverMill(P) || OverPortal(P) || OverHall(P) || PersonAt(P);
 }
 
 // An ivory compass needle with a bronze setting and a cut lake-glass stone.

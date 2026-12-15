@@ -1,9 +1,16 @@
 """Import only the original readings. The model and licensed meshes stay local."""
+import os
 from pathlib import Path
 import unreal as ue
 
 folder = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Voice/en_GB"
 sources = sorted(folder.glob("VO_*.wav"))
+selected = os.environ.get("PRISTON_VOICES", "").split()
+if selected:
+    wanted = {f"VO_{name}_{period}" for name in selected for period in ("Day", "Night")}
+    sources = [path for path in sources if path.stem in wanted]
+    if len(sources) != len(wanted):
+        raise RuntimeError(f"Missing voice clips {wanted - {path.stem for path in sources}}")
 if not sources:
     raise RuntimeError(f"No generated speech in {folder}")
 

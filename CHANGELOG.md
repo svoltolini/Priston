@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.19 · Anselm’s first lesson
+
+- Meet Master Anselm at the university and Silvan beside the green pottery stall. Both have work gestures, local outfits, original fallback figures and British day and evening greetings.
+- Learn Waylight and choose the market fountain or Sun Gate. A trail of sparks follows a walkable route while you steer.
+- Spend two trial coins on mana draughts. The lesson, purse and bottles last for this play session. Return to Anselm for a free recharge when all supplies run out.
+
 ## 0.1.18 · Sun Mill bridge
 
 - Removed both lanterns and their lights from the crest. The mill hoist and the other five bridges keep their existing lights.

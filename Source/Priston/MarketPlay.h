@@ -6,6 +6,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "PristonGraphics.h"
+#include "Waylight.h"
 #include "MarketPlay.generated.h"
 
 class ATownGuide;
@@ -51,7 +52,21 @@ public:
     const FText& Line() const { return DialogueText; }
     bool InDialogue() const { return bTalking && LocalGuide.IsValid(); }
     const TArray<FVector>& Route() const { return Path; }
+    bool ChoosingWaylight() const { return bPickingLight; }
+    const FString& LessonNotice() const { return NoticeText; }
+    const TArray<FVector>& LightTrail() const { return Sparks; }
+    float TrailTime() const { return TrailLeft; }
 private:
+    bool PlanRoute(const FVector& Target,TArray<FVector>& Points) const;
+    void UseWaylight(EWaylightAction Action);
+    void CheckStreetView();
+    void UpdateWaylight(float Dt);
+    void ShowLessonNotice(const TCHAR* Message);
+    bool bPickingLight=false;
+    TArray<FVector> Sparks;
+    FString NoticeText;
+    float NoticeLeft=0, TrailLeft=0;
+    double NextServiceClick=0;
     UPROPERTY() TObjectPtr<UInputMappingContext> Controls;
     TWeakObjectPtr<ATownGuide> LocalGuide;
     TArray<FVector> Path;
@@ -158,7 +173,13 @@ public:
     FVector2D HallCenter() const { return HallBounds.GetCenter(); }
     FVector RouteTarget() const { return Destination; }
     FVector2D CloseCenter() const { return (CloseMin+CloseMax)*.5; }
+    EWaylightAction LessonAt(FVector2D Cursor) const;
+    TOptional<FVector2D> LessonButton(EWaylightAction Action) const;
 private:
+    struct FLessonButton { EWaylightAction Action; FBox2D Bounds; };
+    TArray<FLessonButton> LessonButtons;
+    void DrawLesson(const AMarketController& Controller,FVector2D Cursor,float S,float PanelTop);
+    void DrawTrail(const AMarketController& Controller,float S);
     FVector2D CanvasOrigin{};
     FBox2D GraphicsButton=FBox2D(ForceInit);
     FBox2D ProfileBounds[PristonGraphics::Count];

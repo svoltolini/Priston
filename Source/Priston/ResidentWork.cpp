@@ -2,11 +2,28 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Facets.h"
+#include "Apothecary.h"
+#include "SunwellCast.h"
+#include "Components/BoxComponent.h"
 
 using namespace MarketArt;
 
 void ATownGuide::PrepareWork()
 {
+    if(SunwellCast::All()[ResidentIndex].Service==SunwellCast::EService::Potions)
+    {
+        // The sign stays on the stall when Silvan turns to greet a visitor.
+        auto* Sign=NewObject<UBoxComponent>(this,NAME_None,RF_Transient);
+        Sign->SetupAttachment(GetRootComponent());
+        Sign->SetAbsolute(true,true,true);
+        Sign->SetWorldTransform(Apothecary::SignPose());
+        Sign->SetBoxExtent(V(11,39,39));
+        Sign->SetCanEverAffectNavigation(false);
+        Sign->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Sign->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Sign->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+        Sign->RegisterComponent();
+    }
     // Simulate bounced skylight under hats and a soft edge on dark wool.
     // Short range, channel 1 only. Neither the cobbles nor the player glow.
     for(int Side:{-1,1})
@@ -87,6 +104,33 @@ void ATownGuide::PrepareWork()
         Item.Beam(V(0,12,-10),V(0,16,-32),1.8,Rope);
         Item.Gem(V(0,15,-27),V(3,3,5),Dye(0xc35128));
         break;
+    case 5:
+        // A pocket folio with a blue leather binding, gilt page edges
+        // and a hovering four-pointed star along the central fold.
+        for(int Side:{-1,1})
+        {
+            const FRotator Tilt(0,0,-Side*11);
+            Item.RoundedBox(V(0,Side*7,2),V(20,14,1.4),Dye(0x214884),.5,Tilt);
+            Item.RoundedBox(V(0,Side*7,3.7),V(19,13.6,2.4),Gold,.6,Tilt);
+            Item.RoundedBox(V(0,Side*7,5),V(18.6,13.4,.5),Dye(0xffefbd),.2,Tilt);
+            for(int J=-2;J<=2;++J)
+                Item.Beam(V(J*2,Side*3,4.6),V(J*2,Side*11,6.1),.42,Dye(0x5c443d));
+        }
+        for(int I=0;I<4;++I)
+        {
+            const V Mid(0,0,16);
+            const V Tip=V(0,0,I%2?5.4:7.2).RotateAngleAxis(I*90.,V::ForwardVector);
+            const V Base=V(0,1.7,0).RotateAngleAxis(I*90.,V::ForwardVector);
+            for(int Side:{-1,1})
+                Item.Face(Mid+Tip,Mid+Side*Base,Mid+V(Side*1.8,0,0),Gold);
+            Item.Beam(Mid+Tip,Mid+Base,1.15,Gold);
+            Item.Beam(Mid+Tip,Mid-Base,1.15,Gold);
+        }
+        Item.Gem(V(0,0,16),V(2.2),Dye(0x67edff),12);
+        break;
+    case 6:
+        ManaFlask(Item,V(0,0,-3),.86,Dye(0x268ef4));
+        break;
     default: return;
     }
     Handwork=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient);
@@ -103,7 +147,7 @@ void ATownGuide::PrepareWork()
 
 void ATownGuide::WorkAtPost(float Dt,double Range)
 {
-    constexpr float Rate[]={1.43f,1.92f,1.38f,1.07f,2.36f};
+    constexpr float Rate[]={1.43f,1.92f,1.38f,1.07f,2.36f,1.26f,1.62f};
     Beat+=Dt*Rate[Trade];
     const float Aim=FMath::SmoothStep(TalkRadius+17.f,382.f,float(Range));
     Work=FMath::FInterpConstantTo(Work,Aim,Dt,3.9f);
@@ -116,7 +160,7 @@ void ATownGuide::WorkAtPost(float Dt,double Range)
     if(Scale>0)
     {
         const float Spin=Trade==2?48.f:12.f;
-        const float Tip=Trade==3?26.f:9.f;
+        const float Tip=Trade==3?26.f:Trade==5?3.f:Trade==6?18.f:9.f;
         Handwork->SetWorldScale3D(V(Scale));
         Handwork->SetWorldRotation(FRotator(0,GetActorRotation().Yaw+Spin*FMath::Cos(Beat),Tip*FMath::Sin(Beat)));
     }
@@ -154,7 +198,7 @@ void UResidentMesh::FinalizeBoneTransform()
         const int Neck=GetBoneIndex(TEXT("neck_01"));
         if(Pose.IsValidIndex(Neck)) Rotate(Neck,FQuat(V::ForwardVector,-.32+.12*Lift));
         Aim(TEXT("upperarm_l"),TEXT("lowerarm_l"),V(.12,.4+Lift*.25,-1));
-        Aim(TEXT("lowerarm_l"),TEXT("hand_l"),V(-.43,1,.08+Lift*(Trade==1?1.42:.65)));
+        Aim(TEXT("lowerarm_l"),TEXT("hand_l"),V(-.43,1,.08+Lift*(Trade==1?1.42:Trade==6?1.85:.65)));
         Aim(TEXT("hand_l"),TEXT("middle_01_l"),V(-.64,1,.15));
         Aim(TEXT("upperarm_r"),TEXT("lowerarm_r"),V(-.08,.49+.15*Turn,-1));
         const int Palm=GetBoneIndex(TEXT("middle_01_l"));
@@ -166,6 +210,8 @@ void UResidentMesh::FinalizeBoneTransform()
             if(Trade==2) Grip+=V(-7,0,9+6*FMath::Cos(Beat*2));
             if(Trade==3) Grip+=V(-5+3*Turn,0,11+8*FMath::Sin(Beat));
             if(Trade==4) Grip+=V(-6-16*Lift,-3,-7-13*Turn);
+            if(Trade==5) Grip+=V(-8+6*Turn,2,11+2*FMath::Sin(Beat*2));
+            if(Trade==6) Grip+=V(-6,-3,-5-12*Lift);
             Aim(TEXT("lowerarm_r"),TEXT("hand_r"),Grip-Pose[Elbow].GetTranslation());
             const int Hand=GetBoneIndex(TEXT("hand_r"));
             if(Pose.IsValidIndex(Hand))

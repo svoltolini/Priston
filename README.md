@@ -57,11 +57,19 @@ Choose **Walk to lake** and turn towards [the silver firs](Docs/Views/AlpineLake
 
 Look along the [curved fountain stones](Docs/Views/Coping.jpg), then walk to the [Sun & Bell](Docs/Views/SunBell.jpg) to see the rounded arch and ironwork. The [art guide](Docs/ART_DIRECTION.md) follows this route to the water.
 
+### Learn Waylight
+
+1. Choose **Walk to university**. Click **Master Anselm** by the outdoor reading desk, then **Learn Waylight**.
+2. Choose **Practise** and **Market fountain**. Follow the sparks yourself or click **Find Silvan** to walk to the apothecary beside Oswin. The trail lasts up to a minute.
+3. Buy a **small mana draught** for one coin. Choose **Farewell**, then **Drink draught**. Open **Waylight** and try **Sun Gate**.
+
+You start with two coins. If your mana, bottles and coins all run out, choose **Find Anselm** and **Restore mana**. The lesson and supplies last until you quit. You can also visit Silvan first and use **Find Anselm** after buying a draught.
+
 ### Meet the neighbours
 
 Mira at the fountain knows the way to Oswin's pottery stall. Find Rowan beside the red fruit awning, Aldren by the compass and Tobin on the central pier. Each has a daytime and an evening greeting voiced in British English. See the [cast and future neighbours](Docs/RESIDENTS.md).
 
-The public build uses Priston's original figures. A local installation of Quantum Assets’ Modular Fantasy NPC pack adds four animated outfits. The pack is optional and its files are excluded from the repository. [Setup and voice production](Docs/DEVELOPMENT.md#speaking-residents) cover both builds.
+The public build uses Priston's original figures. A local installation of Quantum Assets’ Modular Fantasy NPC pack adds six animated outfits. The pack is optional and its files are excluded from the repository. [Setup and voice production](Docs/DEVELOPMENT.md#speaking-residents) cover both builds.
 
 ### Follow the Upper River
 
@@ -134,7 +142,7 @@ git lfs fsck
 open Builds/Mac/Priston.app
 ```
 
-Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the forty-one assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, five house designs, the inn, fishing skiff, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
+Use `./Scripts/mac.sh editor` to open the project with local Unreal MCP support. The build uses the project assets in Git LFS directly. A source-only checkout uses Blender to generate the gate, cathedral, five house designs, the inn, fishing skiff, pottery roof and textures. Unreal imports the art and creates the map, materials and Blueprints. Tested with Blender 5.3.1. Set `BLENDER` to the executable if installed outside /Applications. See [town development](Docs/DEVELOPMENT.md) for the upgrade path from older source-only builds.
 
 Run `./Scripts/mac.sh tour` to test the standalone build and print frame times at 2560 × 1440. See [development notes](Docs/DEVELOPMENT.md) for instructions on editing the market and testing changes.
 

@@ -23,7 +23,8 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | 0.1.16 | Return to the brighter town colours and see softer edges on houses, street furniture, the fountain and the traveller |
 | 0.1.17 | Cross the river by lantern light and see deeper blue-green water beyond the quays |
 | 0.1.18 | Cross Sun Mill bridge with clear stone parapets |
-| Next · proposed | [Learn Waylight at the university and buy a mana potion](RESIDENTS.md#proposed-first-expansion-before-multiplayer), then visit the outfitter and smith |
+| 0.1.19 | [Learn Waylight with Master Anselm and buy mana draughts from Silvan](RESIDENTS.md#first-playable-test) |
+| Next · proposed | [Visit Reto and Lukas](RESIDENTS.md#proposed-first-expansion-before-multiplayer) to buy and upgrade a cloak clasp |
 | Later in town · proposed | [Meet the miller, bell ringer and innkeeper](RESIDENTS.md#life-around-the-mill-and-inn) and follow Rowan’s evening delivery |
 | 0.2.0 | Connect two local clients to a host, replicate movement and validate interaction range on the server |
 | 0.3.0 | Replace the prototype figures with original characters and animation |
