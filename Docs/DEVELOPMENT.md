@@ -16,14 +16,42 @@ If the compiler is missing, use `xcodebuild -downloadComponent MetalToolchain`. 
 
 1. Run `./Scripts/mac.sh build` with the editor closed, then `./Scripts/mac.sh editor`.
 2. Open MarketSquare. The editor script starts the local MCP listener. Verify the connection with a read-only current-level query. The expected response is `/Game/Maps/MarketSquare`.
-3. Use BP_Mira for the original guide look and interaction radius. Edit spoken greetings in SunwellCast.cpp. BP_Traveler controls the player palette. BP_Sunwell holds the town seed, wood and water colors, and ambient volume. Start a fresh play session after editing these defaults.
+3. Use BP_Mira for the original guide look and interaction radius. Edit spoken greetings in SunwellCast.cpp. BP_Traveler supplies the player paint material. BP_Sunwell holds the town seed, wood and water colors, and ambient volume. Start a fresh play session after editing these defaults.
 4. Save, check the changed files and commit the source and affected assets together. Avoid concurrent edits to a Blueprint or map.
 
 MarketSquare.cpp assembles the town, lighting groups and collision. MarketStreets.cpp lays out the blocks and street furniture. MarketArchitecture.cpp places the Blender houses, fits the illuminated panes and trade signs, and builds the walls and towers. MarketQuays.cpp builds the canal, walkable bridges and pottery interior. The pottery roof is attached to the shop sign. Both hide when the local player approaches the doorway and return when the player leaves. Each building has a separate mesh for visibility culling. Facets.h projects centimetre-scale coordinates onto weathered surfaces. TownFigure.cpp animates the temporary cast. MarketPlay.cpp handles local Enhanced Input, navigation and interaction requests. MarketHUD.cpp draws the prompts and dialogue. The guide's range check belongs to the character. A future networked version will need server validation, replication and client testing.
 
-The level, ten static meshes, ten materials, fifteen textures, eighteen voice clips and four Blueprints use Git LFS when versioned. A source-only checkout generates the town on first build. Voice clips are separate and can be regenerated as described below. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
+The two levels, ten static meshes, eleven materials, fifteen textures, eighteen voice clips and four Blueprints use Git LFS when versioned. A source-only checkout generates the town and vale on first build. Voice clips are separate and can be regenerated as described below. Keep the resulting files while working on the town. The helper `./Scripts/mac.sh generate` is for rebuilding the initial asset setup in a recovery branch. It can change defaults and resave the level. Preserve work first and check for `PRISTON_MARKET_SAVED` in the editor log. Use Git to recover exact versions of edited assets.
+
+### Windbell Vale
+
+The [first hunting map](WINDBELL_VALE.md) uses the Sunwell game mode and a separate `/Game/Maps/WindbellVale` level. `WindbellLandscape.cpp` builds terrain and crossings. `Windbell.cpp` places encounters and runs the local hunt. `UWindbellHunt` keeps the bag and XP in the game instance across level travel. The calendar save remains separate. Only the editor scripts create the level and its material. With the editor closed and the editor target built, `./Scripts/mac.sh vale` creates missing assets in a source-only checkout and leaves existing assets intact.
+
+After packaging, run the normal town tour and `./Scripts/mac.sh tour -RenderOffScreen -NoSound -ValeWalk -ValeRoad`. Compare the connected areas in the logs. The field tour checks the two travel buttons, Pear Rows, all den paths and crossings, the 20-map progression, a solo hunt, a harvest, the field guide, three fires, a group attack, escape and the trip back. Add `-ValeSeed=5` to exercise a four-monster attack. For the sound test replace `-NoSound` with `-DeterministicAudio -SoundCheck`. See [capture commands and acceptance criteria](WINDBELL_VALE.md#level-and-verification).
+
+Use the [local monster setup](WINDBELL_VALE.md#local-monster-art) to populate the nine new species. Add `-RosterReel` to the command below for a portrait and solo battle with each one. It writes `WindbellCast.bgra` and `WindbellCast.pcm`.
+
+For a repeatable close view of the Mage, start the packaged tour with the following options.
+
+```sh
+PRISTON_TOUR_SIZE=1920x1080 ./Scripts/mac.sh tour -RenderOffScreen -NoSound -ValeWalk -ValeReel -ValeSeed=44 -MarketHour=11 -UseFixedTimeStep -FPS=30
+```
+
+`MageReel.cpp` records a Clover Knave hunt and the Thornshot, Brook Seer and Scale Warden clearings at 30 fps. Seed 44 rolls groups of three, four and five. The test positions the player and restores health between encounters, then uses the usual navigation, targeting, damage and reward code. It checks that every group member attacked. The first shot hides the HUD. The development build writes `MageHunt.bgra` and `MageHunt.pcm` in the game’s Saved directory. Allow 7 GB at 1080p. The sound file is signed 16-bit little-endian stereo at 24 kHz, generated from the game events on the same frame clock. The offscreen pass needs no audio device. Encode both files together with the same viewport size and frame rate.
+
+For the five-opponent test, add `-FoxReel` to the `-ValeReel` command above. This produces `Starfall.bgra` and `Starfall.pcm`. The test starts a fresh level-one Mage, checks a cast out of range, uses Q and the HUD button, and tries to recast during cooldown. It verifies five first-wave hits, one reward per defeat and the final XP balance. Add `-BasicOnly` to record a seven-second control with the same seed and starting health in `FoxBasic.bgra` and `FoxBasic.pcm`. No special input runs during normal play.
+
+To try the recorded fight manually on this Mac, open `Builds/Mac/Windbell/Starfall/Five Foxes.command`. Its adjacent development build retains the Fern Fox roster used for this playtest. The same flags on another build select the species that build assigns to the southern clearing.
+
+```sh
+open -n "$PWD/Builds/Mac/Windbell/Starfall/Priston.app" --args -PristonTour -ValeWalk -ValeReel -FoxReel -FoxPractice -ValeSeed=44 -MarketHour=11
+```
+
+The practice route hands control back just outside the clearing. Click a fox, let the pack surround the Mage and press **Q** when ready. The automated entry check uses `./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -ValeWalk -ValeReel -FoxReel -FoxPractice -ValeSeed=44 -MarketHour=11`. It checks the safe start, captures the view and exits.
 
 ### Blender buildings and vegetation
+
+See [Sunwell environment](SUNWELL_ART.md) for the editable masters, close mesh export, scoped reimports, packed masks, lot and approach surveys, and per-route timing. Work in a separate scratch copy for authoring. The general regeneration commands below can overwrite scratch artwork and rebuild several packages.
 
 Run `./Scripts/mac.sh model` to regenerate the working files in `Saved/Blender`. Copy any manual edits elsewhere first. The generator overwrites the editable full-detail `.blend` files, FBX exports and textures. Authoring dimensions use centimetres. Blender stores metres, with FBX conversion on export.
 
@@ -103,7 +131,7 @@ Use `./Scripts/mac.sh refine` with the editor closed to upgrade an existing 0.1.
 - `MarketPlaces.h` defines local doors and three disconnected walkable floors within the existing navigation bounds. `MarketInteriors.cpp` creates the rooms during play. Only the active room renders. Keep street and interior polygons separate. Route to a landing, check the player's distance on entry, cancel movement, and preserve the outdoor camera. The tavern hearth uses the same moving flame geometry as the town torches. These are local exploration spaces with no account, currency or training state.
 - `MarketShore.h` supplies bank extents to construction, ambient sound and trout placement. Keep the jetty and headland clearances aligned with the boats. `MarketFish.cpp` places jumps only near a player at the lake. A one-second arc uses gravity of 980 cm/s². The stream gets its splash event just before landing to allow for buffered audio. A separate random stream keeps this independent of the forecast.
 - `MarketMeadow.cpp` batches grass blades, reeds, flowers and snow caps. In M_Leaves the U coordinates 4, 6 and 8 select grass, petals and lamp caps. V represents the inverse bend weight on blades and the lift in centimetres on caps. Keep the roots fixed and exclude all these sections from navigation. M_Cobbles combines the existing T_Sett channels at different scales for pasture, damp soil and stone.
-- `MarketSound.cpp` queues stereo PCM in 25 ms blocks with about 120 ms of headroom. The game thread samples the player position and camera yaw. `SunwellSound.cpp` smooths gains per sample and schedules original sounds at 24 kHz. The river follows its centreline, the lake follows the nearest shore and the fountain and fire court use point sources. The pottery shop and the three rooms reduce the outdoor mix. Wind, season, cloud and solar altitude shape the wildlife and background. The church bell rings on the hour from 07:00 to 21:00, with a cooldown for time previews.
+- `MarketSound.cpp` sends scene parameters and game events to the [world and menu renderers](AUDIO.md). Unreal pulls their stereo PCM from `UPristonStream`. The game thread samples the player position and camera yaw. `SunwellSound.cpp` smooths gains per sample and schedules original sounds at 24 kHz. The river follows its centreline, the lake follows the nearest shore and the fountain and fire court use point sources. The pottery shop and the three rooms reduce the outdoor mix. Wind, season, cloud and solar altitude shape the wildlife and background. The church bell rings on the hour from 07:00 to 21:00, with a cooldown for time previews.
 
 ### Alpine materials and woodland
 
@@ -142,13 +170,33 @@ With the editor closed, use `./Scripts/mac.sh portal` to regenerate only M_Starw
 
 The original D Dorian melody in `SunwellMusic.cpp` uses six pulses per bar and a quieter night arrangement. The score and its four delay lines advance in audio samples. Their random timing is separate from the weather. BP_Sunwell’s Music Volume defaults to 0.48 before the shared Ambience Volume gain. M mutes only the music bus for this visit. The hourly church bell has a separate bus. Its two strikes lower the target music gain to 37% for five seconds.
 
+## Player Mage
+
+`ATraveler` owns the same capsule, orbit camera and controls on both maps. `PlayerPicker.cpp` previews the actual pawn. Confirming stores the selected look in `UWaylightSession` and refreshes the portrait. The roster shares the existing inventory, abilities and progression. It defaults to the Sunwell Mage on launch. `UMageMesh` changes only the visible skeleton and animation. Waylight and Starfall retain the cast layer. Ordinary attacks use their own poses, clock and sounds. The waystone or hand socket supplies the effect origin.
+
+To rebuild the optional local class set, close the editor, build the project and use Blender 5.3 with the refined Sunwell GLB and all six filenames listed in [ASSETS.md](../ASSETS.md). Checkpoint and move any prior `Saved/Players` and `Content/Characters/Players` first. These commands run from the project root.
+
+```sh
+./Scripts/mac.sh build
+./Scripts/mac.sh players "$HOME/Desktop/Priston-Mage/SunwellMage.glb" "$HOME/Downloads"
+./Scripts/mac.sh package
+./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -ClassWalk -MarketHour=15 -UseFixedTimeStep -FPS=30
+./Scripts/mac.sh tour -RenderOffScreen -NoSound -ValeWalk -ValeRoad -ClassVale
+```
+
+To reproduce the revised player set from the seven **original** rigged scenes and matching GLBs, use `./Scripts/mac.sh player-refresh "$HOME/Desktop/Priston-Mage"` in place of the `players` command above. The command requires fresh output directories. It reads the masters with scripts disabled, exports each character, reopens the resulting scenes, validates the action ranges and GLB structure, and renders the HUD portraits. The new scenes carry a version marker to prevent a second skinning pass. See [Player production](PLAYERS.md) for the timing contract, local import, tests and fallback checks.
+
+Without the local class models, the optional resident wardrobe supplies the travelling Mage through `Scripts/mage.txt`. With neither set installed, the game builds a hooded Mage from the project's robe, mantle and orrery geometry.
+
+Run `./Scripts/mac.sh screenshots -RenderOffScreen -NoSound -MageViews -MarketHour=15` on a local package. This checks the mesh, idle, walk, run and palm, then captures `Traveller`, `Satchel`, `Mage`, `MageCast` and the close player view `MageOrbit` before the regular tour. Add `-BaseCast` to this check to force the hooded Mage in a development build. Use `-MarketHour=22` to check the light on the hand. Repeat the Waylight and Vale walks after changing either trigger.
+
 ## Speaking residents
 
-`SunwellCast.cpp` defines the cast and uses stable Unreal text keys for the role and each day or night line. Slot zero belongs to the existing map guide. Other actors spawn on entry. Keep the actor clear of navmesh bottlenecks. `ATownGuide` owns the range check and plays the matching idle on a compatible skeleton. The controller chooses a line when the player arrives, holds it through replays, uses a short camera blend and stops speech on exit. The original view remains available if all three camera angles are blocked. Character lighting uses channel 1.
+`SunwellCast.cpp` defines the cast and uses stable Unreal text keys for the role and each day, night or contextual line. Slot zero belongs to the existing map guide. Other actors spawn on entry. Keep the actor clear of navmesh bottlenecks. `ATownGuide` owns the range check and plays the matching idle on a compatible skeleton. The controller chooses a line when the player arrives, holds it through replays, uses a short camera blend and stops speech on exit. The original view remains available if all three camera angles are blocked. Character lighting uses channel 1.
 
-`ResidentWork.cpp` adds per-trade arm and neck poses to a freshly evaluated idle. A hand socket carries each prop, which recedes with the gesture as a visitor approaches. Keep the post stationary so click targets stay valid. The procedural figures animate independently of the optional skeleton.
+The [resident workshop and schedules](RESIDENT_ROUTINES.md) cover Blender masters, the original fallback cast, offline recordings and the pear delivery. `ResidentWork.cpp` layers work, gait, gaze and speech on a fresh skeletal pose. The hand targets ease into a rest pose during conversation. `ResidentRoutine.cpp` follows the public navigation surface. Reserve an approach to a live actor with `Meet` and revalidate range, height and line of sight for actions. Keep the four traders at their posts. The stripped game target uses Engine bone and curve compression for all original clips. Use `python3 Scripts/check_residents.py --wav` to check them before cooking.
 
-For a licensed local build, add Modular Fantasy NPC to the project through Fab. Keep its original directory `Content/Fantacy_NPC` local. `Scripts/sunwell_cast.txt` lists the map, the shared idle animation and six full-body presets. The helper passes those roots to the cooker only when the vendor folder exists. Keep preset numbers in sync with the cast. Test the portable fallback with `PRISTON_BASE_CAST=1 ./Scripts/mac.sh package`. Repackage normally afterwards to restore the detailed models. The editor can see any locally installed outfits independently of the last package.
+For a licensed local build, add Modular Fantasy NPC to the project through Fab. Keep its original directory `Content/Fantacy_NPC` local. `Scripts/sunwell_cast.txt` lists the maps, the shared idle animation and the resident presets. The helper passes those roots to the cooker only when the vendor folder exists. Keep preset numbers in sync with the cast. Test the portable fallback with `PRISTON_BASE_CAST=1 ./Scripts/mac.sh package`. Repackage normally afterwards to restore the detailed models. The editor can see any locally installed outfits independently of the last package.
 
 ### Waylight
 
@@ -157,6 +205,8 @@ The local game instance owns one UWaylightSession. It starts with twelve coins a
 Run `./Scripts/mac.sh screenshots -RenderOffScreen -DeterministicAudio -WaylightWalk -MarketHour=15` to walk to the university, learn, cancel, cast, try an empty cast, walk to Silvan, buy two draughts, check the potion capacity and full mana guards and cast towards Sun Gate. Run the day and night resident walks below to inspect the work gestures and replay the voices.
 
 ### The traveller’s HUD
+
+See [the interface and test notes](INTERFACE.md) for normal entry, pause, accessibility, routing, test isolation and the development-only input checks. The HUD uses Canvas with the engine's runtime font metrics. `AtlasInput.cpp` intercepts modal keys and pointer presses before Enhanced Input so the menu works while paused. The title and maps allow Recast to finish the dynamic survey in the background. The paused world clock, movement and encounters stay frozen.
 
 `MarketHUD.cpp` owns layout and pointer coordinates. `Astrolabe.cpp` reads the session’s vitals and inventory, captures a portrait once per pawn and registers action buttons. `TownChart.cpp` builds one transient map per outdoor HUD from the road plan and collision hulls. World +X is north and +Y is east. The chart uses centimetres. Update its water mask when reshaping a shore.
 
@@ -172,7 +222,7 @@ Run `./Scripts/mac.sh screenshots -RenderOffScreen -DeterministicAudio -OutfitWa
 
 ### British speech
 
-The game plays eighteen imported SoundWaves under `/Game/Speech/en_GB`. No speech service is required at runtime. A missing clip leaves the subtitle available. British English is the first and only implemented language. For another locale, keep the `Sunwell` text namespace and stable keys, supply a translation catalogue and select a matching audio folder with British English fallback. Test long subtitles and button labels before enabling the locale.
+The game plays 37 imported SoundWaves under `/Game/Speech/en_GB`. No speech service is required at runtime. A missing clip leaves the subtitle available. British English is the first and only implemented language. For another locale, keep the `Sunwell` text namespace and stable keys, supply a translation catalogue and select a matching audio folder with British English fallback. Test long subtitles and button labels before enabling the locale.
 
 The generated clips are in Git LFS. To regenerate them on a development machine, use Python 3.12 in a separate environment with `kokoro-onnx==0.6.1` and `soundfile==0.14.0`. Place `kokoro-v1.0.onnx` and `voices-v1.0.bin` from [the model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) in an untracked directory. Run `python Scripts/make_voices.py /path/to/model-directory` and audition the WAVs in `Saved/Voice/en_GB`. With the editor closed and the current editor target built, run `./Scripts/mac.sh voices` to import them. This replaces matching clips. Keep the existing UAssets until the new readings have passed review. To limit a revision to two residents, append `Anselm Silvan` to the generation command and run `PRISTON_VOICES="Anselm Silvan" ./Scripts/mac.sh voices`.
 
@@ -221,7 +271,7 @@ PRISTON_TOUR_SIZE=1728x1117 ./Scripts/mac.sh screenshots -RenderOffScreen -NoSou
 
 Use `-RiverViews` to compare the mill deck, its landing, the towpath, two other crossings, the river mouth, the open lake and the harbour. Add `-MillWalk` to test the route in both directions after the camera pass.
 
-Use `-LaneViews` for seventeen fixed views of the inn lane, nearby workshops, fountain, bridge and temporary traveller. Compare `Carving`, `Casks`, `Coping` and `Satchel` at the same hour between builds. The normal tour checks that the compact and wider bevels keep their bounds, unit normals and outward-facing triangles. It also checks the craft models, their three distance levels and the materials on every instance.
+Use `-LaneViews` for fixed views of the inn lane, nearby workshops, fountain, bridge and Mage. Compare `Carving`, `Casks`, `Coping` and `Satchel` at the same hour between builds. The normal tour checks that the compact and wider bevels keep their bounds, unit normals and outward-facing triangles. It also checks the craft models, their three distance levels and the materials on every instance.
 
 Use `-MarketRain`, `-MarketSnow`, `-MarketHour=22` or `-MarketSeason=Autumn` for isolated tours. Use `-ClimateSeed=4292` in a normal development run to reproduce a forecast without using the local save.
 
@@ -253,7 +303,7 @@ Use `-DetailViews` to inspect the inn, fishing boat, reeds, grass, balconies, la
 
 Use `-PortalWalk` alone or with `-SoundCheck`. It tests the HUD route, M key in both directions, landing distance, floor click and clear passage across the seal. Screenshot mode also captures the approach, the resting compass, the light sweep and two views of the active seal.
 
-`-ResidentsWalk` begins after the normal Mira interaction. Each additional visit starts several metres from a resident, then uses a simulated mouse click on a label or an actor to walk into range, play and replay a reading and leave with Escape. It checks that residents turn back after the visitor leaves. Pass `-RequireWardrobe` for the four local outfits or `-BaseCast` for the portable figures. Run this separately from other walking routes.
+`-ResidentsWalk` begins after the normal Mira interaction. Each additional visit starts several metres from a resident, then uses a simulated mouse click on a label or an actor to walk into range, play and replay a reading and leave with Escape. It checks that residents resume their assignments after the visitor leaves. Pass `-RequireWardrobe` for ten optional presets plus the original Mira and Elsbet, or `-BaseCast` for twelve original rigs. Run this separately from other walking routes.
 
 ### Market performance
 

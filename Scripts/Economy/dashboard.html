@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunwell · Economy observatory</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f2eb;color:#143530;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1280px;margin:auto;padding:28px 4%}header{background:#103d36;color:#fff9ec;border-top:5px solid #dcaf5c}
+header>div{display:flex;justify-content:space-between;align-items:center;gap:20px}h1,h2,h3,p{margin:0}h1,h2{font:normal 42px/1.14 Georgia,serif;letter-spacing:-.03em}
+h2{font-size:29px}h3,.kicker,label{font-size:11px;letter-spacing:.12em;font-weight:750;text-transform:uppercase}h3{margin:0 0 10px}
+.kicker{color:#abebce;margin-bottom:6px}.gold{color:#f6d188}.right{text-align:right}.note,small{font-size:13px;color:#4b6962}
+section{margin:0 0 27px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:15px 0}
+article,.box{background:#fffefa;border:1px solid #d9ded2;border-radius:9px;padding:18px;min-width:0}
+article strong{font:normal 31px Georgia,serif;display:block;margin:8px 0}article small{display:block}
+.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+select{display:block;margin-top:5px;color:inherit;background:#fffefa;padding:7px 12px;border:1px solid #acc2b9;border-radius:6px;font-size:14px;font-weight:600}
+nav{display:flex;gap:13px;flex-wrap:wrap}hr{border:0;border-top:1px solid #c6d2c6;margin:28px 0}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+.bar{display:grid;grid-template-columns:90px 1fr 85px;align-items:center;gap:9px;margin:10px 0;font-size:13px}
+.bar span{height:13px;background:#edf0e9}.bar i{display:block;height:100%;border-radius:0 4px 4px 0}.bar b{text-align:right}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}td,th{padding:8px 11px;text-align:right;border-bottom:1px solid #e1e6db}
+th{font-weight:600;color:#527268;font-size:12px}td:first-child,th:first-child{text-align:left}
+tr:hover{background:#eef6ed}.scroll{overflow:auto}.badge{background:#dbe9dd;padding:5px 9px;border-radius:5px;font-size:12px;font-weight:700}
+details{margin-top:12px}summary{cursor:pointer;font-weight:650;margin-bottom:9px}a{color:#116853}
+@media(max-width:850px){.grid{grid-template-columns:1fr 1fr}.twocol{grid-template-columns:1fr}h1{font-size:32px}.right{display:none}}
+@media(max-width:480px){.grid{grid-template-columns:1fr}article{padding:12px}}
+</style>
+<header><div><div><div class=kicker>Priston &nbsp; / &nbsp; Sunwell treasury</div><h1>Economy observatory</h1></div>
+<div class=right><div class=gold>Local playtest &nbsp; · &nbsp; Rules v1</div>Windbell Vale &nbsp; / &nbsp; 19 future regions</div></div></header>
+<main>
+<section><div class=line><h2>Server ledger</h2><span class=badge>Measured · local snapshot</span></div><div id=measured></div></section>
+<hr>
+<section>
+<div class=line><div><h2>Population model</h2><p class=note>Simulation · shared starter routes</p></div><nav id=filters></nav></div>
+<div id=metrics></div>
+<div class=twocol><div class=box><h3>Where the coins went</h3><div id=supply></div></div>
+<div class=box><h3>Cleared prices · fixed basket</h3><div id=prices></div></div></div>
+<div class="box scroll"><h3>Trade and distribution · cumulative</h3><div id=market></div></div>
+<div class=twocol><div class="box scroll"><h3>Play patterns</h3><div id=cohorts></div></div>
+<div class="box scroll"><h3>Supply and affordability</h3><div id=stock></div></div></div>
+<p class=note>Level and gear times show the median and 95th percentile in active minutes among accounts that reached each goal. Prices use two Clover knots and one Pear seal. Each item needs five completed trades with three buyers and three sellers per seven days. Day 7 anchors the index. Fixed vendor prices stay outside the basket.</p>
+</section>
+<section><div class=line><h2>Hunting efficiency</h2><nav id=party></nav></div>
+<p class=note>Simulation · per player at the listed level, repeated circuits, travel, field healing and respawn included. Four opponents per clearing. Defeats count failed encounters per lap.</p>
+<div class="box scroll" id=hunt style="margin:14px 0"></div>
+<details class=box open><summary>Policy comparisons · one factor per run</summary>
+<p class=note id=policy></p><div class=scroll id=sensitivity></div></details>
+<details class=box><summary>Border comparisons across 20 regions</summary><p class=note>Projection · XP per hour at the same player level on either side, five laps each. Losses cover all five laps. Only map 1 exists.</p><div class=scroll id=maps></div></details>
+<details class=box><summary>Assumptions and sensitivity controls</summary><p>Edit scenarios.json and run simulate.py to recalculate. Scenario inputs never change server rules. Fractional party shares are expectations. Active sessions compete within a busy window. These cohorts do not measure network capacity.</p><pre id=config></pre></details>
+</section><a href="results.json">Open scenario and balance data</a>
+</main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id);
+const fmt=n=>n==null?'Insufficient data':typeof n==='number'?n.toLocaleString('en-GB'):n;
+const pct=n=>n==null?fmt(n):fmt(n)+'%';
+const card=(title,value,note)=>'<article><h3>'+title+'</h3><strong>'+fmt(value)+'</strong><small>'+note+'</small></article>';
+const table=(cols,rows)=>'<table><thead><tr>'+cols.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+function choice(id,title,values,where,i){
+ el(where).insertAdjacentHTML('beforeend','<label>'+title+'<select id="'+id+'">'+values.map(v=>'<option>'+v+'</option>').join('')+'</select></label>');
+ el(id).selectedIndex=Math.min(values.length-1,i); el(id).onchange=paint;
+}
+const m=data.measured,c=data.settings;
+if(m){
+ const t=m.timing;
+ el('measured').innerHTML='<div class=grid>'+card('Player holdings',m.supply,m.accounts+' private accounts')+card('Issued',m.issued,m.burn+' retired · '+m.treasury+' retained')+card('Trades',m.trades,m.turnover+' coins exchanged · '+m.orders+' in escrow')+card('Price index',m.prices.index,m.prices.coverage+' of 2 items qualified')+'</div><p class=note>Loopback HTTP · median / p95 server time in ms &nbsp; '+['tick','command','view'].filter(k=>t[k]).map(k=>k+' '+t[k][1]+' / '+t[k][2]).join(' &nbsp; · &nbsp; ')+(t.payload?' &nbsp; · &nbsp; '+t.payload[1]+' median JSON bytes per round trip':'')+'</p>';
+ const counts=r=>r.xp+' XP · '+r.made+' materials earned · '+r.used+' used · '+r.stock+' held or listed';
+ el('measured').insertAdjacentHTML('beforeend','<p class=note>'+counts(m)+' · '+(m.flags.length+m.prices.excluded)+' review flags</p>');
+ if(data.packaged){
+  const g=data.packaged;
+  el('measured').insertAdjacentHTML('afterbegin','<p class=note>Three HTTP clients · accelerated test clock · isolated ledger</p>');
+  el('measured').insertAdjacentHTML('beforeend','<details class=box><summary>Separate packaged game run · real-time server</summary><p>'+counts(g)+'</p><p>'+g.issued+' coins issued · '+g.burn+' retired · '+g.supply+' held · '+g.trades+' completed trade · '+g.turnover+' coins exchanged</p><small>Price index &nbsp; '+fmt(g.prices.index)+'. Two game clients played. One extra profile was idle. The seller listed through HTTP.</small></details>');
+ }
+}else el('measured').textContent='No local run loaded. Insufficient data for live prices.';
+choice('pop','Accounts',c.populations,'filters',1);
+choice('day','Day',c.days,'filters',3);
+choice('fee','Fee (bps)',c.feeBps,'filters',1);
+choice('seed','Seed',c.seeds,'filters',0);
+choice('size','Party size',c.party,'party',0);
+function paint(){
+ const val=k=>+el(k).value;
+ const runs=data.runs.filter(r=>r.n===val('pop')&&r.seed===val('seed'));
+ const same=runs.filter(r=>r.bps===val('fee'));
+ const x=same.find(r=>r.day===val('day')),p=x.prices;
+ const time=k=>card(k==='gear'?'Starter kit · min':'Level 2 · min',x[k].slice(0,2).map(fmt).join(' / '),x[k][2]+' reached out of '+x.n);
+ const range=k=>{let a=data.runs.filter(r=>r.n===x.n&&r.day===x.day&&r.bps===x.bps).map(r=>r[k]);return 'Seed range '+fmt(Math.min(...a))+' – '+fmt(Math.max(...a))};
+ el('metrics').innerHTML='<div class=grid>'+card('XP / active hour',x.xp,range('xp'))+card('Net coins / hour',x.coins,range('coins'))+time('level2')+time('gear')+'</div>';
+ const bar=(title,n,color)=>'<div class=bar>'+title+'<span><i style="width:'+100*n/Math.max(1,x.issued)+'%;background:'+color+'"></i></span><b>'+fmt(n)+'</b></div>';
+ el('supply').innerHTML=bar('Issued',x.issued,'#285c59')+bar('Held',x.supply,'#268479')+bar('Treasury',x.treasury,'#ac772a')+bar('Retired',x.burn,'#bf644c')+'<small>'+fmt(x.perActive)+' circulating per active account · '+x.active+' active on day '+x.day+'</small>';
+ el('prices').innerHTML=table(['Index','7 days','30 days'],[[p.index,pct(p.week),pct(p.month)]])+'<p style="margin:13px 0">'+p.coverage+' / 2 items · '+p.people+' counterparties · '+p.volume+' valid fills</p><small>'+p.excluded+' exclusions to date · Basket in active minutes &nbsp; '+fmt(x.afford)+'</small>';
+ el('market').innerHTML=table(['Fee','Trades','Turnover','Fill','Unmet bids','Ask – bid','Treasury','Retired','Top 10% share'],runs.filter(y=>y.day===x.day).map(y=>[pct(y.bps/100),y.trades,y.turnover,pct(y.fill),y.shortage,y.spread,y.treasury,y.burn,pct(y.top)]));
+ el('cohorts').innerHTML=table(['Cohort','Accounts','Median coins','Level'],Object.entries(x.cohorts).map(([n,v])=>[n,v.n,v.coin??'—',v.level??'—']));
+ el('stock').innerHTML=table(['Day','Produced','Consumed','Stock'],same.map(y=>[y.day,y.made,y.used,y.stock]))+'<p style="margin-top:14px">Player wealth &nbsp; '+fmt(x.p50)+' median / '+fmt(x.p95)+' p95</p><small>'+pct(x.blocked)+' of peak demand delayed · material units exclude gear and potions</small>';
+ el('hunt').innerHTML=table(['Circuit','Level','XP/h','Coins/h','Lap s','Travel s','Combat s','Damage','Defeats','Herbs/h'],data.routes.filter(y=>y.party===val('size')).map(y=>[y.name,y.level,y.xp,y.coins,y.seconds,y.travel??'—',y.combat??'—',y.damage,y.defeats,y.unitsHour??'—']));
+}
+const ref=data.sensitivity[0];
+el('policy').textContent=ref.n+' accounts, '+ref.day+' days, seed '+ref.seed+', '+ref.bps+' bps. A second instance also doubles the resource pool. Compare its issuance against time saved.';
+el('sensitivity').innerHTML=table(['Scenario','Peak delay','Issued','Trades','XP/h','Coins/h','Kit p50 min','Kit p95 min'],data.sensitivity.map(r=>[r.label,pct(r.blocked),r.issued,r.trades,r.xp,r.coins,r.gear[0],r.gear[1]]));
+el('maps').innerHTML=table(['Map','Ranks','Rare','Mean XP','Level','XP/h','Losses','Prior XP/h','Prior losses','Rare fatal'],data.maps.map(y=>[y.map,y.lo+'–'+y.hi,y.rare,y.meanXP,y.level,y.rate,y.losses,y.returnRate??'—',y.returnLosses??'—',y.rareFatal?'Yes':'No']));
+el('config').textContent=JSON.stringify(c,null,2);
+paint();
+</script></html>

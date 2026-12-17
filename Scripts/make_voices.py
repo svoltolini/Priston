@@ -16,25 +16,38 @@ SPEAKERS = {
     "Anselm": ("bm_george", .92),
     "Silvan": ("bm_fable", 1.04),
     "Reto": ("bm_daniel", 1.05),
+    "Elsbet": ("bf_alice", .99),
+    "Ulrich": ("bm_daniel", .93),
+    "Matthias": ("bm_george", 1.01),
     "Lukas": ("bm_lewis", .94),
 }
 
 
 def main(folder, residents=()):
-    unknown = set(residents) - SPEAKERS.keys()
+    unknown = {x.split("_")[0] for x in residents} - SPEAKERS.keys()
     if unknown:
         raise ValueError(f"Unknown residents {unknown}")
     engine = Kokoro(str(folder / "kokoro-v1.0.onnx"), str(folder / "voices-v1.0.bin"))
     output = ROOT / "Saved/Voice/en_GB"
     output.mkdir(parents=True, exist_ok=True)
     source = (ROOT / "Source/Priston/SunwellCast.cpp").read_text()
-    lines = re.findall(r'LOCTEXT\("(\w+)_(Day|Night)","([^"]+)"\)', source)
-    assert len(lines) == 2 * len(SPEAKERS)
+    lines = re.findall(r'LOCTEXT\("(\w+)_(Day|Night|Context|Delivered)","([^"]+)"\)', source)
+    keys = {f"{name}_{period}" for name, period, _ in lines}
+    assert len(keys) == len(lines)
+    assert all(f"{n}_{t}" in keys for n in SPEAKERS for t in ("Day", "Night", "Context"))
+    if set(residents) - SPEAKERS.keys() - keys:
+        raise ValueError("Unknown reading")
     for name, period, text in lines:
-        if residents and name not in residents:
+        if residents and name not in residents and f"{name}_{period}" not in residents:
             continue
         speaker, speed = SPEAKERS[name]
-        if name == "Rowan":
+        if name == "Elsbet":
+            speaker = .72*engine.get_voice_style(speaker) + .28*engine.get_voice_style("bf_isabella")
+        elif name == "Ulrich":
+            speaker = .58*engine.get_voice_style(speaker) + .42*engine.get_voice_style("bm_lewis")
+        elif name == "Matthias":
+            speaker = .62*engine.get_voice_style(speaker) + .38*engine.get_voice_style("bm_fable")
+        elif name == "Rowan":
             speaker = .65*engine.get_voice_style(speaker) + .35*engine.get_voice_style("bm_daniel")
         elif name == "Anselm":
             speaker = .57*engine.get_voice_style(speaker) + .43*engine.get_voice_style("bm_lewis")

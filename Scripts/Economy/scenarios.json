@@ -1,0 +1,24 @@
+{
+  "seeds": [44, 181, 991],
+  "populations": [12, 120, 1200],
+  "days": [1, 7, 30, 90],
+  "party": [1, 2, 3, 5, 10],
+  "minutes": 45,
+  "activeWindowHours": 4,
+  "availability": 0.85,
+  "instances": 1,
+  "rewardPercent": 100,
+  "partyBonusPercent": 100,
+  "gearPercent": 100,
+  "recipeCost": 1,
+  "feeBps": [0, 400],
+  "treasuryPercent": 30,
+  "herbAvailability": 0.65,
+  "future": {
+    "skillTrainingMinutes": 25,
+    "guildMinutes": 120,
+    "housingMinutes": 360,
+    "eventXPPercentOfLevel": 3,
+    "defencePercent": 0
+  }
+}

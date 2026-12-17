@@ -41,6 +41,18 @@ void FMarketBuilder::Smithy()
             for(int J:{-1,1}) Town.RoundedBox(P+V(-99,J*63,0),V(103,35,28),Stone*.76f,2);
     }
     Town.RoundedBox(V(65,103,493),V(124,126,16),Stone,3);
+    Town.Ring(V(65,103,501),56,38,67,10,Soot);
+    Town.Ring(V(65,103,568),48,46,17,10,Steel);
+    Town.Ring(V(65,103,585),37,37,1,10,Iron);
+    for(int S:{-1,1})
+    {
+        Town.Rafter(V(-158,S*164,277),V(-158,0,375),13,Dark);
+        for(int I=0;I<3;++I) Town.Plank(V(-167,S*(52+33*I),309),V(12,18,53-10*I),Bronze);
+    }
+    // Horseshoe on the workshop lintel.
+    auto Shoe=[](int I){return V(-176,32*FMath::Sin(.32*I),326-32*FMath::Cos(.32*I));};
+    Town.Box(V(-161,0,326),V(12,87,97),Slate);
+    for(int I=-7;I<7;++I) Town.Beam(Shoe(I),Shoe(I+1),10,Gold);
     Town.RoundedBox(V(-6,103,152),V(18,105,111),Iron,3);
     for(int K=-3;K<=3;++K)
         Town.Gem(V(-59+K%2*15,103+K*12,104),V(21,11,10),Dye(K%2?0xc62d11:0xff8017),10);

@@ -1,4 +1,6 @@
 #include "Waylight.h"
+#include "PristonAudio.h"
+#include "ContactEffects.h"
 #include "Engine/GameInstance.h"
 #if __has_include("Windbell.h")
 #include "Windbell.h"
@@ -9,15 +11,15 @@ using TradeItem=ETradeItem;
 const FTradeInfo& TradeInfo(ETradeItem Item)
 {
     static const FTradeInfo Goods[]={
-        {TEXT("Life potion"),TEXT("Life"),TEXT("Restores 40 HP"),1},
-        {TEXT("Mana draught"),TEXT("Mana"),TEXT("Restores 1 mana"),1},
-        {TEXT("Vigour tonic"),TEXT("Endurance"),TEXT("Restores 60 RES"),1},
-        {TEXT("Trail boots"),TEXT("Boots"),TEXT("10% faster travel"),3},
-        {TEXT("Leather belt"),TEXT("Belt"),TEXT("Carry 6 of each potion"),2},
-        {TEXT("Cloak clasp"),TEXT("Clasp"),TEXT("+1 maximum mana"),2},
-        {TEXT("Sunwell clasp"),TEXT("SunClasp"),TEXT("+2 maximum mana"),0},
-        {TEXT("Rye loaf"),TEXT("Bread"),TEXT("Restores 15 HP and 25 RES"),1},
-        {TEXT("Sunstone"),TEXT("Sunstone"),TEXT("Bring to Lukas with a cloak clasp"),0}
+        {TEXT("Life potion"),TEXT("Life"),TEXT("Restores 40 HP"),GuildRules::Goods[0].Cost},
+        {TEXT("Mana draught"),TEXT("Mana"),TEXT("Restores 1 mana"),GuildRules::Goods[1].Cost},
+        {TEXT("Vigour tonic"),TEXT("Endurance"),TEXT("Restores 60 stamina"),GuildRules::Goods[2].Cost},
+        {TEXT("Trail boots"),TEXT("Boots"),TEXT("10% faster travel"),GuildRules::Goods[3].Cost},
+        {TEXT("Leather belt"),TEXT("Belt"),TEXT("Carry 6 of each potion"),GuildRules::Goods[4].Cost},
+        {TEXT("Cloak clasp"),TEXT("Clasp"),TEXT("+1 maximum mana"),GuildRules::Goods[5].Cost},
+        {TEXT("Sunwell clasp"),TEXT("SunClasp"),TEXT("+2 maximum mana"),GuildRules::Goods[6].Cost},
+        {TEXT("Rye loaf"),TEXT("Bread"),TEXT("Restores 15 HP and 25 stamina"),GuildRules::Goods[7].Cost},
+        {TEXT("Sunstone"),TEXT("Sunstone"),TEXT("Bring to Lukas with a cloak clasp"),GuildRules::Goods[8].Cost}
     };
     static_assert(UE_ARRAY_COUNT(Goods)==int(TradeItem::Count));
     check(Item<TradeItem::Count);
@@ -44,7 +46,7 @@ int UWaylightSession::MaxHealth() const
 
 int UWaylightSession::ManaLimit() const
 {
-    return Equipped(TradeItem::SunClasp)?3:Equipped(TradeItem::Clasp)?2:1;
+    return GuildRules::Cap(Equipped(TradeItem::SunClasp)?6:Equipped(TradeItem::Clasp)?5:0);
 }
 
 const TCHAR* UWaylightSession::PurchaseBlock(TradeItem Item) const
@@ -62,14 +64,21 @@ bool UWaylightSession::Purchase(TradeItem Item)
     if(PurchaseBlock(Item)) return false;
     Copper-=TradeInfo(Item).Cost;
     ++Stock[int(Item)];
+    GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(EPristonCue::Buy,int(Item));
     return true;
+}
+
+bool UWaylightSession::CanSell(TradeItem Item) const
+{
+    return Item>=TradeItem::Boots && Quantity(Item) && !Equipped(Item) && TradeInfo(Item).Cost;
 }
 
 bool UWaylightSession::Sell(TradeItem Item)
 {
-    if(!Quantity(Item) || Equipped(Item) || !TradeInfo(Item).Cost) return false;
+    if(!CanSell(Item)) return false;
     --Stock[int(Item)];
-    ++Copper;
+    Copper+=GuildRules::Resale;
+    GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(EPristonCue::Sell,int(Item));
     return true;
 }
 
@@ -91,6 +100,9 @@ bool UWaylightSession::Forge()
     ++Stock[int(TradeItem::SunClasp)];
     Worn[int(TradeItem::SunClasp)]=Equipped(TradeItem::Clasp);
     Worn[int(TradeItem::Clasp)]=false;
+    GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(EPristonCue::Forge);
+    const FVector Anvil(-4819,738,116);
+    FContactEffects::Play(GetWorld(),EPristonVisualCue::Forge,&Anvil);
     return true;
 }
 
@@ -99,10 +111,10 @@ const TCHAR* UWaylightSession::ApplyBlock(TradeItem Item) const
     if(!Quantity(Item)) return TEXT("None in your bag");
     if(Item==TradeItem::Sunstone) return TEXT("For the forge");
     if(Item==TradeItem::Life && Health()>=MaxHealth()) return TEXT("HP full");
-    if(Item==TradeItem::Bread && Health()>=MaxHealth() && Stamina()>=100) return TEXT("HP and RES full");
+    if(Item==TradeItem::Bread && Health()>=MaxHealth() && Stamina()>=100) return TEXT("HP and stamina full");
     if(Item==TradeItem::Mana && !Learned()) return TEXT("Learn Waylight first");
     if(Item==TradeItem::Mana && Mana>=ManaLimit()) return TEXT("Mana full");
-    if(Item==TradeItem::Endurance && Stamina()>=100) return TEXT("RES full");
+    if(Item==TradeItem::Endurance && Stamina()>=100) return TEXT("Stamina full");
     if(Equipped(Item))
     {
         if(Item==TradeItem::Belt && (Stock[0]>2 || Stock[1]>2 || Stock[2]>2))
@@ -119,27 +131,32 @@ bool UWaylightSession::Apply(TradeItem Item)
     if(Gear(Item))
     {
         Worn[int(Item)]=!Worn[int(Item)];
+        GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(Equipped(Item)?EPristonCue::Equip:EPristonCue::Remove,int(Item));
+        FContactEffects::Play(GetWorld(),EPristonVisualCue::Gear);
         return true;
     }
 #if __has_include("Windbell.h")
     if(Item==TradeItem::Life || Item==TradeItem::Bread)
-        GetGameInstance()->GetSubsystem<UWindbellHunt>()->HP=FMath::Min(MaxHealth(),Health()+(Item==TradeItem::Life?40:15));
+        GetGameInstance()->GetSubsystem<UWindbellHunt>()->HP=FMath::Min(MaxHealth(),Health()+(Item==TradeItem::Life?GuildRules::Heal:GuildRules::BreadHP));
 #endif
+    FContactEffects::Play(GetWorld(),Item==TradeItem::Mana?EPristonVisualCue::Mana:
+        Item==TradeItem::Endurance?EPristonVisualCue::Vigour:EPristonVisualCue::Life);
     if(Item==TradeItem::Mana) ++Mana;
     if(Item==TradeItem::Endurance || Item==TradeItem::Bread)
     {
-        Reserve=FMath::Min(100.f,Reserve+(Item==TradeItem::Bread?25.f:60.f));
+        Reserve=FMath::Min(100.f,Reserve+(Item==TradeItem::Bread?GuildRules::BreadRES:GuildRules::Tonic));
         bWinded=false;
     }
     --Stock[int(Item)];
+    GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(Item==TradeItem::Bread?EPristonCue::Bread:EPristonCue::Drink,int(Item));
     return true;
 }
 
 float UWaylightSession::UpdatePace(float Dt,bool Sprint,bool Moving)
 {
-    if(!Sprint || Reserve>=30) bWinded=false;
+    if(!Sprint || Reserve>=GuildRules::Winded) bWinded=false;
     const bool Fast=Sprint && Moving && !bWinded && Reserve>0;
-    Reserve=FMath::Clamp(Reserve+Dt*(Fast?-14.f:7.f),0.f,100.f);
+    Reserve=FMath::Clamp(Reserve+Dt*(Fast?-GuildRules::Drain:GuildRules::Restore),0.f,100.f);
     if(Reserve<=0) bWinded=true;
-    return (Equipped(TradeItem::Boots)?1.1f:1.f)*(Fast?1.25f:1.f);
+    return (Equipped(TradeItem::Boots)?GuildRules::Boots/100.f:1.f)*(Fast?GuildRules::Sprint/100.f:1.f);
 }

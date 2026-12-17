@@ -1,4 +1,5 @@
 /Game/Maps/MarketSquare
+/Game/Maps/WindbellVale
 /Game/Fantacy_NPC/Demo/Animations/Male/A_MM_Idle
 /Game/Fantacy_NPC/Mesh/Male/Presets/SKM_Preset_Male_02
 /Game/Fantacy_NPC/Mesh/Male/Presets/SKM_Preset_Male_09
@@ -8,3 +9,6 @@
 /Game/Fantacy_NPC/Mesh/Male/Presets/SKM_Preset_Male_22
 /Game/Fantacy_NPC/Mesh/Male/Presets/SKM_Preset_Male_25
 /Game/Fantacy_NPC/Mesh/Male/Presets/SKM_Preset_Male_28
+/Game/Fantacy_NPC/Demo/Animations/Male/A_MM_Walk_InPlace
+/Game/Fantacy_NPC/Mesh/Male/Presets/SKM_Preset_Male_11
+/Game/Fantacy_NPC/Mesh/Male/Presets/SKM_Preset_Male_14

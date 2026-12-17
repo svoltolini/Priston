@@ -34,6 +34,60 @@ copy_bundle() {
     echo "Ready to play at $APP"
 }
 
+generate_players() {
+    local refined="${1:?Provide SunwellMage.glb and the six reference models directory}"
+    local sources="${2:?Provide the directory containing the six class GLBs}"
+    local out="$PWD/Saved/Players" name hero
+    local blender=("${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" --background --factory-startup --disable-autoexec)
+    if [[ -e Content/Characters/Players || -e "$out" ]]; then
+        echo "Checkpoint and move existing Content/Characters/Players and Saved/Players before rebuilding." >&2
+        return 1
+    fi
+    [[ -s "$refined" ]] || { echo "Missing $refined" >&2; return 1; }
+    local models=(Mage knight archer Clerico Orco Terroncito,)
+    for name in "${models[@]}"; do
+        [[ -s "$sources/$name.glb" ]] || { echo "Missing $sources/$name.glb" >&2; return 1; }
+    done
+    mkdir -p "$out" Saved/Logs
+    "${blender[@]}" --python-exit-code 1 --python "$PWD/Scripts/rig_mage.py" -- "$refined" "$out/SunwellMage"
+    for name in "${models[@]}"; do
+        case "$name" in
+            Mage) hero=CourtMage ;;
+            knight) hero=Knight ;;
+            archer) hero=Archer ;;
+            Clerico) hero=Cleric ;;
+            Orco) hero=Orc ;;
+            Terroncito,) hero=Berserker ;;
+        esac
+        "${blender[@]}" --python-exit-code 1 --python "$PWD/Scripts/reduce_player.py" -- "$sources/$name.glb" "$out/$hero.blend"
+        "${blender[@]}" "$out/$hero.blend" --python-exit-code 1 --python "$PWD/Scripts/rig_company.py" -- "$sources/$name.glb" "$out/$hero"
+    done
+    finish_players
+}
+
+refresh_players() {
+    local masters="${1:?Provide the directory of original rigged Blender scenes and GLBs}"
+    local out="$PWD/Saved/Players"
+    local blender=("${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" --background --factory-startup --disable-autoexec)
+    if [[ -e Content/Characters/Players || -e "$out" ]]; then
+        echo "Checkpoint and move existing Content/Characters/Players and Saved/Players before rebuilding." >&2
+        return 1
+    fi
+    mkdir -p "$out" Saved/Logs
+    "${blender[@]}" --python-exit-code 1 --python "$PWD/Scripts/refine_players.py" -- "$masters" "$out" \
+        SunwellMage Knight CourtMage Archer Cleric Orc Berserker
+    finish_players
+}
+
+finish_players() {
+    "${blender[@]}" --python-exit-code 1 --python "$PWD/Scripts/check_players.py" -- "$out"
+    "${blender[@]}" --python-exit-code 1 --python "$PWD/Scripts/player_portrait.py" -- "$out"/*/*_Rigged.blend
+    local log="$PWD/Saved/Logs/Players.log"
+    "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/import_players.py" \
+        -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput >"$log" 2>&1
+    grep -F "PRISTON_PLAYERS_COMPLETE 7" "$log"
+}
+
 model_landmarks() {
     local blender="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
     local model
@@ -116,7 +170,9 @@ check_content() {
     done
     if [[ -d Content/Speech/en_GB ]] || git ls-files --error-unmatch -- Content/Speech >/dev/null 2>&1; then
         local who
-        for who in Mira Rowan Oswin Aldren Tobin Anselm Silvan Reto Lukas; do
+        files+=("Content/Speech/en_GB/VO_Rowan_Delivered.uasset")
+        for who in Mira Rowan Oswin Aldren Tobin Anselm Silvan Reto Lukas Elsbet Ulrich Matthias; do
+            files+=("Content/Speech/en_GB/VO_${who}_Context.uasset")
             files+=("Content/Speech/en_GB/VO_${who}_Day.uasset" "Content/Speech/en_GB/VO_${who}_Night.uasset")
         done
     fi
@@ -132,8 +188,34 @@ build_editor() {
     "$BATCH/Mac/Build.sh" PristonEditor Mac Development -Project="$PROJECT" -Architecture=arm64 -WaitMutex
 }
 
+ensure_vale_asset() {
+    local asset="$1" script="$2" flag="$3" report="$PWD/Saved/Logs/$2.log"
+    if [[ ! -e "$asset" ]]; then
+        if git ls-files --error-unmatch -- "$asset" >/dev/null 2>&1; then
+            echo "Restore tracked asset $asset first." >&2
+            return 1
+        fi
+        mkdir -p Saved/Logs
+        "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/$script.py" \
+            -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput >"$report" 2>&1
+        grep -F "$flag" "$report" || { tail -30 "$report" >&2; return 1; }
+    fi
+    if [[ ! -s "$asset" ]] || head -c 64 "$asset" | grep -aq '^version https://git-lfs'; then
+        echo "Missing asset or Git LFS pointer at $asset. Restore the file or run git lfs pull." >&2
+        return 1
+    fi
+}
+
+create_vale() {
+    ensure_vale_asset Content/Vale/M_Pasture.uasset pasture PRISTON_PASTURE_SAVED
+    ensure_vale_asset Content/Maps/WindbellVale.umap build_vale PRISTON_VALE_SAVED
+}
+
 case "${1:-}" in
-  build) build_editor; check_content ;;
+  build) build_editor; check_content; create_vale ;;
+  vale) check_content; create_vale ;;
+  sunwell-surfaces) shift; generate_market -SunwellSurfaces -ExitTimeout=360 -NoProgressTimeout=150 "$@" ;;
+  sunwell-craft) shift; generate_market -SunwellCraft -ExitTimeout=420 -NoProgressTimeout=150 "$@" ;;
   smooth)
     check_content
     "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" --background --factory-startup --disable-autoexec \
@@ -151,6 +233,8 @@ case "${1:-}" in
   editor) shift; exec "$EDITOR" "$PROJECT" -ModelContextProtocolStartServer "$@" ;;
   generate) generate_market ;;
   model) model_landmarks ;;
+  players) shift; generate_players "$@" ;;
+  player-refresh) shift; refresh_players "$@" ;;
   lighting) generate_market -MarketMaterialOnly ;;
   hud)
     mkdir -p Saved/Logs
@@ -167,6 +251,12 @@ case "${1:-}" in
     "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/import_trade.py" \
       -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput >"$report" 2>&1
     grep PRISTON_ICONS_SAVED "$report" ;;
+  residents)
+    mkdir -p Saved/Logs
+    report="$PWD/Saved/Logs/ImportResidents.log"
+    "$EDITOR" "$PROJECT" /Engine/Maps/Entry -ExecutePythonScript="$PWD/Scripts/import_residents.py" \
+      -unattended -nosplash -NoSound -stdout -FullStdOutLogOutput >"$report" 2>&1
+    grep PRISTON_WARDROBE_SAVED "$report" ;;
   voices)
     mkdir -p Saved/Logs
     report="$PWD/Saved/Logs/ImportVoices.log"
@@ -180,13 +270,14 @@ case "${1:-}" in
   weather) build_editor; generate_market -MarketTownUpgrade -RefreshWeather; check_content ;;
   town) build_editor; generate_market -MarketTownUpgrade; check_content ;;
   package)
-    if [[ ! -f Content/Maps/MarketSquare.umap ]]; then "$PWD/Scripts/mac.sh" build; fi
+    if [[ ! -f Content/Maps/MarketSquare.umap || ! -f Content/Maps/WindbellVale.umap ]]; then "$PWD/Scripts/mac.sh" build; fi
     check_content
+    create_vale
     # Load only the chosen outfits and their dependencies on licensed machines.
     # A public checkout stays playable with the original procedural figures.
     options=(-iostore)
     if [[ -d Content/Fantacy_NPC && "${PRISTON_BASE_CAST:-0}" != 1 ]]; then
-      options+=("-AdditionalCookerOptions=-Package=$(paste -sd+ Scripts/sunwell_cast.txt)")
+      options+=("-AdditionalCookerOptions=-Package=$(cat Scripts/sunwell_cast.txt Scripts/mage.txt | paste -sd+ -)")
     fi
     "$BATCH/RunUAT.sh" BuildCookRun -project="$PROJECT" -nop4 -platform=Mac -gamearchitecture=arm64 \
       -clientconfig=Development -build -cook -stage -pak -unattended -utf8output "${options[@]}"
@@ -195,7 +286,8 @@ case "${1:-}" in
   tour|screenshots)
     verify_bundle "$APP"
     mkdir -p Saved/Logs
-    opts=(-NoSplash)
+    opts=(-PristonTour -stdout -FullStdOutLogOutput)
+    if [[ "${PRISTON_TOUR_SPLASH:-0}" != 1 ]]; then opts+=(-NoSplash); fi
     if [[ "$1" = screenshots ]]; then opts+=(-MarketShots); fi
     resolution="${PRISTON_TOUR_SIZE:-2560x1440}"
     if [[ ! "$resolution" =~ ^[1-9][0-9]{2,4}x[1-9][0-9]{2,4}$ ]]; then
@@ -204,7 +296,7 @@ case "${1:-}" in
     fi
     log="$PWD/Saved/Logs/$1.log"
     "$APP/Contents/MacOS/Priston" -windowed "-ResX=${resolution%x*}" "-ResY=${resolution#*x}" -ForceRes -NoVSync -unattended \
-      -PristonTour -stdout -FullStdOutLogOutput "${opts[@]}" "${@:2}" >"$log" 2>&1
+      "${opts[@]}" "${@:2}" >"$log" 2>&1
     grep -F "PristonTour PASS $resolution " "$log" ;;
-  *) echo "Usage: $0 {build|editor|generate|model|smooth|alpine|lighting|portal|hud|icons|voices|cobbles|water|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {build|sunwell-craft|sunwell-surfaces|editor|generate|vale|model|players|player-refresh|smooth|alpine|lighting|portal|hud|icons|residents|voices|cobbles|water|refine|town|weather|seasons|package|export|tour|screenshots}" >&2; exit 2 ;;
 esac

@@ -2,7 +2,8 @@
 #include "Facets.h"
 #include "MarketShore.h"
 #include "PristonClimate.h"
-#include "SunwellSound.h"
+#include "PristonAudio.h"
+#include "Engine/GameInstance.h"
 #include "TownFigure.h"
 
 using namespace MarketArt;
@@ -58,11 +59,15 @@ void AMarketSquare::UpdateFish(float Dt)
     }
     FFacets Mesh;
     const V Start=LeapCentre-LeapDirection*122, End=LeapCentre+LeapDirection*122;
-    // Lead the buffered stream by its queue duration so sound and spray meet.
-    if(Previous<.88f && LeapTime>=.88f && Soundscape)
+    // Leave the short mixer and device window before landing.
+    if(Previous<.95f && LeapTime>=.95f)
     {
+#if !UE_BUILD_SHIPPING
+        if(FParse::Param(FCommandLine::Get(),TEXT("FishWatch")))
+            UE_LOG(LogTemp,Display,TEXT("FX_FISH time=%.4f mixerLead=0.0500"),LeapTime);
+#endif
         const V Right=V::RightVector.RotateAngleAxis(Player->Heading(),V::UpVector);
-        Soundscape->Splash(((End-P).GetSafeNormal2D()|Right)*.77);
+        GetGameInstance()->GetSubsystem<UPristonAudio>()->Send({EPristonCue::Splash,0,float(((End-P).GetSafeNormal2D()|Right)*.77)});
     }
     const double T=LeapTime;
     if(T<1.08)
@@ -92,7 +97,18 @@ void AMarketSquare::UpdateFish(float Dt)
     auto Splash=[&](V Centre,double Age,double Scale)
     {
         if(Age<=0 || Age>=1.34) return;
-        Centre.Z+=5;
+        Centre.Z+=2.4;
+        Centre+=V(1,.41,0)*(Age*Wind*9);
+        if(Age>.12 && Age<.92)
+        {
+            const double R=Scale*(5+94*(Age-.12));
+            for(int I=0;I<32;++I)
+            {
+                const V D=V::ForwardVector.RotateAngleAxis(11.25*I,V::UpVector);
+                if((I+1)%5) Mesh.Beam(Centre+D*R,Centre+D.RotateAngleAxis(11.,V::UpVector)*R,
+                    (.92-Age)*1.65*Scale,Dye(0x80b8ba));
+            }
+        }
         for(int I=0;I<38;++I)
         {
             const V D=V::ForwardVector.RotateAngleAxis(360.*I/38.,V::UpVector);

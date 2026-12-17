@@ -1,3 +1,4 @@
+#include "PristonPerf.h"
 #include "MarketBuilder.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -23,7 +24,10 @@ double Mountain(V P)
     const double Range=FMath::SmoothStep(25600.,42300.,R);
     const double Pass=.52+.27*FMath::Cos(Angle*3.-2.8)+.18*FMath::Sin(Angle*7.+1.7);
     const double Teeth=1.-FMath::Abs(Stone(3950)+.22*Stone(1320)+.11*Stone(548));
-    const double Summit=2250.+Pass*(5410.+Crown*6420.)+Stone(9800)*3760.+
+    // Folded ridges and glacial saddles behind the inhabited shore.
+    const double Fold=FMath::Pow(1.-FMath::Abs(Stone(2430)+.15*Stone(570)),3.);
+    const double Saddle=FMath::Cos(Angle*13+.3)*FMath::Cos(Angle*4.1);
+    const double Summit=2250.+Crown*(Fold*1720.+Saddle*1420.)+Pass*(5410.+Crown*6420.)+Stone(9800)*3760.+
         Teeth*Teeth*1390.+Stone(1220)*644+Stone(416)*310+Stone(182)*148;
     const double Spur=1080+965*Stone(3280)+612*Stone(1360)+199*Stone(660)+84*Stone(264);
     const double Foreland=FMath::SmoothStep(24200.,27500.,R)*(1.-FMath::SmoothStep(29200.,34000.,R))*
@@ -39,27 +43,50 @@ double Mountain(V P)
 
 void FMarketBuilder::Highlands()
 {
+    PRISTON_PERF_SCOPE(Highlands);
     Frame();
     // One continuous 360 degree basin. Sample the same angular seam on
     // both sides and flush it in sectors so the far side can be culled.
     constexpr int Spokes=1280, Steps=181;
-    auto Point=[](int I,int J)
+    const bool Vale=Owner.IsVale();
+    auto Point=[Vale](int I,int J)
     {
         const double Angle=2*UE_DOUBLE_PI*(I%Spokes)/Spokes;
         const double R=6150+J*289.;
         V P(R*FMath::Cos(Angle),R*FMath::Sin(Angle),0);
         P.Z=Mountain(P);
+        if(Vale)
+        {
+            P.Z=FMath::Lerp(-1300.,P.Z,FMath::SmoothStep(21400.,25100.,R));
+            P.X*=1.56;
+            P.Y*=1.26;
+        }
         return P;
     };
+    // At each spoke the normal uses the previous and next spoke. Reuse the
+    // same samples and keep the extra radial points for the boundary normals.
+    constexpr int Stride=Steps+3;
+    TArray<V> Cache;
+    Cache.SetNumUninitialized(3*Stride);
+    auto Row=[&](int I){ return Cache.GetData()+((I+1)%3)*Stride+1; };
+    auto Fill=[&](int I)
+    {
+        V* Values=Row(I);
+        for(int J=-1;J<=Steps+1;++J) Values[J]=Point(I,J);
+    };
+    Fill(-1);
+    Fill(0);
     FRandomStream Ridge(529);
     for(int Sector=0;Sector<16;++Sector)
     {
         for (int I=Sector*(Spokes/16);I<=(Sector+1)*(Spokes/16);++I)
         {
+            Fill(I+1);
+            const V *Previous=Row(I-1), *Current=Row(I), *Next=Row(I+1);
             for(int J=0;J<=Steps;++J)
             {
-                V P=Point(I,J);
-                const V N=((Point(I,J+1)-Point(I,J-1))^(Point(I+1,J)-Point(I-1,J))).GetSafeNormal();
+                const V P=Current[J];
+                const V N=((Current[J+1]-Current[J-1])^(Next[J]-Previous[J])).GetSafeNormal();
                 const float Slope=FMath::Clamp(N.Z,0.,1.);
                 const float Height=P.Z+Ridge.FRandRange(-96,96);
                 const float Glade=FMath::SmoothStep(-.28f,.39f,FMath::PerlinNoise2D(FVector2D(P.X,P.Y)/1350.))*
@@ -68,7 +95,9 @@ void FMarketBuilder::Highlands()
                 const float Strata=.66f*Slope+.34f*FMath::Abs(FMath::PerlinNoise2D(FVector2D(P.X+P.Z*.55,P.Y)/1238.));
                 const C Shale=FMath::Lerp(Dye(0x18222c),Dye(0x82888b),Strata);
                 const float Line=FMath::SmoothStep(1640.f,3650.f,Height+925*(1-Slope));
-                const C Tint=FMath::Lerp(Pine,Shale,Line)*Ridge.FRandRange(.74f,1.13f);
+                const float Seam=FMath::PerlinNoise2D(FVector2D(P.Z+P.X*.3,P.Y*.3)/613.);
+                const C Scree=FMath::Lerp(Shale,Dye(0x617080),FMath::Clamp(.33f+Seam*.41f,0.f,.75f));
+                const C Tint=FMath::Lerp(Pine,Scree,Line)*Ridge.FRandRange(.74f,1.13f);
                 const int K=Town.Points.Num();
                 Town.Vertex(P,N,Tint);
                 if (J && I>Sector*(Spokes/16))
@@ -93,15 +122,23 @@ void FMarketBuilder::Highlands()
             V Root=Out*Forest.FRandRange(14900.f,36700.f);
             if(FMath::Abs(Root.X)<18870 && Root.Y>-15400 && Root.Y<21600) continue;
             Root.Z=Mountain(Root);
+            if(Vale)
+            {
+                const double R=Root.Size2D();
+                if(R<23200) continue;
+                Root.Z=FMath::Lerp(-1300.,Root.Z,FMath::SmoothStep(21400.,25100.,R));
+                Root.X*=1.56;
+                Root.Y*=1.26;
+            }
             if(Root.Z<-133 || Root.Z>3950) continue;
             float Thicket=FMath::PerlinNoise2D(FVector2D(Root.X,Root.Y)/1100.);
             if(Thicket<-.21f && Forest.FRand()>.26f) continue;
             const float Scrub=FMath::SmoothStep(1540.f,4010.f,float(Root.Z));
             if(Forest.FRand()<.83f*Scrub) continue;
-            const double H=Forest.FRandRange(420.f,1250.f)*(1.-.63*Scrub);
+            const double H=Forest.FRandRange(420.f,1250.f)*(1.-.63*Scrub)*(1.04+.33*Thicket);
             Root.Z-=H*.063;
             V Tip=Root+V(Forest.FRandRange(-28,31),Forest.FRandRange(-27,27),H);
-            const C Tint=FMath::Lerp(Dye(0x0d221d),Dye(0x535f37),Forest.FRand());
+            const C Tint=FMath::Lerp(Dye(0x0d221d),I%5?Dye(0x535f37):Dye(0x366065),Forest.FRand());
             const double Spin=Forest.FRandRange(0,180);
             const double U=I%2 ? 10.5 : 10.;
             for(int J=0;J<3;++J)
@@ -115,6 +152,6 @@ void FMarketBuilder::Highlands()
                            FVector2D(U+.499,.002),FVector2D(U+.001,.002)});
             }
         }
-        if(auto* Grove=Flush(Needles,&UV)) Grove->SetCastShadow(false);
+        Flush(Needles,&UV,false);
     }
 }

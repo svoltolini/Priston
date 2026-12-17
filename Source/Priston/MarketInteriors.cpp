@@ -1,4 +1,5 @@
 #include "MarketBuilder.h"
+#include "PristonPerf.h"
 #include "MarketPlaces.h"
 #include "Components/PointLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -14,10 +15,20 @@ void AMarketSquare::AddHall(UProceduralMeshComponent* Hall,UPointLightComponent*
 
 void AMarketSquare::SetRoom(int Room)
 {
+    PRISTON_PERF_SCOPE(SetRoom);
+#if UE_BUILD_DEVELOPMENT
+    PristonPerf::Street(*this,Room,true);
+#endif
     // The rooms are cutaways. Suppress the outdoor scenery behind them,
     // without changing collision, weather state or the pottery roof toggle.
     if(Room && !ActiveRoom)
     {
+        bool KeepBuffers=true;
+#if UE_BUILD_DEVELOPMENT
+        // Same-cook control for the room comparison. Never read during normal play.
+        if(FParse::Param(FCommandLine::Get(),TEXT("PristonPerf")))
+            KeepBuffers=!FParse::Param(FCommandLine::Get(),TEXT("RecreateStreet"));
+#endif
         TInlineComponentArray<UMeshComponent*> Parts(this);
         for(auto* Part:Parts)
         {
@@ -25,6 +36,16 @@ void AMarketSquare::SetRoom(int Room)
             // tracking accumulation while the player is indoors.
             if(Part==Snowbanks || Part==Showers || Part==Flurries || Part==InnFlames) continue;
             if(Part->bHiddenInGame || Halls.Contains(Part) || Halls.Contains(Part->GetAttachParent())) continue;
+            // Hiding the entire component destroys its render proxy. For immutable
+            // street batches, switch the single draw section and retain its buffers.
+            auto* Street=Cast<UProceduralMeshComponent>(Part);
+            if(KeepBuffers && Street && Street->Mobility==EComponentMobility::Static &&
+               Street->GetNumSections()==1 && Street->IsMeshSectionVisible(0))
+            {
+                StreetSections.Add(Street);
+                Street->SetMeshSectionVisible(0,false);
+                continue;
+            }
             StreetParts.Add(Part);
             Part->SetHiddenInGame(true);
         }
@@ -33,11 +54,17 @@ void AMarketSquare::SetRoom(int Room)
     {
         for(auto& Part:StreetParts) if(Part.IsValid()) Part->SetHiddenInGame(false);
         StreetParts.Reset();
+        for(const auto& Weak:StreetSections)
+            if(auto* Street=Weak.Get()) Street->SetMeshSectionVisible(0,true);
+        StreetSections.Reset();
     }
     ActiveRoom=Room;
     if(InnFlames) InnFlames->SetVisibility(Room==MarketPlaces::Inn);
     for(int I=0;I<Halls.Num();++I) Halls[I]->SetVisibility(I+1==Room,true);
     AdvanceWeather(0);
+#if UE_BUILD_DEVELOPMENT
+    PristonPerf::Street(*this,Room,false);
+#endif
 }
 
 void FMarketBuilder::Interiors()
@@ -155,6 +182,14 @@ void FMarketBuilder::Interiors()
         if(Bank)
         {
             const V Vault(707,0,310);
+            // Vault surround and the matching radial pavement beneath it.
+            for(int J=0;J<24;++J)
+            {
+                const V D=V::RightVector.RotateAngleAxis(15*J,V::ForwardVector);
+                Town.Box(Vault+D*291,V(57,34,38),J%3?Light:Brass,FRotator(0,0,-15*J));
+                const V Mark=V::ForwardVector.RotateAngleAxis(15*J,V::UpVector);
+                Town.Box(V(492,0,1)+Mark*131,V(22,25,1),J%3?Brass:Blue,FRotator(0,15*J,0));
+            }
             Wheel(Vault,235);
             for(int K=0;K<48;++K)
             {
@@ -200,6 +235,24 @@ void FMarketBuilder::Interiors()
                     if(FMath::Abs(J)>2) Town.Ring(Counter+V(6,J*20,98),3,3,149,8,Brass);
                 Town.Plank(Counter+V(6,0,250),V(26,511,16),Dark);
                 Ledger(Counter+V(-31,0,98));
+                for(int K:{-1,1})
+                {
+                    const V Cap=Counter+V(5,231*K,261);
+                    Town.Ring(Cap,22,14,27,10,Brass);
+                    Town.Gem(Cap+V(0,0,38),V(17,17,23),Jade,9);
+                    Town.Rafter(Cap-V(0,0,106),Cap-V(0,87*K,13),10,Walnut);
+                }
+                // Small counter balance beside the book of accounts.
+                const V Pivot=Counter+V(-36,106,99);
+                Town.Ring(Pivot,18,11,8,12,Bronze);
+                Town.Ring(Pivot,3,2,67,8,Brass);
+                for(int K:{-1,1})
+                {
+                    const V Arm=Pivot+V(0,34*K,63+K*4);
+                    Town.Beam(Pivot+V(0,0,63),Arm,4,Brass);
+                    for(int X:{-1,1}) Town.Beam(Arm,Arm+V(14*X,0,-33),1,Gold);
+                    Town.Ring(Arm-V(0,0,39),6,17,7,12,Gold);
+                }
                 for(int J=0;J<14;++J)
                     Town.Ring(Counter+V(-18-12*(J%3),-65-J*9,98),6,6,Wood.FRandRange(4,27),9,Gold);
                 for(int Y:{-1,1})
@@ -243,6 +296,13 @@ void FMarketBuilder::Interiors()
                 Solid(V(0,0,251),V(79,444,502),false);
                 Town.Plank(V(33,0,250),V(10,440,500),Dark);
                 for(int J:{-1,1}) Town.Plank(V(0,J*217,256),V(80,20,512),Bronze);
+                Town.Plank(V(-7,0,507),V(106,462,16),Bronze);
+                Town.Plank(V(-7,0,521),V(114,475,13),Walnut);
+                for(int J:{-1,1})
+                {
+                    Town.Plank(V(-41,J*216,259),V(17,17,473),Cherry);
+                    for(int Z:{29,463,493}) Town.Box(V(-41,J*216,Z),V(26,31,11),Brass);
+                }
                 for(int Row=0;Row<8;++Row)
                 {
                     const double H=Row*69+12;
@@ -255,6 +315,8 @@ void FMarketBuilder::Interiors()
                         const V P(-6,Y+W*.5,H+5);
                         Town.Box(P+V(0,0,Height*.5),V(46,W,Height),Cover);
                         for(double K:{7.,Height-8}) Town.Box(P+V(-24,0,K),V(2,W,2),Gold);
+                        if(Row%3!=0 && Height>44)
+                            Town.Box(P+V(-24,0,Height*.6),V(2,W*.69,11),Linen);
                         Y+=W+Wood.FRandRange(.25,2);
                     }
                 }
@@ -269,6 +331,18 @@ void FMarketBuilder::Interiors()
                     const V P(X,398*S,0);
                     Desk(P,310);
                     Ledger(P+V(-21,-31,98));
+                    Town.Box(P+V(0,55,98.6),V(107,124,1),Jade);
+                    for(int J:{-1,1})
+                    {
+                        const V Scroll=P+V(0,48+J*36,106);
+                        Town.Beam(Scroll-V(36,0,0),Scroll+V(36,0,0),13,Linen);
+                        Town.Beam(Scroll-V(4,0,0),Scroll+V(4,0,0),15,Plum);
+                    }
+                    const V InkPot=P+V(-33,112,98);
+                    Town.Ring(InkPot,10,8,14,12,Ink);
+                    Town.Ring(InkPot+V(0,0,14),10,10,3,12,Gold);
+                    Town.Beam(InkPot+V(0,0,9),InkPot+V(-12,-16,51),2,Brass);
+                    Town.Gem(InkPot+V(-12,-16,51),V(3,8,17),Linen);
                     for(int J=0;J<5;++J) Town.Box(P+V(10,-99,103+10*J),V(42,62,9),Covers[J],FRotator(0,J*8,0));
                 }
             }
@@ -286,7 +360,8 @@ void FMarketBuilder::Interiors()
                 Town.Box(Hearth+V(-27,S*185,17+35*J),V(154,82,34),Stone*Wood.FRandRange(.71f,1.04f));
             Town.Plank(Hearth+V(-19,0,222),V(209,485,32),Dark);
             // The same bell as the one in the gable over the street door.
-            const V Sign=Hearth+V(0,0,421);
+            const V Sign=Hearth+V(-51,0,421);
+            Town.Box(Sign+V(32,0,0),V(48,266,242),Walnut);
             Town.Box(Sign,V(22,268,245),Jade);
             for(int S:{-1,1})
             {
@@ -320,11 +395,51 @@ void FMarketBuilder::Interiors()
             const V Bar(485,-375,0);
             Desk(Bar,613);
             Town.Plank(Bar+V(-42,0,47),V(35,592,91),Walnut);
-            for(int J=-5;J<=5;++J)
+            // Draw the eye from the sweep of the chimney hood to the fire.
+            for(int I=0;I<8;++I)
+            {
+                const V P=Hearth+V(18+6*I,0,255+38*I);
+                Town.Box(P,V(110-5*I,432-23*I,37),I%2?Chalk:Light);
+                for(int S:{-1,1})
+                    Town.Box(P+V(-50+2*I,S*(201-11*I),0),V(24,34,36),Stone);
+            }
+            for(int S:{-1,1})
+            {
+                Town.Plank(Hearth+V(-109,S*187,193),V(41,119,21),Bronze);
+                Town.Plank(Hearth+V(-103,S*179,24),V(35,105,37),Dark);
+                Town.Rafter(Hearth+V(-103,S*184,156),Hearth+V(-121,S*184,212),18,Bronze);
+                Town.Ring(Hearth+V(-130,S*97,0),9,4,78,10,Iron);
+                Town.Gem(Hearth+V(-130,S*97,80),V(8),Brass);
+                Town.Plank(V(664,-402+S*273,243),V(46,23,465),Bronze);
+                for(int Z:{192,298,404})
+                    Town.Rafter(V(687,-402+S*233,Z-58),V(650,-402+S*233,Z),9,Bronze);
+            }
+            for(int I=0;I<16;++I)
+            {
+                const V D=V(0,1,0).RotateAngleAxis(I*22.5,V::ForwardVector);
+                Town.Beam(Sign-V(22,0,0)+D*84,Sign-V(22,0,0)+D*(I%2?98:109),4,Gold);
+            }
+            auto Stein=[&](V P,int S)
+            {
+                Town.Ring(P,9,7,18,12,Jade);
+                Town.Ring(P+V(0,0,17),8,8,2,12,Brass);
+                Town.Ring(P+V(0,0,19),6,6,1,12,Bronze);
+                for(int Z:{4,15}) Town.Beam(P+V(7*S,0,Z),P+V(13*S,0,Z),2,Brass);
+                Town.Beam(P+V(13*S,0,4),P+V(13*S,0,15),2,Brass);
+            };
+            for(int J=-3;J<=3;++J)
+            {
+                const V Face=Bar+V(-61,J*82,49);
+                Town.Box(Face,V(5,76,75),Dark);
+                Town.Box(Face-V(3,0,0),V(5,63,66),Jade);
+                Town.Box(Face-V(7,0,0),V(5,23,23),Gold,FRotator(0,0,45));
+            }
+            Town.Beam(Bar+V(-73,-294,23),Bar+V(-73,294,23),5,Brass);
+            for(int J:{-270,0,270}) Town.Beam(Bar+V(-73,J,23),Bar+V(-50,J,23),4,Brass);
+            for(int J:{-5,-4,-1,0,2,3,5})
             {
                 const V P=Bar+V(-21,49*J,98);
-                Town.Ring(P,8,8,19,9,Stone);
-                Town.Ring(P+V(0,0,19),7,7,2,9,Gold);
+                Stein(P,-1);
                 const V Bottle=P+V(49,-14,0);
                 Town.Ring(Bottle,8,8,24,8,Jade);
                 Town.Ring(Bottle+V(0,0,24),8,3,7,8,Jade);
@@ -335,12 +450,32 @@ void FMarketBuilder::Interiors()
             {
                 const V Table(-141,427*S,0);
                 Desk(Table,430);
+                Town.Box(Table+V(0,0,99),V(34,434,2),Jade);
+                for(int D:{-1,1})
+                {
+                    Town.Box(Table+V(D*14,0,100),V(2,434,1),Gold);
+                    Town.Box(Table+V(0,D*217,81),V(34,3,38),Jade);
+                    Town.Box(Table+V(0,D*219,66),V(34,2,4),Gold);
+                }
+                const V Plate=Table+V(0,-17*S,100);
+                Town.Ring(Plate,26,29,6,18,Cherry);
+                for(int I=-1;I<=1;++I)
+                {
+                    const V Loaf=Plate+V(0,I*15,12);
+                    Town.Gem(Loaf,V(17,8,8),Sand,10);
+                    for(int J:{-7,0,7}) Town.Beam(Loaf+V(J,-4,6),Loaf+V(J+2,4,6),1,Linen);
+                }
                 for(int Y:{-1,1}) for(int X:{-1,1})
                 {
-                    Town.Ring(Table+V(32*X,103*Y,98),19,22,5,16,Linen);
+                    if(X!=S || Y>0)
+                    {
+                        Town.Ring(Table+V(36*X,103*Y,98),17,20,5,16,Linen);
+                        Stein(Table+V(34*X,103*Y+33*X,98),X);
+                    }
                     const V Stool=Table+V(115*X,103*Y,0);
                     Town.Ring(Stool,26,18,43,9,Walnut);
                     Town.Ring(Stool+V(0,0,43),36,36,9,12,Bronze);
+                    Town.Ring(Stool+V(0,0,52),31,29,5,16,S==X?Jade:Plum);
                     Solid(Stool+V(0,0,26),V(62,62,52),false);
                 }
             }
@@ -360,17 +495,18 @@ void FMarketBuilder::Interiors()
             Lamp->SetMobility(EComponentMobility::Movable);
             Lamp->SetCastShadows(false);
             Lamp->SetUseInverseSquaredFalloff(false);
-            Lamp->SetLightFalloffExponent(2.3f);
+            Lamp->SetLightFalloffExponent(2.45f);
+            Lamp->SetSpecularScale(Bank?.42f:.21f);
             Lamp->SetAttenuationRadius(Reach);
             Lamp->SetLightColor(Tint);
             Lamp->SetIntensity(Power);
             Lamp->RegisterComponent();
             return Lamp;
         };
-        LightAtPoint(V(-287,0,515),Bank?Chalk:Linen,54000,1250);
-        for(int S:{-1,1}) LightAtPoint(V(176,S*424,406),Linen,62600,937);
+        LightAtPoint(V(-287,0,515),Bank?Dye(0xfbf3df):Library?Dye(0xffedcf):Dye(0xfed5ac),Library?48900:43200,1250);
+        for(int S:{-1,1}) LightAtPoint(V(176,S*424,406),Bank?Dye(0xffeaca):Library?Dye(0xf3debd):Dye(0xffc386),Bank?50500:Library?45700:39700,946);
         auto* CentreLight=LightAtPoint(V(366,Room==MarketPlaces::Inn?270:0,227),
-            Room==MarketPlaces::Inn?Dye(0xff8228):Dye(0xb2dffa),74500,786);
+            Room==MarketPlaces::Inn?Dye(0xff9a43):Bank?Dye(0xcddef4):Dye(0xffe4b9),Bank?48700:43600,736);
         Owner.AddHall(Hall,Room==MarketPlaces::Inn ? CentreLight : nullptr);
     }
 }

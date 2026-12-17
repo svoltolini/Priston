@@ -7,7 +7,12 @@ folder = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir(
 sources = sorted(folder.glob("VO_*.wav"))
 selected = os.environ.get("PRISTON_VOICES", "").split()
 if selected:
-    wanted = {f"VO_{name}_{period}" for name in selected for period in ("Day", "Night")}
+    wanted = set()
+    for key in selected:
+        matches = {p.stem for p in sources if p.stem == "VO_"+key or p.stem.startswith("VO_"+key+"_")}
+        if not matches:
+            raise RuntimeError(f"Missing voice {key}")
+        wanted.update(matches)
     sources = [path for path in sources if path.stem in wanted]
     if len(sources) != len(wanted):
         raise RuntimeError(f"Missing voice clips {wanted - {path.stem for path in sources}}")

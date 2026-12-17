@@ -16,7 +16,11 @@ FSunwellMix FSunwellMix::At(FVector P,float Heading,const UPristonCalendar& Stat
     const float Sun=State.SolarAltitude();
     const float Day=FMath::SmoothStep(-.11f,.24f,Sun);
     M.Day=Day;
+    M.Room=Room;
+    M.Snow=State.Snow;
+    M.Wet=Room || bShelter ? 0.f:State.Wet;
     const float Dawn=1.f-FMath::SmoothStep(.045f,.42f,FMath::Abs(Sun-.08f));
+    M.Warm=State.Hour<12?Dawn:0.f;
     const float Outside=Room ? .085f : bShelter ? .29f:1.f;
     const float Fair=Outside*(1.f-State.Cloud*.75f);
     const FVector RightAxis=FVector::RightVector.RotateAngleAxis(Heading,FVector::UpVector);
@@ -28,7 +32,7 @@ FSunwellMix FSunwellMix::At(FVector P,float Heading,const UPristonCalendar& Stat
     auto Source=[&](int Bus,FVector Q,float Near,float Far,float Gain)
     {
         const float Fade=1.f-FMath::SmoothStep(Near,Far,float(FVector::Dist2D(P,Q)));
-        Bed(Bus,Gain*Fade,.66f*float((Q-P).GetSafeNormal2D()|RightAxis));
+        Bed(Bus,Gain*Fade,.66f*Direction(Q-P,RightAxis));
     };
     const FVector Riverbed(2450,FMath::Clamp(P.Y,-13000.,6900.),0);
     const FVector Water=MarketShore::NearestLake(P);
@@ -40,14 +44,30 @@ FSunwellMix FSunwellMix::At(FVector P,float Heading,const UPristonCalendar& Stat
     const float Market=1.f-FMath::SmoothStep(2100.f,7200.f,float(P.Size2D()));
     Bed(Streets,.78f*Day*Market*Outside*(1-State.Cloud*.56f)*(1-.48f*W.A));
     Bed(Music,(.74f+.26f*Day)*(1-.33f*Lake)*(Room?.72f:1.f));
-    Bed(Bell,1.28f*(Room?.31f:bShelter?.55f:1.f));
+    const FVector Ear=Room?MarketPlaces::Threshold(Room):P;
+    const FVector Tower(4068,658,2223);
+    const float Transmission=Room?.31f:bShelter?.55f:1.f;
+    Bed(Bell,1.31f*Transmission*(1-.73f*FMath::SmoothStep(3700.,17600.,FVector::Dist2D(Ear,Tower))),
+        .49f*Direction(Tower-Ear,RightAxis));
+    if(!Room)
+    {
+        Source(Mill,MarketRoutes::WheelHub,294,1570,.78f);
+        for(const auto& B:MarketShore::Banks)
+            if(B.Jetty && FMath::Abs(P.X-B.Jetty)<1250)
+                Source(Hull,FVector(B.Jetty-426,B.Shore+669,0),214,1240,.72f);
+        Bed(Leaves,Trees*State.Wind*(1-.73f*W.A)*Outside);
+        Bed(Rushes,Lake*(.27f+.61f*State.Wind)*(1-.72f*W.A));
+    }
+    const float Rain=State.Snow>0.f?0.f:State.Rain;
+    Bed(Shelter,(Room?.21f:bShelter?.51f:0.f)*(.4f+Rain));
+    Bed(Flurry,Room?0.f:State.Snow*Outside*(.47f+.53f*State.Wind));
     if(!Room) Source(Portal,MarketPortal::Base,310,1180,.62f);
     Source(Fountain,FVector::ZeroVector,315,1870,Outside*.405f);
     Source(River,Riverbed,360,1920,Outside*.38f*(1-.74f*Lake));
     Source(Shore,Water,450,2850,.63f*Outside*(1-.28f*W.A));
-    if(Room==MarketPlaces::Inn) Bed(Fire,.62f,.37f);
+    if(Room==MarketPlaces::Inn) Source(Fire,MarketPlaces::Floor(Room)+FVector(512,270,0),260,1930,.79f);
     else Source(Fire,MarketRoutes::Hearth,310,1590,.78f*Heat*Outside);
-    Bed(Shower,.8f*RainVolume*State.Rain*(Room ? .16f : bShelter?.30f:1.f));
+    Bed(Shower,.8f*RainVolume*Rain*(Room ? .16f : bShelter?.30f:1.f));
     Bed(Song,.66f*Day*Fair*(.71f+.54f*Dawn+.15f*Trees)*(.99f*W.R+.79f*W.G+.54f*W.B+.23f*W.A));
     Bed(Waterbird,Lake*Fair*(.18f+.82f*Day)*(1-.63f*W.A));
     Bed(Cricket,.61f*(1-Day)*Fair*(.32f*W.R+W.G+.43f*W.B));
@@ -56,7 +76,7 @@ FSunwellMix FSunwellMix::At(FVector P,float Heading,const UPristonCalendar& Stat
 }
 
 using FMix=FSunwellMix;
-FSunwellSound::FSunwellSound(int32 Seed):Score(Seed^0x35bd),Random(Seed)
+FSunwellSound::FSunwellSound(int32 Seed):Score(Seed^0x35bd),Field(Seed^0x194b),Random(Seed)
 {
     NextPhrase[0]=Rate;
     NextPhrase[1]=Rate*3;
@@ -72,6 +92,7 @@ void FSunwellSound::Note(int Bus,float Start,float Duration,float Pitch,float Sl
         Voice={Bus,int(Start*Rate),int(Duration*Rate),0,Pitch,Slide,Vibrato,Level,Pan,0};
         return;
     }
+    ++DroppedNotes;
 }
 
 void FSunwellSound::Phrase(int Bus,const FMix& Target)
@@ -111,7 +132,7 @@ void FSunwellSound::Phrase(int Bus,const FMix& Target)
         }
         if(Random.FRand()<.5f+Target.Spring*.27f)
             for(int J=0;J<3;++J) Note(Bus,1.23f+J*.162f,.13,2150+J*129,320,53,.039,-Pan);
-        Next=Rate*Random.FRandRange(2.45f,5.8f)*(1+Target.Winter*1.5f+Target.Autumn*.54f);
+        Next=Rate*Random.FRandRange(5.8f,12.7f)*(1+Target.Winter*1.5f+Target.Autumn*.54f);
     }
     else if(Bus==FMix::Waterbird)
     {
@@ -146,7 +167,7 @@ void FSunwellSound::Chime()
     BellDuck=Rate*5;
     for(int J=0;J<2;++J)
         for(float Ratio : {.5f,1.f,1.185f,2.003f,2.69f,3.81f})
-            Note(FMix::Bell,.023f+J*1.68f,3.8f,294.f*Ratio,0,0,.031f/(.43f+Ratio),-.24f);
+            Note(FMix::Bell,.023f+J*1.68f,3.8f,294.f*Ratio,0,0,.031f/(.43f+Ratio),0.f);
 }
 
 void FSunwellSound::CityDetails(const FMix& Target)
@@ -184,11 +205,54 @@ void FSunwellSound::CityDetails(const FMix& Target)
     }
 }
 
-void FSunwellSound::Render(const FMix& Target,int16* PCM,int Frames)
+void FSunwellSound::Dispatch(FPristonEvent E)
+{
+    if(E.Cue==EPristonCue::Bell) Chime();
+    else if(E.Cue==EPristonCue::Splash) Splash(E.Pan);
+    else Foley.Play(E);
+}
+
+void FSunwellSound::Render(const FMix& Target,int16* PCM,int Frames,bool Menu)
 {
     constexpr float Step=2.f*UE_PI/Rate;
+    using F=FPristonFoley;
+    if(!Started) { FMemory::Memcpy(Gains,Target.Levels,sizeof(Gains)); Started=true; }
+    const float RoomTarget=Target.Room==1?.34f:Target.Room==2?.105f:Target.Room==3?.19f:0;
     for(int I=0;I<Frames;++I)
     {
+        for(int J=0;J<7;++J)
+        {
+            const float D=Target.Levels[J]-Gains[J];
+            Gains[J]=FMath::Abs(D)<.00001f?Target.Levels[J]:Gains[J]+D*.0037f;
+        }
+        float Layers[F::Buses][2]{};
+        Foley.Sample(Layers);
+        if(Menu)
+        {
+            for(int E=0;E<2;++E)
+            {
+                float Feedback=Layers[F::Action][E]*Gains[3];
+                if(Target.Reduced) Feedback=Feedback*1.32f/(1.f+2.12f*FMath::Abs(Feedback));
+                const float Both=Layers[F::Menu][E]*Gains[6]+Feedback;
+                *PCM++=int16(30300.f*FMath::Clamp(Both*Gains[0],-.98f,.98f));
+            }
+            continue;
+        }
+        Ducking+=((Target.Speaking?1.f:0.f)-Ducking)*(Target.Speaking?.0054f:.000094f);
+        Pressure+=(FMath::Max(Target.Danger,Foley.Alert?1.f:0.f)-Pressure)*(Foley.Alert?.0029f:.000083f);
+        RoomSend+=(RoomTarget-RoomSend)*.00055f;
+        if(--Detail<=0)
+        {
+            if(Target.Room) Dispatch({Target.Room==3?EPristonCue::Crockery:EPristonCue::Room,Target.Room,Random.FRandRange(-.5f,.5f)});
+            else if(Target.Left[FMix::Streets]>.31f) Dispatch({EPristonCue::Fabric,0,Random.FRandRange(-.61f,.61f)});
+            Detail=Rate*Random.FRandRange(6.4f,16.2f);
+        }
+        if(--Detail2<=0)
+        {
+            const float L=Target.Left[FMix::Hull],R=Target.Right[FMix::Hull];
+            if(L+R>.14f) Dispatch({EPristonCue::Mooring,0,(R-L)/(L+R),.71f*(L+R)});
+            Detail2=Rate*Random.FRandRange(3.6f,10.9f);
+        }
         for(int J=FMix::Song;J<=FMix::Owl;++J)
             if(--NextPhrase[J-FMix::Song]<=0) Phrase(J,Target);
         // Sparse droplets sit below the continuous water bed. Keep the
@@ -197,9 +261,18 @@ void FSunwellSound::Render(const FMix& Target,int16* PCM,int Frames)
             Note(Random.FRand()<.75f ? FMix::Fountain:FMix::River,0,Random.FRandRange(.025,.080),
                  Random.FRandRange(510,1740),Random.FRandRange(85,420),12,Random.FRandRange(.005,.016),
                  Random.FRandRange(-.58,.58));
-        CityDetails(Target);
+
         float Music[2];
-        Score.Sample(Target.Day,Target.Winter,Music);
+        if(Target.Wild)
+        {
+            Wildlife(Target);
+            Field.Sample(Target.Day,Target.Danger,Music,Target.Safe,Target.Pack,Target.Winter);
+        }
+        else
+        {
+            CityDetails(Target);
+            Score.Sample(Target.Day,Target.Winter,Music,Target.Room,Target.Warm);
+        }
         if(BellDuck>0) --BellDuck;
         MusicGain+=((BellDuck>0?.37f:1.f)-MusicGain)*(BellDuck>0?.0014f:.000058f);
         float Out[2]{};
@@ -214,7 +287,8 @@ void FSunwellSound::Render(const FMix& Target,int16* PCM,int Frames)
             const float Freq=V.Pitch+V.Slide*T+V.Vibrato*FMath::Sin(Seconds*99.f);
             V.Phase=FMath::Fmod(V.Phase+Step*Freq,2.f*UE_PI);
             const float Tone=FMath::Sin(V.Phase)+.12f*FMath::Sin(2.f*V.Phase);
-            const float A=Tone*Env*V.Level;
+            const bool Call=V.Bus>=FMix::Song && V.Bus<=FMix::Owl;
+            const float A=Tone*Env*V.Level*(Call?.53f*(1-.86f*Pressure)*(1-.78f*Ducking):1.f);
             Out[0]+=A*Mix[0][V.Bus]*(1-V.Pan*.65f);
             Out[1]+=A*Mix[1][V.Bus]*(1+V.Pan*.65f);
             if(++V.Age>=V.Length) V.Length=0;
@@ -239,22 +313,47 @@ void FSunwellSound::Render(const FMix& Target,int16* PCM,int Frames)
             const float Lap=FMath::Clamp(47.f*B.Wave+.16f,.015f,.76f);
             B.Distant+=.064f*(B.Mid-B.Distant);
             const float Crowd=(B.Distant-B.Bass)*(.153f+Lap*.071f);
-            float A=Out[E]+Music[E]*MusicGain*M[FMix::Music]+M[FMix::Streets]*Crowd;
+            float A=Out[E]+M[FMix::Streets]*Crowd;
+            if(Target.Wild) A+=(B.Mid-B.Air)*(.019f+Brush)*(1+Lap*.74f);
+            A+=M[FMix::Leaves]*(B.Treble-B.Mid)*Breeze*.092f;
+            A+=M[FMix::Rushes]*(B.Mid-B.Air)*(.031f+Lap*.23f);
+            A+=M[FMix::Gust]*B.Bass*(.041f+Breeze*.35f);
+            A+=M[FMix::Mill]*(B.Distant*.36f+(B.Mid-B.Bass)*(.071f+Lap*.15f));
+            A+=M[FMix::Hull]*Lap*(B.Air*.29f+B.Bass*.32f);
+            A+=M[FMix::Shelter]*(B.Bass*.24f+B.Distant*.15f);
             A+=M[FMix::Air]*(B.Bass*.93f+(B.Air-B.Bass)*.25f)*Breeze;
-            A+=M[FMix::Fountain]*(.087f*(B.Treble-B.Air)+.134f*B.Mid)*(.76f+Lap*.58f);
+            A+=M[FMix::Fountain]*(.066f*(B.Treble-B.Air)+.106f*B.Mid)*(.76f+Lap*.58f);
             A+=M[FMix::River]*(B.Air*.32f+B.Bass*.34f+.047f*B.Mid)*(.84f+Lap*.5f);
             A+=M[FMix::Shore]*(.45f*B.Air+.14f*(B.Mid-B.Air)+.61f*B.Bass)*Lap;
             if(Random.FRand()<.00155f) B.Drop=Random.FRandRange(.07,.46);
             B.Drop*=.989f;
             B.Rain+=(Noise-B.Rain)*.36f;
             A+=M[FMix::Shower]*(.23f*B.Mid+(.103f+B.Drop)*(B.Rain-B.Air));
+            // Dry, windblown powder. Reuse the weather noise and gust
+            // envelopes without moving the seed sequence for other sources.
+            A+=M[FMix::Flurry]*((B.Mid-B.Air)*(.019f+.051f*Breeze)
+                +(B.Treble-B.Mid)*B.Drop*.10f+B.Distant*Lap*.046f);
             if(Random.FRand()<.00047f) B.Pop=Random.FRandRange(.036,.23);
             B.Pop*=.980f;
             A+=M[FMix::Fire]*(.28f*B.Air+B.Pop*(B.Treble-B.Air));
             B.SplashLow+=(Noise-B.SplashLow)*.27f;
             A+=SplashDecay*M[FMix::Shore]*(.19f*B.Treble+.53f*B.SplashLow)*(1+(E?1:-1)*SplashPan*.65f);
-            *PCM++=int16(30300.f*FMath::Clamp(A,-.999f,.999f));
+            Layers[F::World][E]+=A;
+            float Total=Music[E]*MusicGain*M[FMix::Music]*Gains[1]*(1-.60f*Ducking)*(1-.38f*Pressure);
+            for(int Bus=0;Bus<3;++Bus)
+            {
+                auto& Line=Reflections[Bus][E];
+                const float Early=Line[(Head+3000-(E?773:631))%3000];
+                const float Late=Line[(Head+3000-(E?2159:2393))%3000];
+                const float Dry=Layers[Bus][E];
+                Line[Head]=Dry+RoomSend*Late;
+                const float Wet=Dry+RoomSend*(Early+.63f*Late);
+                Total+=Wet*Gains[2+Bus]*(Bus==0?(1-.48f*Ducking)*(1-.18f*Pressure):Bus==1?1-.24f*Ducking:1.f);
+            }
+            if(Target.Reduced) Total=Total*1.32f/(1.f+2.12f*FMath::Abs(Total));
+            *PCM++=int16(30300.f*FMath::Clamp(Total*Gains[0],-.965f,.965f));
         }
+        Head=(Head+1)%3000;
         SplashDecay=SplashDecay>.0001f ? SplashDecay*.99960f:0.f;
     }
 }
@@ -262,6 +361,7 @@ void FSunwellSound::Render(const FMix& Target,int16* PCM,int Frames)
 #if !UE_BUILD_SHIPPING
 bool FSunwellSound::Check()
 {
+    if(FParse::Param(FCommandLine::Get(),TEXT("AudioLab")) && !Lab()) return false;
     UPristonCalendar* Season=NewObject<UPristonCalendar>();
     const FVector Quay(1900,0,0);
     const auto Hear=[&](FVector P,float Yaw=0,int Room=0)

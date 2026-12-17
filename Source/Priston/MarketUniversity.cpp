@@ -71,8 +71,30 @@ void FMarketBuilder::College()
             Town.Box(Pier,V(77,56,1061),Stone);
             Town.Box(Pier+V(0,0,487),V(101,83,88),Light);
         }
-        // Two stone stair towers flank the entrance bay.
+        // The end walls face the side lanes. Recessed reading lights,
+        // a timber fan truss and copper finial finish the two long gables.
         Wing(V::ZeroVector,0);
+        const V Centre(0,S*W,0);
+        for(int J=-2;J<=2;++J)
+        {
+            const V Base=Centre+V(206*J,0,0);
+            for(int Z:{294,766})
+            {
+                const V Pane=Base+V(0,16*S,Z);
+                Glass(EMarketGlow::Evening).Box(Pane,V(108,19,237),Ink);
+                for(int T:{-1,1})
+                    Town.Box(Pane+V(T*59,0,0),V(14,43,258),Light);
+                Town.Box(Pane+V(0,10*S,-124),V(158,63,20),Stone);
+                Town.Box(Pane+V(0,13*S,126),V(153,47,22),Light);
+                Town.Box(Pane+V(0,S*12,0),V(9,12,237),Brass);
+                Town.Box(Pane+V(0,S*12,31),V(105,12,9),Brass);
+            }
+            Town.Rafter(Centre+V(261*J,55*S,H),Centre+V(0,55*S,H+459),18,Oak);
+        }
+        Town.Box(Centre+V(0,43*S,H),V(1290,59,36),Oak);
+        Town.Gem(Centre+V(0,75*S,H+295),V(47,22,68),Brass,8);
+        Town.Ring(Centre+V(0,31*S,H+594),24,4,125,8,Brass);
+        // Two stone stair towers flank the entrance bay.
         const V TowerBase(-D+38,S*514,0);
         Block(TowerBase+V(0,0,717),V(266,275,1434));
         Town.Ring(TowerBase,186,158,95,12,Stone);
@@ -124,6 +146,22 @@ void FMarketBuilder::College()
         Town.Beam(Rose+A*136,Rose+B*136,11,Stone);
     }
     Town.Gem(Rose-V(12,0,0),V(13,61,61),Gold,16);
+    // Twin inkwell pinnacles frame the open folio.
+    for(int S:{-1,1})
+    {
+        const V Post(-795,362*S,580);
+        Town.Box(Post,V(69,77,484),Light);
+        for(int Z:{0,293,477}) Town.Box(Post+V(0,0,Z),V(95,103,22),Stone);
+        Town.Ring(Post+V(0,0,479),61,41,143,8,Ink);
+        Town.Ring(Post+V(0,0,622),52,52,18,8,Brass);
+        Town.Ring(Post+V(0,0,640),58,3,196,8,Slate);
+        Town.Gem(Post+V(0,0,838),V(11),Gold,10);
+        Town.Box(V(-813,S*43,1409),V(20,48,27),Ink);
+        Town.Rafter(V(-849,0,1146),V(-849,S*159,1184),13,Brass);
+        for(int K=0;K<5;++K)
+            Town.Box(V(-844,32*S,1170+K*26),V(10,9,19),Gold);
+    }
+    Town.Beam(V(-844,0,1148),V(-844,0,1341),14,Binding);
     // An open book carved above the rose window.
     for(int S : {-1,1})
     {
@@ -146,6 +184,14 @@ void FMarketBuilder::College()
         for(int I=-2;I<=2;++I)
         {
             const V N(-369,I*334,0);
+            for(int J:{-1,1})
+            {
+                Town.Rafter(N+V(-204,J*157,208),N+V(-204,J*58,354),24,Oak);
+                Town.Box(N+V(-214,J*163,229),V(84,80,23),Brass);
+            }
+            Town.Gem(N+V(-244,0,385),V(18,28,29),Gold,9);
+            Town.Beam(N+V(-202,0,304),N+V(-202,0,366),4,Brass);
+            Glass(EMarketGlow::Evening).Gem(N+V(-202,0,294),V(18,18,28),Paper,9);
             Town.Plank(N+V(0,0,139),V(28,293,278),Dark);
             for(int Row=0;Row<4;++Row)
             {
@@ -220,6 +266,9 @@ void FMarketBuilder::College()
             for(int X : {-47,47}) Town.Beam(Page(X,10),Page(X,72),1.5,Brass);
             Town.Box(V(0,T*112,124),V(76,42,13),T>0?Jade:Ink,FRotator(0,T*11,0));
             Town.Box(V(0,T*112,136),V(58,41,10),Bronze);
+            Town.Beam(V(-56,T*3,136),V(-56,T*79,125),3,Gold);
+            Town.Box(V(-77,T*113,99),V(18,25,23),Brass);
+            Town.Box(V(-53,T*115,26),V(23,23,15),Oak);
         }
         Town.Box(V(-10,0,146),V(132,4,2),Poppy);
         Town.Beam(V(-75,0,146),V(-83,0,99),4,Poppy);

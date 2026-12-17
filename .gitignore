@@ -32,3 +32,15 @@ Content/Collections/
 
 # Locally installed Fab source assets, never published with Priston.
 /Content/Fantacy_NPC/
+
+# Local work made from the supplied Tripo model.
+/Content/Vale/BellThief/
+
+# Locally rigged player models from the supplied GLBs.
+/Content/Characters/Players/
+
+# Local derivatives of the nine supplied Windbell models.
+/Content/Vale/Monsters/
+
+# Local Clover Knave motion adapted from the supplied model and Mixamo takes.
+/Content/Vale/Knave/

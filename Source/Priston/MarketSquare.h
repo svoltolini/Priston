@@ -36,7 +36,15 @@ class PRISTON_API AMarketSquare : public AActor
     GENERATED_BODY()
 public:
     AMarketSquare();
+    bool IsVale() const { return bVale; }
     virtual void BeginPlay() override;
+#if !UE_BUILD_SHIPPING
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    void StartMixProof();
+    void CheckMix();
+    int32 ProofFrame() const;
+    TSharedPtr<class FPristonMixProof, ESPMode::ThreadSafe> MixProof;
+#endif
     virtual void Tick(float Dt) override;
 #if WITH_EDITOR
     virtual bool ShouldTickIfViewportsOnly() const override { return true; }
@@ -132,8 +140,12 @@ public:
     double StreamSeconds() const;
     void WatchTrout();
     float TroutTime() const { return LeapTime; }
+    double FilmClock() const { return WeatherTime; }
 #endif
 private:
+    friend struct FContactEffects;
+    TSharedPtr<struct FContactEffects> Contacts;
+    bool bVale=false;
     void UpdatePortal(float Dt);
     float SealTime=0;
     UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Inlays;
@@ -170,13 +182,16 @@ private:
     void UpdateSmoke();
     UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Climate;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Showers;
-    TSharedPtr<class FSunwellSound> Soundscape;
-    int64 FramesQueued=0;
+    uint32 SoundHead=0;
+    float LastDoor=0;
+    int DoorDirection=0,LastPaddle=-1;
+    bool LowHealth=false,OutsideBell=false,SealRinging=false,Exhausted=false;
     bool bMusicEnabled=true;
     int LastChime=INDEX_NONE;
     float ChimeTime=-45;
     UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UProceduralMeshComponent>> Halls;
     TArray<TWeakObjectPtr<class UMeshComponent>> StreetParts;
+    TArray<TWeakObjectPtr<UProceduralMeshComponent>> StreetSections;
     TWeakObjectPtr<UPointLightComponent> TaproomLight;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> InnFlames;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UMaterialInstanceDynamic> Firelight;
@@ -194,7 +209,5 @@ private:
     UPROPERTY(Transient, DuplicateTransient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Glow;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Flames;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Bonfire;
-    UPROPERTY(Transient, DuplicateTransient) TObjectPtr<USoundWaveProcedural> Air;
     UPROPERTY(Transient, DuplicateTransient) TObjectPtr<UProceduralMeshComponent> Ripples;
-    TArray<int16> Samples;
 };

@@ -1,4 +1,6 @@
+#include "PristonPerf.h"
 #include "MarketBuilder.h"
+#include "SunwellSurvey.h"
 #include "MarketRoutes.h"
 #include "MarketShore.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -8,6 +10,7 @@ using namespace MarketShore;
 
 void FMarketBuilder::PaveBanks()
 {
+    PRISTON_PERF_SCOPE(PaveBanks);
     // The civic peninsula continues the west bank to the lake.
     Frame();
     const V Base(-3100,10025,-150);
@@ -46,7 +49,7 @@ void FMarketBuilder::Embankment(V A, V B, bool Lakeside)
         {
             const double L=FMath::Max(0.,J-.5*FMath::Abs(Course%2))*Width;
             const double R=FMath::Min(Length,L+Width-(J==0 && Course%2 ? Width*.5:0.));
-            Town.Box(V((L+R-Length)*.5,0,21+42*Course),V(R-L-1.6,67,40),Stone*Masonry.FRandRange(.68f,1.01f));
+            Town.Box(V((L+R-Length)*.5,0,21+42*Course),V(R-L-1.6,67,40),(Course<=-3 ? FMath::Lerp(Stone,Moss,Course==-4?.53f:.24f) : Stone)*Masonry.FRandRange(.68f,1.01f));
         }
     }
     Town.Box(V(0,0,H),V(Length,74,13),Light);
@@ -120,6 +123,15 @@ void FMarketBuilder::Pier(V P)
             const V Post(S*249,210*K,0);
             Town.Ring(Post-V(0,0,230),18,17,328,10,Oak);
             for(int Z : {7,82}) Town.Ring(Post+V(0,0,Z),19,19,9,10,Iron);
+            Town.Ring(Post+V(0,0,WaterZ-12),19,18,56,10,Dye(0x424234));
+            Town.Ring(Post+V(0,0,97),20,16,6,10,Sand);
+            if(K<7 && K%2)
+            {
+                for(int J=0;J<4;++J)
+                    Town.Ring(Post+V(0,0,53+J*6),20,20,5,12,Sand);
+                Town.Beam(Post+V(0,-37,90),Post+V(0,37,90),9,Bronze);
+                Town.Rafter(Post+V(0,0,-94),Post+V(-S*85,0,-15),14,Dark);
+            }
             if(K==7) continue;
             V Last=Post+V(0,0,81);
             for(int M=1;M<=6;++M)
@@ -176,6 +188,17 @@ void FMarketBuilder::Sailboat(V P, double Yaw, C Stripe)
             Town.Quad(E,D,B,A,Tint);
         }
         Town.Rafter(Sail(0,0),Sail(1,0),9,Bronze);
+        Town.Beam(Hull(.26,1.),V(0,0,536),4,Sand);
+        Town.Beam(Hull(-.29,1.),V(0,0,536),4,Sand);
+        for(int K=0;K<6;++K)
+        {
+            const V Hook=Hull((K-2.5)/4.,.73);
+            Town.Gem(Hook,V(9,9,12),K%2?Brass:Stripe);
+            Town.Beam(Sail(1,K/6.),Sail(1,(K+1)/6.),3,Bronze);
+        }
+        for(int J=0;J<4;++J)
+            Town.Plank(V(S*(114+32*J),0,67),V(30,143-J*10,9),J%2?Oak:Bronze);
+        Town.Plank(V(S*247,0,84),V(14,114,48),Stripe);
     }
     Town.Ring(V(0,0,12),12,6,706,9,Oak);
     Town.Gem(V(0,0,719),V(10),Gold);
@@ -184,6 +207,9 @@ void FMarketBuilder::Sailboat(V P, double Yaw, C Stripe)
 
 void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
 {
+#if !UE_BUILD_SHIPPING
+    if(bPlay) SunwellSurvey::Register(P,Yaw,6,Style);
+#endif
     // Painted render above ashlar, a projecting oriel, and a ridge parallel
     // to the street. Narrow lots vary in floor count, roof pitch and shutters.
     Flush();
@@ -435,7 +461,67 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
         Town.Box(Eave,V(169,136,133),Plaster);
         Town.Box(Eave+V(0,0,74),V(183,155,17),Tile);
         Casement(Eave-V(85,0,2),false);
+        // Stepped, peaked and bellcast dormer hoods. The pane stays at its
+        // original address so the family's night schedule still lines up.
+        for(int Side:{-1,1})
+        {
+            const V Foot=Eave+V(-89,74*Side,78);
+            const V Tip=Eave+V(-89,0,Style%5==2 ? 160 : 129);
+            Town.Rafter(Foot,Tip,14,Shutter);
+            Town.Rafter(Foot,Foot+V(157,0,0),13,Bronze);
+            for(int J=0;J<5;++J)
+            {
+                const V L=FMath::Lerp(Foot,Tip,J*.2),R=FMath::Lerp(Foot,Tip,J*.2+.2);
+                const V Mid=(L+R)*.5+V(83,0,0);
+                Town.Box(Mid,V(175,(R-L).Size()+3,9),Tile*(1.f+.07f*(J%2)),
+                    FRotator(0,0,Side*(Style%5==2?48:34)));
+            }
+            Town.Rafter(Eave+V(-91,Side*67,-70),Foot,9,Bronze);
+        }
         if(Style%2==0) break;
+    }
+    const int Lot=FMath::Abs(FMath::RoundToInt(P.X*.031+P.Y*.071))+Style;
+    // Sun-baked pots set in real flashing. Vary the stack along a row.
+    for(int I=-1;I<=1;I+=2)
+    {
+        const V Pot(101+I*23,Half-106,Peak+147);
+        const int Neck=36+(Lot%3)*11+I*8;
+        Town.Ring(Pot,19,14,Neck,8,Lot%2?Bronze:Poppy);
+        Town.Ring(Pot+V(0,0,Neck),19,19,9,8,Light);
+        Town.Ring(Pot+V(0,0,Neck+9),13,13,1,8,Dark);
+    }
+    for(int S:{-1,1})
+    {
+        const V Crest(0,S*(Half+22),Peak);
+        if(Lot%3!=1)
+        {
+            Town.Rafter(Crest,V(197,S*(Half+22),H+18),14,Shutter);
+            Town.Rafter(Crest,V(-197,S*(Half+22),H+18),14,Shutter);
+            Town.Box(Crest-V(0,0,46),V(14,15,108),Bronze);
+        }
+        if(Lot%2)
+        {
+            Town.Box(V(315,S*282,H*.5+45),V(22,23,H-90),Shutter);
+            Town.Box(V(317,S*154,H-52),V(24,282,18),Shutter);
+            Town.Rafter(V(318,S*284,H-198),V(318,S*212,H-55),16,Bronze);
+        }
+    }
+    // Rear laundry balcony and an inset service door at the yard.
+    Town.Box(V(310,0,111),V(15,107,222),Bronze);
+    for(int I=-2;I<=2;++I)
+        Town.Box(V(320,20*I,109),V(7,18,211),Lot%2?Oak:Shutter);
+    Town.Box(V(326,0,226),V(48,144,18),Light);
+    for(int Z:{42,154}) Town.Box(V(324,0,Z),V(5,97,7),Dark);
+    if(Lot%4<2)
+    {
+        Town.Box(V(347,0,304),V(92,526,19),Oak);
+        Town.Box(V(391,0,384),V(15,527,15),Shutter);
+        for(int K=-5;K<=5;++K)
+        {
+            Town.Box(V(391,50*K,348),V(9,11,73),Bronze);
+            if(K%2==0) Town.Rafter(V(311,50*K,221),V(379,50*K,300),14,Oak);
+        }
+        if(Lot%3) Town.Box(V(400,93,355),V(6,116,62),Lot%2?Jade:Linen);
     }
     Flush();
 }
@@ -450,7 +536,10 @@ void FMarketBuilder::LakeWard()
     {
         const double X=I*250, Y=6900+J*250;
         const float Depth=FMath::SmoothStep(0.,7800.,Y-6900.-.22*FMath::Abs(X));
-        const C Water=FMath::Lerp(Dye(0x237c7b),Dye(0x143f61),Depth);
+        // Overlapping gravel beds read through the shallows. Leave the
+        // offshore blue and the fish splash plane at the original level.
+        const float Ripple=FMath::PerlinNoise2D(FVector2D(X/1170.,Y/769.));
+        const C Water=FMath::Lerp(Dye(0x237c7b),Dye(0x143f61),Depth)*(1.f+.19f*Ripple*(1.f-Depth));
         const V P(X,Y,-168);
         Waterways.Quad(P,P+V(250,0,0),P+V(250,250,0),P+V(0,250,0),Water);
     }
@@ -463,6 +552,13 @@ void FMarketBuilder::LakeWard()
         {
             if((B.Left==-5950 && X<0) || (B.Jetty && FMath::Abs(X-B.Jetty)<666)) continue;
             if(Rush.FRand()<.28f && B.Jetty!=830) continue;
+            for(int K=0;K<6;++K)
+            {
+                const V Boulder(X-112+45*K,B.Shore+49+27*(K%3),WaterZ-9);
+                const V R(44+7*(K%4),61,42+(K%3)*13);
+                Town.Gem(Boulder,R,Stone*(.51f+.055f*K),7);
+                if(K%2==0) Town.Gem(Boulder+V(4,-5,R.Z*.69),R*.44,Moss,6);
+            }
             for(int K=0;K<21;++K)
             {
                 V Root(X+Rush.FRandRange(-154,154),B.Shore+Rush.FRandRange(31,142),WaterZ-14);

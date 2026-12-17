@@ -46,8 +46,12 @@ struct FMarketBuilder
     // Local -X faces the street. Distances in centimetres.
     void Solid(V P, V Size, bool bCamera=true, bool bWalkable=false, FName Site=NAME_None);
     void Build();
+    void Vale();
+    void BellPost(V P);
     void Interiors();
-    UProceduralMeshComponent* Flush(UMaterialInterface* Surface=nullptr, const TArray<FVector2D>* UV=nullptr);
+    // Supply final draw settings before registration to avoid rebuilding the proxy.
+    UProceduralMeshComponent* Flush(UMaterialInterface* Surface=nullptr, const TArray<FVector2D>* UV=nullptr,
+        bool bCastShadow=true, float CullDistance=0);
     void Starwater();
     void Court();
     void Paving();

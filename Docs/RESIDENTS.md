@@ -2,13 +2,15 @@
 
 Sunwell is a lakeside guild town inspired by late-medieval Alpine Europe, with a little magic in the paving on the eastern quay.
 
+See the [twelve-person schedule, delivery and workshop](RESIDENT_ROUTINES.md) for the current build.
+
 ## Take a walk
 
 Start by the fountain and speak to Mira. Look left from the starting view for the green pottery stall and red fruit stall. Choose **Walk to portal** to meet Aldren on the eastern quay. Find Tobin on the central pier across the river mouth. Click a resident or their name. **Hear again** repeats the same reading. **Farewell** or **Escape** returns to the street. Use **N** to advance the light between visits.
 
 | Resident | Where to find them | Listen for | Local outfit |
 | --- | --- | --- | --- |
-| Mira, town guide | Fountain, beside the tiles | She knows who made the fountain and which hearth stays lit till dawn. | Existing guide model |
+| Mira, town guide | Fountain, beside the tiles | She knows who made the fountain and which hearth stays lit till dawn. | Original burgundy coat and feathered hat |
 | Rowan, orchard grower | Red and cream fruit awning | “Try a pear. That funny little one on the end is the sweetest of the lot.” His leftovers go to the inn. | 02, straw hat and rolled sleeves |
 | Oswin, guild potter | Green awning, behind the fountain approach | “Tap the rim with your nail. Hear it ring?” At night he's waiting for the kiln to cool. | 25, leather apron and coif |
 | Aldren, keeper of Starwater | Starwater Court, beside the compass on the eastern quay | “I heard the stones hum last night. Just for a moment, I thought someone had answered.” | 22, burgundy coat and blue belt |
@@ -16,7 +18,7 @@ Start by the fountain and speak to Mira. Look left from the starting view for th
 | Master Anselm, university magician | Reading desk on the east side of the outdoor court | “Pick a place you know. Now watch where the light goes.” At night he remembers his first lesson. | 28, red cap and blue cape |
 | Silvan, apothecary | Blue bottles under the brown awning beside Oswin | “First lesson with Anselm? Take a little blue with you.” Look for the silver threads by lamplight. | 09, black beret and burgundy hood |
 
-Watch from a few steps away. Mira waves near the fountain. In the detailed local build, Rowan turns a pear in his hand, Oswin examines a glazed jug, Aldren traces a brass star and Tobin gathers a coil of line. Anselm reads by the light of a small star. Silvan lifts a blue flask to inspect it. Each pauses to greet visitors and returns to work afterwards. The original figures use simpler gestures. Each has two British English readings with subtitles. There is no lip sync yet.
+Watch from a few steps away. Mira waves near the fountain. In the detailed local build, Rowan turns a pear in his hand, Oswin examines a glazed jug, Aldren traces a brass star and Tobin gathers a coil of line. Anselm reads by the light of a small star. Silvan lifts a blue flask to inspect it. Each pauses to greet visitors and returns to work afterwards. Each has British English day and night readings plus contextual dialogue. The original rigs have timed jaw and lip movements.
 
 ### First playable test
 
@@ -28,7 +30,7 @@ Watch from a few steps away. Mira waves near the fountain. In the detailed local
 
 ## Market trades
 
-Nine residents now speak in Sunwell. Press **V** to visit a trader from the bag. Silvan sells three potions for one coin each. The red cross marks life, the blue gem marks mana and the green leaf marks stamina.
+Twelve residents now speak in Sunwell. Press **V** to visit a trader from the bag. Silvan sells three potions for one coin each. The red cross marks life, the blue gem marks mana and the green leaf marks stamina.
 
 ### Preparing for a journey
 
@@ -54,11 +56,7 @@ For the next test, buy a plain clasp from Reto and take it to Lukas with a sampl
 | Matthias, bell ringer · cathedral porch, beside the tower | He checks a frayed bell rope and looks towards the lake when the bell rings. Keep the central doors clear. | “Tobin reckons he can tell which of us is ringing, even in a fog.” | “I give the rope one last tug for the boats still out on the lake.” |
 | Elsbet, innkeeper · [Sun & Bell](Views/SunBell.jpg), at a board outside the doorway | She crimps a pie crust, then wipes flour from her hands to greet the player. Leave the tavern entrance usable. | “If Rowan asks, the pears went in the pie. Well, most of them.” | “Ulrich’s flour, Rowan’s pears. All I need now is a little patience.” |
 
-**Street playtest.** Walk from the fountain to the mill, then return by the cathedral. Check that Ulrich and Matthias can be approached from either side of the street, pause work while talking, and resume afterwards. Test the day and night readings, subtitles and replay with both the local and fallback outfits. Keep the existing seven residents available.
-
-**First shared routine.** Once Elsbet is in place, follow Rowan at sunset as he takes a basket of pears to her board. Leave a pie cooling there the next morning. Let the player interrupt the walk for a conversation, then have Rowan finish the delivery once. Use the outdoor board because the inn interior has its own disconnected walkable floor.
-
-The installed pack has 28 male full-body presets, six of which are already in use. Choose distinct unused looks for Reto, Lukas, Ulrich and Matthias. Give each an original fallback for builds without the pack. Sketch a fallback for Elsbet before choosing her final model. No additional purchase is needed for the first playtest.
+**Street playtest.** Walk to Sun Mill and cross to the sacks. Visit Matthias beside the cathedral tower. At sunset follow Rowan from the red stall to Elsbet’s outdoor board. Talk to either resident on the way. Return in the morning to check the board for a pie. Use the inn entrance as usual.
 
 ## Later neighbours and schedules
 

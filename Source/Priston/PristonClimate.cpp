@@ -1,4 +1,6 @@
 #include "PristonClimate.h"
+#include "ResidentDay.h"
+#include "Windbell.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -21,6 +23,7 @@ FLinearColor SeasonColor(EPristonSeason Season)
 
 void UPristonCalendar::Start(float InitialHour, int32 Seed, EPristonSeason InitialSeason, bool bStorm)
 {
+    Midnights=0;
     Day = 2*int32(InitialSeason);
     Hour = FMath::Fmod(FMath::Clamp(InitialHour,0.f,24.f),24.f);
     Forecast.Initialize(Seed);
@@ -125,6 +128,7 @@ void UPristonCalendar::Advance(float Dt, float CycleMinutes, bool bAutomatic)
     while (Hour>=24.)
     {
         Hour-=24.;
+        ++Midnights;
         Day=(Day+1)%8;
         if (Day%2==0) BeginSeason(false);
     }
@@ -229,6 +233,7 @@ void UPristonClimate::BeforeActors(UWorld* World, ELevelTick TickType, float Dt)
         TickType==LEVELTICK_PauseTick || TickType==LEVELTICK_ViewportsOnly || Dt<=0) return;
     StartOnce(15.f,60.f,true);
     Calendar->Advance(Dt,DayMinutes,bShowers);
+    GetGameInstance()->GetSubsystem<UResidentDay>()->Observe(*Calendar,Windbell::InVale(World),Dt);
     SinceSave+=Dt;
     if (SinceSave>=60) Save();
 }

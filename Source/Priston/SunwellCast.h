@@ -10,9 +10,13 @@ class USoundWave;
 namespace SunwellCast
 {
 enum class EService : uint8 { None, Lesson, Potions, Outfitter, Smith };
+enum class ERole : uint8 { Mira, Rowan, Oswin, Aldren, Tobin, Anselm, Silvan, Reto, Lukas, Ulrich, Matthias, Elsbet };
 struct FResident
 {
     const TCHAR* Id;
+    ERole Role;
+    uint32 Dye;
+    float Tempo;
     int32 Preset;
     FVector Feet;
     double Yaw;
@@ -21,5 +25,11 @@ struct FResident
 };
 TConstArrayView<FResident> All();
 void Populate(UWorld* World, UMaterialInterface* Paint);
-USoundWave* Voice(const FResident& Who,bool Night);
+const FResident& At(int32 Index);
+FText Context(ERole Role,bool bDelivered=false);
+USoundWave* Voice(const FResident& Who,const FString& Key);
+inline USoundWave* Voice(const FResident& Who,bool Night)
+{
+    return Voice(Who,FString(Night?TEXT("Night"):TEXT("Day")));
+}
 }

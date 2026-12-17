@@ -24,12 +24,13 @@ Priston is an original free-to-play fantasy RPG for Apple Silicon with Windows s
 | 0.1.17 | Cross the river by lantern light and see deeper blue-green water beyond the quays |
 | 0.1.18 | Cross Sun Mill bridge with clear stone parapets |
 | 0.1.19 | [Learn Waylight with Master Anselm and buy mana draughts from Silvan](RESIDENTS.md#first-playable-test) |
+| Local hunting prototype | Walk to [Windbell Vale](WINDBELL_VALE.md), hunt ten local monster types and gather herbs. XP, gold and drops last for one play session |
 | 0.1.20 | [Outfit a traveller and upgrade a clasp](RESIDENTS.md#preparing-for-a-journey) with Reto and Lukas. Use three potion slots |
 | 0.1.21 | Follow a route on the compass map, monitor health, mana and RES, and use the traveller’s action bar |
 | Later in town · proposed | [Meet the miller, bell ringer and innkeeper](RESIDENTS.md#life-around-the-mill-and-inn) and follow Rowan’s evening delivery |
 | 0.2.0 | Connect two local clients to a host, replicate movement and validate interaction range on the server |
 | 0.3.0 | Replace the prototype figures with original characters and animation |
-| 0.4.0 | Leave the town gate for a wilderness encounter |
+| 0.4.0 | Test the journey to [Windbell Vale](WINDBELL_VALE.md) and the first hunt together with server validation |
 | 0.5.0 | Earn experience and allocate character attributes |
 | 0.6.0 | Extend equipment to multiplayer and validate item drops and ownership on the server |
 | 0.7.0 | Complete errands and trade with merchants |

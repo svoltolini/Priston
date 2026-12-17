@@ -1,0 +1,5 @@
+/Game/Fantacy_NPC/Mesh/Male/Presets/SKM_Preset_Male_24
+/Game/Fantacy_NPC/Demo/Animations/Male/A_MM_Walk_Fwd
+/Game/Fantacy_NPC/Demo/Animations/Male/A_MM_Run_Fwd
+/Game/Fantacy_NPC/Materials/Head_Modul/Hood_Opened/MI_Hood_Opened_Blue
+/Game/Fantacy_NPC/Materials/Cloth/Belt/MI_Belt_Blue

@@ -1,5 +1,9 @@
 #include "MarketSquare.h"
+#include "PristonPerf.h"
+#include "ContactEffects.h"
 #include "MarketBuilder.h"
+#include "Windbell.h"
+#include "Engine/GameInstance.h"
 #include "MarketRoutes.h"
 #include "SunwellCast.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -71,6 +75,27 @@ void FMarketBuilder::Fountain()
         const V Out=V::ForwardVector.RotateAngleAxis(A,V::UpVector);
         CopingStone(Town,A,I%2?Stone:Light);
         if (I%2==0) Town.Gem(Out*215+V(0,0,52),V(12),Gold,16);
+    }
+    // Enamel-set skirt and alternating shell brackets. Respect the eight
+    // jet origins and leave the wet upper coping free of relief.
+    Town.Ring(V(0,0,27),219,222,6,96,Bronze);
+    Town.Ring(V(0,0,34),217,217,27,96,Jade);
+    Town.Ring(V(0,0,62),221,220,5,96,Brass);
+    for(int I=0;I<32;++I)
+    {
+        const double Angle=I*11.25;
+        const V D=V::ForwardVector.RotateAngleAxis(Angle,V::UpVector);
+        const V T=V::UpVector^D;
+        Town.Box(D*218+V(0,0,49),V(6,15,15),I%2?Sand:Gold,FRotator(0,Angle,45));
+        if(I%4) continue;
+        Town.Beam(D*44+V(0,0,106),D*35+V(0,0,166),9,Jade);
+        for(int S:{-1,1})
+        {
+            Town.Beam(D*74+T*S*29+V(0,0,201),D*96+V(0,0,192),6,Gold);
+            Town.Gem(D*92+T*10*S+V(0,0,204),V(7,7,9),Jade,8);
+        }
+        Town.Beam(D*16+V(0,0,260),D*29+V(0,0,296),5,Brass);
+        Town.Gem(D*29+V(0,0,296),V(4,4,10),Gold,8);
     }
     Town.Ring(V(0,0,76),70,48,23,64,Stone);
     Town.Ring(V(0,0,99),43,33,70,64,Light);
@@ -192,13 +217,15 @@ void FMarketBuilder::FireBasket(V P)
 }
 
 // Separate street sections so distant houses can be culled as the camera turns.
-UProceduralMeshComponent* FMarketBuilder::Flush(UMaterialInterface* Surface, const TArray<FVector2D>* UV)
+UProceduralMeshComponent* FMarketBuilder::Flush(UMaterialInterface* Surface, const TArray<FVector2D>* UV,
+    bool bCastShadow, float CullDistance)
 {
     if (Town.Points.IsEmpty()) return nullptr;
     auto* Mesh = NewObject<UProceduralMeshComponent>(&Owner,NAME_None,RF_Transient|RF_DuplicateTransient);
     Mesh->SetupAttachment(Owner.GetRootComponent());
     Mesh->SetMobility(EComponentMobility::Static);
-    Town.Upload(Mesh,Surface ? Surface : Owner.ClimateMaterial(Owner.Paint),true,!UV,UV);
+    Town.Upload(Mesh,Surface ? Surface : Owner.ClimateMaterial(Owner.Paint),bCastShadow,!UV,UV);
+    if(CullDistance>0) Mesh->SetCullDistance(CullDistance);
     Mesh->RegisterComponent();
     Town = FFacets();
     return Mesh;
@@ -215,8 +242,16 @@ AMarketSquare::AMarketSquare()
 
 void AMarketSquare::Assemble(bool bPlay)
 {
+    PRISTON_PERF_SCOPE(Assemble);
     FMarketBuilder Layout(*this,bPlay);
-    Layout.Build();
+    bVale=Windbell::InVale(GetWorld());
+    if(bVale) Layout.Vale();
+    else
+    {
+        Layout.Build();
+        Layout.BellPost(Windbell::Cart+V(0,388,0));
+        Layout.Cart(Windbell::Cart+V(0,615,0),90);
+    }
     auto Upload=[this](FFacets& Parts, bool Moving)
     {
         auto* Mesh=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient|RF_DuplicateTransient);
@@ -227,7 +262,7 @@ void AMarketSquare::Assemble(bool bPlay)
         return Mesh;
     };
     Layout.Flush();
-    if(bPlay) Layout.Interiors();
+    if(bPlay && !bVale) Layout.Interiors();
     Chimneys=MoveTemp(Layout.Flues);
     BuildWeather(Layout.Waterways,Layout.Drifts,bPlay);
     if (bPlay) Lights = MoveTemp(Layout.Fixtures);
@@ -254,7 +289,14 @@ void AMarketSquare::BeginPlay()
     CaptureDaylight();
     Assemble(true);
     StartLighting();
-    SunwellCast::Populate(GetWorld(),Paint);
+    Contacts=MakeShared<FContactEffects>();
+    auto* Hunt=GetGameInstance()->GetSubsystem<UWindbellHunt>();
+    bMusicEnabled=!Hunt->Muted;
+    if(bVale) Windbell::Populate(*this,Paint);
+    else SunwellCast::Populate(GetWorld(),Paint);
+#if !UE_BUILD_SHIPPING
+    StartMixProof();
+#endif
     StartAmbience();
 }
 
@@ -267,6 +309,8 @@ void AMarketSquare::Tick(float Dt)
     if (HasActorBegunPlay())
     {
         AdvanceLighting(Dt);
+        Contacts->Tick(*this,Dt);
+        if(bVale) { MixAmbience(); return; }
         UpdateDoors(Dt);
         UpdatePortal(Dt);
         if(MillWheel && !ActiveRoom)

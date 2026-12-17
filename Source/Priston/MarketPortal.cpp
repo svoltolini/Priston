@@ -1,5 +1,6 @@
 #include "MarketPortal.h"
 #include "MarketBuilder.h"
+#include "PristonEffects.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace MarketArt;
@@ -36,6 +37,19 @@ void FMarketBuilder::Court()
                         Town.Beam(P+V(-46,0,116),P+V(-46,W*20,169),4,Gold);
                     }
                     Town.Gem(P+V(-47,0,169),V(6,9,19),Gold);
+                }
+                if(I<2)
+                {
+                    const V Key=P+V(-26,197,489);
+                    Town.Box(Key,V(21,55,55),Enamel,FRotator(0,0,45));
+                    Town.Gem(Key-V(13,0,0),V(8,12,26),Gold);
+                    if(Edge<0)
+                    {
+                        Town.Beam(Key-V(0,0,4),Key-V(0,0,74),3,Brass);
+                        Glass(EMarketGlow::Evening).Gem(Key-V(0,0,88),V(17,17,27),Jade);
+                        for(int K:{-1,1})
+                            Town.Beam(Key+V(0,K*18,-87),Key+V(0,0,-122),3,Gold);
+                    }
                 }
                 if(I<2) Arch(P+V(17,197,328),157,35,I%2?Light:Sand,17);
             }
@@ -101,6 +115,19 @@ void FMarketBuilder::Starwater()
         Town.Quad(L,R,H,G,Colour);
         Town.Quad(R,H,H-V(0,0,Edge),R-V(0,0,Edge),Colour*.64f);
     };
+    // Broken enamel compass extending into the court. Keep the triggered
+    // glyph sectors independent and the player's hit surface perfectly flat.
+    for(int N=0;N<64;++N)
+    {
+        const double A=N*5.625;
+        Band(A+.18,A+5.44,317,333,.82,.7,N%4?Patina:Brass);
+        if(N%8==0)
+        {
+            const V Z(0,0,.87);
+            Town.Face(Dir(A-3)*334+Z,Dir(A)*(N%16?383:426)+Z,Dir(A+3)*334+Z,Brass);
+            Town.Box(Dir(A)*300+Z,V(22,22,.2),Jade,FRotator(0,A+45,0));
+        }
+    }
     Town.Ring(V(0,0,-1),262,262,2.2,48,Slate);
     for(int I=0;I<48;++I)
     {
@@ -159,7 +186,7 @@ void FMarketBuilder::Starwater()
         Glow->SetVectorParameterValue(TEXT("Radiance"),C(3400,6900,7500));
         if(bPlay) Owner.AddInlay(Glow);
         Town=MoveTemp(Sector);
-        Flush(Glow)->SetCastShadow(false);
+        Flush(Glow,nullptr,false);
     }
     if(!Owner.PortalPaint) return;
     Frame(MarketPortal::Base,MarketPortal::Yaw);
@@ -173,7 +200,7 @@ void FMarketBuilder::Starwater()
         UV.Emplace(A.Y,A.X);
         UV.Emplace(B.Y,B.X);
     }
-    Flush(Owner.ClimateMaterial(Owner.PortalPaint),&UV)->SetCastShadow(false);
+    Flush(Owner.ClimateMaterial(Owner.PortalPaint),&UV,false);
 }
 
 // A quick crossing still starts the sweep. Leaving drains it backwards.
@@ -186,14 +213,15 @@ void AMarketSquare::UpdatePortal(float Dt)
     const bool OnStone=MarketPortal::OnSeal(GetActorTransform().InverseTransformPosition(Player->GetNavAgentLocation()));
     if(!OnStone && SealTime==0) return;
     SealTime=FMath::Clamp(SealTime+Dt*(OnStone?1.f:-1.35f),0.f,1.3f);
+    const bool Quiet=PristonEffects::Reduced(GetWorld());
     const C Dormant(3400,6900,7500);
     for(int I=0;I<Inlays.Num();++I)
     {
         const float T=SealTime-.13f*I;
         const float Rise=FMath::SmoothStep(0.f,.21f,T);
         const float Crest=1.f-FMath::SmoothStep(.14f,.37f,T);
-        const float Pulse=.86f+.14f*FMath::Cos(WeatherTime*3.6f-I*.7854f);
-        const C Colour=FMath::Lerp(C(82000,1180000,2930000)*Pulse,C(1870000,1330000,445000),Crest);
+        const float Pulse=Quiet?.66f:.86f+.14f*FMath::Cos(WeatherTime*3.6f-I*.7854f);
+        const C Colour=FMath::Lerp(C(52000,492000,958000)*Pulse,C(817000,528000,163000)*(Quiet?.58f:1.f),Crest);
         Inlays[I]->SetVectorParameterValue(TEXT("Radiance"),FMath::Lerp(Dormant,Colour,Rise));
     }
 }

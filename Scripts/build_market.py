@@ -74,9 +74,9 @@ def material():
     return mat
 
 
-def craft_texture(name):
+def craft_texture(name, refresh=False):
     path = "/Game/Art/" + name
-    if not ASSETS.does_asset_exist(path):
+    if refresh or not ASSETS.does_asset_exist(path):
         folder = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Blender"
         task = ue.AssetImportTask()
         task.set_editor_property("automated", True)
@@ -84,6 +84,7 @@ def craft_texture(name):
         task.set_editor_property("destination_path", "/Game/Art")
         task.set_editor_property("destination_name", name)
         task.set_editor_property("factory", ue.TextureFactory())
+        task.set_editor_property("replace_existing", refresh)
         TOOLS.import_asset_tasks([task])
         texture = ASSETS.load_asset(path)
         assert isinstance(texture, ue.Texture2D), name
@@ -93,8 +94,15 @@ def craft_texture(name):
     return ASSETS.load_asset(path)
 
 
+def city_texture(name):
+    # Keep shared shaders and the Vale on their original sources.
+    replacement = {"T_CraftDetail":"T_BellJoinery","T_Current":"T_BellWater",
+                   "T_Limewash":"T_BellRender","T_Sett":"T_BellPaving"}.get(name)
+    return craft_texture(replacement if replacement and ASSETS.does_asset_exist("/Game/Art/"+replacement) else name)
+
+
 def craft_material(leaves=False):
-    tex = craft_texture("T_LeafSpray" if leaves else "T_CraftDetail")
+    tex = city_texture("T_LeafSpray" if leaves else "T_CraftDetail")
     mat = create("/Game/Art", "M_Leaves" if leaves else "M_Craft", ue.Material, ue.MaterialFactoryNew())
     edit = ue.MaterialEditingLibrary
     if edit.get_num_material_expressions(mat):
@@ -183,11 +191,13 @@ def import_model(name, folder, source="Blender"):
     return meshes[0]
 
 
-def refresh_crafts():
+def refresh_crafts(inn_only=False):
     # Preserve asset paths, references and materials. The working packages
     # are transient inputs, never saved or attached to BP_Sunwell.
     editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
     for key in ("SunBell", "Guildhall", "Weaver", "Malthouse", "CountingHouse", "Dyers", "KilnRoof", "FishingSkiff"):
+        if inn_only and key != "SunBell":
+            continue
         name = "SM_" + key
         mesh = ASSETS.load_asset("/Game/Art/" + name)
         assert mesh and editor.get_lod_count(mesh) == 3, name
@@ -200,7 +210,9 @@ def refresh_crafts():
         assert editor.set_lod_screen_sizes(mesh, [1., .40, .16])
         assert editor.get_lod_count(mesh) == 3
         assert ASSETS.save_loaded_asset(mesh, False)
-        ue.log("Smoothed " + name)
+        sizes = [editor.get_number_verts(mesh, i) for i in range(3)]
+        assert sizes[0] > sizes[1] > sizes[2] > 0, (name, sizes)
+        ue.log(f"Smoothed {name} {sizes}")
 
 
 def landmark_mesh(name, width_cm, height_cm, lods=False):
@@ -315,7 +327,20 @@ def build():
     ue.log("PRISTON_MARKET_SAVED")
 
 
-if "-MarketAlpine" in ue.SystemLibrary.get_command_line():
+if "-SunwellSurfaces" in ue.SystemLibrary.get_command_line():
+    for mask in ("Joinery","Render","Water","Paving"):
+        tex = craft_texture("T_Bell"+mask, True)
+        assert not tex.get_editor_property("srgb")
+        assert tex.get_editor_property("compression_settings") == ue.TextureCompressionSettings.TC_MASKS
+        ue.log("Sunwell linear mask "+tex.get_name())
+    for name in ("Craft","River","Cobbles"):
+        ue.MaterialEditingLibrary.delete_all_material_expressions(ASSETS.load_asset("/Game/Art/M_"+name))
+    weather_materials(create, city_texture, craft_material(), ASSETS.load_asset("/Game/Art/M_Leaves"))
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-SunwellCraft" in ue.SystemLibrary.get_command_line():
+    refresh_crafts("-InnOnly" in ue.SystemLibrary.get_command_line())
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-MarketAlpine" in ue.SystemLibrary.get_command_line():
     # Leave the map, Blueprints and cast intact.
     if "-MarketSmooth" in ue.SystemLibrary.get_command_line():
         refresh_crafts()
@@ -335,7 +360,7 @@ elif any(flag in ue.SystemLibrary.get_command_line() for flag in ("-MarketCobble
     water = "-MarketWaterOnly" in ue.SystemLibrary.get_command_line()
     surface = ASSETS.load_asset("/Game/Art/M_River" if water else "/Game/Art/M_Cobbles")
     assert surface
-    graph = Surface(surface, craft_texture("T_Current" if water else "T_Sett"))
+    graph = Surface(surface, city_texture("T_Current" if water else "T_Sett"))
     ue.MaterialEditingLibrary.delete_all_material_expressions(surface)
     paint = river if water else cobbles
     paint(graph)

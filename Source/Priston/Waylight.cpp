@@ -1,5 +1,7 @@
 #include "Waylight.h"
+#include "ContactEffects.h"
 #include "MarketPlay.h"
+#include "PristonAudio.h"
 #include "MarketRoutes.h"
 #include "SunwellCast.h"
 #include "TownFigure.h"
@@ -10,7 +12,7 @@ void AMarketController::CheckStreetView()
 {
     auto* Player=Cast<ATraveler>(GetPawn());
     if(!Player || !Guide()) return;
-    const auto& Person=SunwellCast::All()[Guide()->ResidentIndex];
+    const auto& Person=SunwellCast::At(Guide()->ResidentIndex);
     if(Person.Service==SunwellCast::EService::None) return;
     // Keep an unobstructed orbit intact. When arriving from behind the
     // counter, check for space on the street before blending out of portrait.
@@ -43,8 +45,9 @@ void AMarketController::UpdateWaylight(float Dt)
     if(NoticeLeft>0 && (NoticeLeft-=Dt)<=0) NoticeText.Reset();
     if(Sparks.IsEmpty()) return;
     TrailLeft-=Dt;
-    if(TrailLeft<=0 || !GetPawn() || FVector::DistSquared2D(GetPawn()->GetActorLocation(),Sparks.Last())<FMath::Square(130.))
-        Sparks.Reset();
+    const bool Arrived=GetPawn() && FVector::DistSquared2D(GetPawn()->GetActorLocation(),Sparks.Last())<FMath::Square(130.);
+    if(Arrived) GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(EPristonCue::Arrival);
+    if(TrailLeft<=0 || !GetPawn() || Arrived) Sparks.Reset();
 }
 
 void AMarketController::UseWaylight(EWaylightAction Action)
@@ -56,19 +59,24 @@ void AMarketController::UseWaylight(EWaylightAction Action)
     if(InDialogue())
     {
         if(!Guide()->CanTalkTo(GetPawn())) return;
-        const auto Trade=SunwellCast::All()[Guide()->ResidentIndex].Service;
-        const double Time=GetWorld()->GetRealTimeSeconds();
+        const auto Trade=SunwellCast::At(Guide()->ResidentIndex).Service;
+        // Keep deterministic tours on their simulation clock. Player clicks use
+        // wall time so pausing or a long frame cannot swallow the next action.
+        const double Time=bTour?GetWorld()->GetRealTimeSeconds():FPlatformTime::Seconds();
         if(Time<NextServiceClick) return;
         if(Trade==Service::Lesson && Action==E::Teach && (!Lesson.Learned() || Lesson.CanRest()))
         {
             const bool First=!Lesson.Learned();
             Lesson.Teach();
+            GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(First?EPristonCue::Learn:EPristonCue::Restore);
+            FContactEffects::Play(GetWorld(),First?EPristonVisualCue::Learn:EPristonVisualCue::Mana);
             ShowLessonNotice(First ? TEXT("Waylight learnt. Choose Practise to try it.") : TEXT("Mana restored. Try another route."));
         }
         else if(Trade==Service::Lesson && Action==E::Practise && Lesson.Learned())
         {
             Cancel();
             bPickingLight=true;
+            GetGameInstance()->GetSubsystem<UPristonAudio>()->UI(TEXT("Open"));
         }
         else return;
         // The primary button can change under the pointer after a lesson.
@@ -82,9 +90,8 @@ void AMarketController::UseWaylight(EWaylightAction Action)
         const Service Wanted=Action==E::FindTeacher ? Service::Lesson : Service::Potions;
         for(TActorIterator<ATownGuide> It(GetWorld());It;++It)
         {
-            if(SunwellCast::All()[It->ResidentIndex].Service!=Wanted) continue;
-            LocalGuide=*It;
-            GoTo(It->GetActorLocation(),true);
+            if(SunwellCast::At(It->ResidentIndex).Service!=Wanted) continue;
+            Meet(*It);
             if(!InDialogue() && !bApproaching) ShowLessonNotice(TEXT("No clear route. Try from the street."));
             return;
         }
@@ -95,19 +102,24 @@ void AMarketController::UseWaylight(EWaylightAction Action)
     {
         bPickingLight=false;
         if(Lesson.Drink()) ShowLessonNotice(TEXT("Mana restored. Waylight is ready."));
-        else if(Lesson.Charged()) ShowLessonNotice(TEXT("Mana is full. You kept your draught."));
-        else ShowLessonNotice(TEXT("Your bag is empty."));
+        else
+        {
+            GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(EPristonCue::Blocked,Lesson.Charged()?1:0);
+            ShowLessonNotice(Lesson.Charged()?TEXT("Mana is full. You kept your draught."):TEXT("Your bag is empty."));
+        }
         return;
     }
     if(Action==E::Choose)
     {
         bPickingLight=!bPickingLight;
+        GetGameInstance()->GetSubsystem<UPristonAudio>()->UI(bPickingLight?TEXT("Open"):TEXT("Back"));
         return;
     }
     if(!bPickingLight || (Action!=E::Gate && Action!=E::Fountain)) return;
     bPickingLight=false;
     if(!Lesson.Charged())
     {
+        GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(EPristonCue::Blocked);
         ShowLessonNotice(Lesson.Bottles() ? TEXT("Out of mana. Drink a draught.") :
             Lesson.Coins() ? TEXT("Out of mana. Visit Silvan at the market.") : TEXT("Rest with Anselm to recover mana."));
         return;
@@ -115,6 +127,7 @@ void AMarketController::UseWaylight(EWaylightAction Action)
     const FVector Goal=Action==E::Gate ? FVector(MarketRoutes::GateX+440.,0,0) : MarketRoutes::Market;
     if(FVector::DistSquared2D(GetPawn()->GetActorLocation(),Goal)<FMath::Square(160.))
     {
+        GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(EPristonCue::Blocked);
         ShowLessonNotice(TEXT("You are already here. Mana kept."));
         return;
     }
@@ -122,10 +135,13 @@ void AMarketController::UseWaylight(EWaylightAction Action)
     TArray<FVector> Points;
     if(!PlanRoute(Goal,Points))
     {
+        GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(EPristonCue::Blocked);
         ShowLessonNotice(TEXT("No clear path. Mana kept."));
         return;
     }
     if(!Lesson.SpendMana()) return;
+    GetGameInstance()->GetSubsystem<UPristonAudio>()->Effect(EPristonCue::Waylight);
+    if(auto* Player=Cast<ATraveler>(GetPawn())) Player->CastSpell();
     Sparks.Reset();
     for(int32 I=1;I<Points.Num();++I)
     {

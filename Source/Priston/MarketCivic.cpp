@@ -338,6 +338,91 @@ void FMarketBuilder::Office(const FOffice& Site)
             Solid(P+V(0,0,H*.5),V(234,234,H),true,false,Site.Id);
         }
     }
+    // Each office has a different roof edge, visible also from the lake.
+    // Keep the centre of the bank ridge free for the original standard.
+    for(int Side:{-1,1})
+    {
+        const V Plinth(-D-58,Side*(W-46),H);
+        if(BankHouse)
+        {
+            for(int J:{-1,1})
+            {
+                const V Cap(J*(D-43),Side*(W-53),H+19);
+                Town.Box(Cap,V(149,149,64),Light);
+                Town.Ring(Cap+V(0,0,32),69,47,84,12,Stone);
+                Town.Ring(Cap+V(0,0,116),59,53,17,12,Gold);
+                Town.Ring(Cap+V(0,0,133),45,4,122,8,Jade);
+                Town.Gem(Cap+V(0,0,256),V(12),Gold,8);
+            }
+            for(int J=-9;J<=9;++J)
+            {
+                const V Base(Side*(D+9),J*(W-136)/9.,H);
+                Town.Box(Base+V(0,0,56),V(33,31,106),Light);
+                Town.Box(Base+V(0,0,58),V(39,39,17),Stone);
+            }
+            Town.Box(V(Side*(D+9),0,H+108),V(47,W*2-177,27),Light);
+        }
+        else if(Hall)
+        {
+            for(int J=-3;J<=3;++J)
+            {
+                const V Baluster(Side*(D+8),J*361,H+37);
+                Town.Ring(Baluster,65,51,86,10,Ashlar);
+                Town.Ring(Baluster+V(0,0,85),54,68,13,10,Light);
+                Town.Gem(Baluster+V(0,0,119),V(34,34,52),Gold,10);
+            }
+            Town.Box(V(Side*(D+8),0,H+21),V(76,W*2+60,55),Stone);
+        }
+        else if(Registry)
+        {
+            for(int J=0;J<5;++J)
+            {
+                const V Step(-D-11,Side*(43+J*86),H);
+                const int High=467-J*82;
+                Town.Box(Step+V(0,0,High*.5),V(93,86,High),Poppy);
+                Town.Box(Step+V(0,0,High),V(115,92,17),Light);
+                Town.Box(Step+V(-51,0,High-66),V(11,32,76),Enamel);
+            }
+            Town.Box(Plinth,V(61,84,153),Light);
+        }
+        else
+        {
+            const V Guard(0,Side*(W-D-55),H+Rise-59);
+            Town.Ring(Guard,99,89,162,8,Ashlar);
+            Town.Ring(Guard+V(0,0,158),106,106,23,8,Brass);
+            Spire(Guard+V(0,0,181),116,215,Slate);
+        }
+        // Carved imposts, broad ribs and diagonal bronze door strapping.
+        Town.Rafter(Door+V(-26,Side*17,-83),Door+V(-26,Side*88,-10),8,Brass);
+        Town.Rafter(Door+V(-26,Side*88,14),Door+V(-26,Side*17,92),8,Brass);
+        for(int I=-8;I<=8;++I)
+        {
+            const V Tooth(Side*(D+26),I*W*.114,H-91);
+            Town.Box(Tooth,V(48,32,51),Light);
+            Town.Box(Tooth+V(4*Side,0,-23),V(48,23,32),Ashlar);
+        }
+    }
+    if(Registry)
+    {
+        // The keeper's seal, a quill cutting across a round field of enamel.
+        const V Seal(-D-70,0,H+164);
+        for(int K=0;K<24;++K)
+        {
+            const V A=V::UpVector.RotateAngleAxis(-15.*K,V::ForwardVector);
+            const V B=V::UpVector.RotateAngleAxis(-15.*(K+1),V::ForwardVector);
+            Town.Face(Seal,Seal+A*105,Seal+B*105,Jade);
+            Town.Quad(Seal+A*104,Seal+A*122,Seal+B*122,Seal+B*104,Brass);
+            if(K%3==0) Town.Gem(Seal+A*113,V(8),Light,7);
+        }
+        const V Nib=Seal-V(12,55,78);
+        Town.Beam(Nib,Nib+V(0,107,151),9,Gold);
+        for(int I=0;I<7;++I)
+        {
+            const V Stem=Nib+V(0,34+9*I,48+13*I);
+            for(int S:{-1,1})
+                Town.Beam(Stem,Stem+V(0,14+S*(31-I*3),21-S*(21-I*2)),10,Light);
+        }
+    }
     if (Registry || BankHouse)
     {
         const V Pot(119,-W*.55,H+Rise-103);
@@ -359,6 +444,12 @@ void FMarketBuilder::CivicWard()
     for(const auto& Site:Offices) Office(Site);
 
     Frame(V(-3100,10350,.8));
+    for(int I:{-1,1}) for(int J:{-1,1})
+        for(int K=0;K<11;++K)
+        {
+            const V Mosaic(437*I,(527+61*K)*J,.1);
+            Town.Box(Mosaic,V(32,32,.8),K%2?Jade:Brass,FRotator(0,45,0));
+        }
     // Walkable inlaid compass with no obstruction on the square's main axis.
     for(int I=0;I<64;++I)
     {

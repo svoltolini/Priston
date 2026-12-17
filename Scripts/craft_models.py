@@ -494,9 +494,49 @@ def fishing_skiff():
     group("Pine skiff, oars, net floats and coiled line",WOOD)
 
 
+import sunwell_joinery as joinery
+
 buildings=("Guildhall","Weaver","Malthouse","KilnRoof","CountingHouse","Dyers","SunBell","FishingSkiff")
+# A scratch rebuild makes three models. An artist re-export uses the
+# editable close mesh and leaves both approved distance meshes alone.
+masters = None
+if "--from-masters" in sys.argv:
+    masters = Path(sys.argv[sys.argv.index("--from-masters")+1]).resolve(strict=True)
+    if out.resolve() == masters:
+        raise ValueError("Keep the FBX output separate from the masters")
+if (out / "SUNWELL_MASTERS").exists():
+    raise ValueError("Choose a scratch folder for generated meshes")
+
+
+def from_master(base):
+    with bpy.data.libraries.load(str(masters/(base+".blend")), link=False) as (src, dst):
+        dst.objects = src.objects
+    for obj in dst.objects:
+        if obj is None or obj.type != "MESH" or obj.get("surface") is None:
+            continue
+        if obj.get("surface") not in range(4) or not obj.data.color_attributes.get("Pigment"):
+            raise ValueError("Check Pigment and atlas quadrant on "+obj.name)
+        bpy.context.collection.objects.link(obj)
+        for layer in list(obj.data.uv_layers):
+            obj.data.uv_layers.remove(layer)
+        parts.append(obj)
+    if not parts:
+        raise ValueError("No marked parts in "+base)
+    bpy.context.view_layer.update()
+    export_model(base, unwrap, editable=False)
+
+
 for index, base in enumerate(buildings):
+    if "--only" in sys.argv and base not in sys.argv[sys.argv.index("--only")+1:]:
+        continue
     if "--refine" in sys.argv and index < 6:
+        continue
+    if masters:
+        level = 0
+        from_master(base)
+        for obj in parts:
+            bpy.data.objects.remove(obj, do_unlink=True)
+        parts.clear()
         continue
     for level in range(3):
         rng.seed(5271+index)
@@ -508,6 +548,9 @@ for index, base in enumerate(buildings):
             kiln()
         else:
             house(index if index<3 else index-1)
+        if base=="SunBell":
+            joinery.bellhouse(level,group,brace)
+        joinery.workshop(base,level,group,brace)
         name = base if not level else base+"_LOD"+str(level)
         export_model(name, unwrap, editable=level==0)
         print(name, sum(len(o.data.loop_triangles) for o in parts), "triangles", flush=True)

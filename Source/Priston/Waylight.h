@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GuildRules.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Waylight.generated.h"
 
@@ -26,16 +27,19 @@ class PRISTON_API UWaylightSession : public UGameInstanceSubsystem
 {
     GENERATED_BODY()
 public:
+    bool Entered=false;
+    int32 PlayerLook=0; // Shared inventory and progress survive a change of class.
     bool Learned() const { return bLearned; }
     bool Charged() const { return Mana>0; }
     int Coins() const { return Copper; }
+    void CollectGold(int Amount) { if(Amount>0 && Amount<=MAX_int32-Copper) Copper+=Amount; }
     int Bottles() const { return Quantity(ETradeItem::Mana); }
     int ManaNow() const { return Mana; }
     int ManaLimit() const;
     int Health() const;
     int MaxHealth() const;
     int Stamina() const { return FMath::CeilToInt(Reserve); }
-    int Limit() const { return Equipped(ETradeItem::Belt)?6:2; }
+    int Limit() const { return Equipped(ETradeItem::Belt)?GuildRules::Belt:GuildRules::Pouch; }
     bool CanRest() const { return bLearned && !Mana && !Copper && !Bottles(); }
     void Teach()
     {
@@ -57,15 +61,16 @@ public:
     const TCHAR* ApplyBlock(ETradeItem Item) const;
     const TCHAR* ForgeBlock() const;
     bool Purchase(ETradeItem Item);
+    bool CanSell(ETradeItem Item) const;
     bool Sell(ETradeItem Item);
     bool Apply(ETradeItem Item);
     bool Forge();
     float UpdatePace(float Dt,bool Sprint,bool Moving);
-    static constexpr int ForgeCost=2;
+    static constexpr int ForgeCost=GuildRules::Forge;
 private:
     bool bLearned=false, bWinded=false;
-    int Copper=12, Mana=0;
-    float Reserve=100;
+    int Copper=GuildRules::Standalone, Mana=0;
+    float Reserve=GuildRules::Reserve;
     int Stock[int(ETradeItem::Count)]{1,0,1,0,0,0,0,0,1};
     bool Worn[int(ETradeItem::Count)]{};
 };

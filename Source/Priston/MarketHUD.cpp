@@ -1,5 +1,9 @@
+#include "AtlasCanvas.h"
+#include "PristonPerf.h"
 #include "MarketPlay.h"
+#include "GuildClient.h"
 #include "MarketRoutes.h"
+#include "Windbell.h"
 #include "SunwellCast.h"
 #include "MarketPortal.h"
 #include "MarketSquare.h"
@@ -11,11 +15,52 @@
 #include "Engine/GameInstance.h"
 #include "Engine/Canvas.h"
 #include "CanvasItem.h"
+#include "BatchedElements.h"
+#include "CanvasTypes.h"
 #include "SceneView.h"
 #include "GlobalRenderResources.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/Texture2D.h"
+#include "AtlasStats.h"
+#include "UnrealClient.h"
+
+// Orthographic HUD strokes use the same square ends and opaque colour as
+// AHUD::DrawLine. Submit the outline as ordinary canvas triangles so the RHI
+// can reuse a rasterizer state across frames, even for separate line batches.
+void AMarketHUD::DrawStroke(float X, float Y, float EndX, float EndY, FLinearColor Ink, float Width)
+{
+    if (Width == 0 || !Canvas || !Canvas->Canvas)
+    {
+        DrawLine(X, Y, EndX, EndY, Ink, Width);
+        return;
+    }
+
+    FCanvas& Target = *Canvas->Canvas;
+    FBatchedElements* Batch = Target.GetBatchedElements(FCanvas::ET_Triangle, nullptr, GWhiteTexture, SE_BLEND_AlphaBlend);
+    const FHitProxyId Hit = Target.GetHitProxyId();
+    Ink.A = 1;
+    const auto Corner = [&](double U, double V)
+    {
+        return Batch->AddVertex(FVector4(U,V,0,1), FVector2D::ZeroVector, Ink, Hit);
+    };
+
+    // Sweep an axis-aligned square along the segment. Use the same diagonal
+    // through the two extreme corners for horizontal and vertical strokes.
+    const double Half = 0.5 * FMath::Abs(Width);
+    const double DX = EndX >= X ? Half : -Half;
+    const double DY = EndY > Y ? Half : -Half;
+    const int32 Start = Corner(X-DX,Y-DY);
+    const int32 Bottom = Corner(X+DX,Y-DY);
+    const int32 Right = Corner(EndX+DX,EndY-DY);
+    const int32 End = Corner(EndX+DX,EndY+DY);
+    const int32 Top = Corner(EndX-DX,EndY+DY);
+    const int32 Left = Corner(X-DX,Y+DY);
+    Batch->AddTriangle(Start,Bottom,Right,GWhiteTexture,SE_BLEND_AlphaBlend);
+    Batch->AddTriangle(Start,End,Right,GWhiteTexture,SE_BLEND_AlphaBlend);
+    Batch->AddTriangle(Start,Top,End,GWhiteTexture,SE_BLEND_AlphaBlend);
+    Batch->AddTriangle(Start,Left,Top,GWhiteTexture,SE_BLEND_AlphaBlend);
+}
 
 ATownGuide* AMarketHUD::PersonAt(FVector2D Cursor) const
 {
@@ -31,6 +76,11 @@ bool AMarketHUD::OverClose(float X, float Y) const
 
 void AMarketHUD::DrawHUD()
 {
+    PRISTON_PERF_SCOPE(DrawHUD);
+#if !UE_BUILD_SHIPPING
+    static const bool Profile=FParse::Param(FCommandLine::Get(),TEXT("AtlasStats"));
+    const double Start=Profile?FPlatformTime::Seconds():0;
+#endif
     Super::DrawHUD();
     auto* Controller = Cast<AMarketController>(PlayerOwner);
     if (!Controller || !Canvas) return;
@@ -42,244 +92,112 @@ void AMarketHUD::DrawHUD()
     const bool bPointer=Controller->Pointer(Screen);
     const FVector2D Cursor=bPointer ? LocalPixel(Screen):FVector2D(-1,-1);
     const float W=Canvas->SizeX, H=Canvas->SizeY;
-    const float Scale = FMath::Max(.45f,FMath::Min(W/1360,H/765));
-    const FLinearColor Ink(.010f,.021f,.035f,.93f), Teal(.016f,.13f,.14f,.96f);
-    const FLinearColor Gold(1,.65f,.23f), Ivory(1,.94f,.78f);
-    auto* Font=GEngine->GetMediumFont();
-    auto Width = [&](const FString& Text, float Size)
+    auto& U=Controller->Atlas;
+    using Page=EAtlasPage;
+    const int Context=U.Page!=Page::World?20+int(U.Page):Controller->ClassesOpen()?1:Controller->InDialogue()?4:Controller->ChoosingWaylight()?6:0;
+    if(Context!=U.Context)
     {
-        float X,Y;
-        GetTextSize(Text,X,Y,Font,Scale*Size);
-        return X;
-    };
-    auto Label = [&](const FString& Text, float X, float Y, float Size, FLinearColor Color)
-    {
-        DrawText(Text,Color,X-Width(Text,Size)*.5f,Y,Font,Size*Scale);
-    };
-    auto Diamond = [&](float X, float Y, float Radius)
-    {
-        for (int Side:{-1,1})
-        {
-            DrawLine(X,Y-Radius,X+Side*Radius,Y,Gold,1.6f*Scale);
-            DrawLine(X,Y+Radius,X+Side*Radius,Y,Gold,1.6f*Scale);
-        }
-    };
-    const float S = Scale;
-    LessonButtons.Reset();
-    TradeButtons.Reset();
+        U.Reset(); U.Context=Context; U.Focus=U.LastFocus; U.LastFocus=0;
+    }
+    const float Scale=FMath::Max(.35f,FMath::Min(W/1360.f,H/765.f));
+    const float S=Context==0?FMath::Min(Scale*U.Options.Scale*.01f,FMath::Min(W/1200,H/688)):Scale;
+    U.Size=FIntPoint(W,H);
+    if(bPointer && (Cursor-U.LastPointer).SizeSquared()>4) { U.Keyboard=false; U.LastPointer=Cursor; }
+    U.Hits.Reset(); U.Panel.Init(); U.Map.Init();
+    LessonButtons.Reset(); TradeButtons.Reset(); ClassButtons.Reset();
+    NameTags.Reset(); SiteTags.Reset(); LapBounds.Reset();
+    ReplayBounds.Init(); CloseMin=CloseMax=FVector2D(-100,-100);
     GraphicsButton.Init();
     for(auto& Bounds:ProfileBounds) Bounds.Init();
-    auto FinishPointer=[&]()
-    {
-        if(!bPointer || !Controller->DrawCursorOnCanvas()) return;
-        const bool Hover=Controller->InDialogue() ? OverClose(Cursor.X,Cursor.Y) || OverReplay(Cursor) ||
-            LessonAt(Cursor)!=EWaylightAction::None || TradeAt(Cursor) :
-            OverControl(Cursor);
-        DrawPointer(Cursor,S,Hover,Controller->IsInputKeyDown(EKeys::LeftMouseButton));
-    };
-    ClockBounds.Init();
-    SprintBounds.Init();
-    RibbonBounds.Init();
-    MapRadius=0;
+    ClockBounds.Init(); SprintBounds.Init(); RibbonBounds.Init(); MapRadius=0;
+    MillBounds.Init(); PortalBounds.Init(); HallBounds.Init(); RouteBounds.Init();
+    BankBounds.Init(); CampusBounds.Init(); TravelBounds.Init(); BookBounds.Init(); StarButton.Init();
     if(!Metalwork) Metalwork=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Trade/T_Astrolabe.T_Astrolabe"));
-    if(Controller->BagOpen())
+    LoadIcons();
+    if(!U.Started || (U.People.IsEmpty() && !Controller->InVale() && GetWorld()->TimeSeconds<1))
     {
-        DrawTrade(*Controller,Cursor,S,!Controller->Hall());
-        FinishPointer();
+        U.People.Reset();
+        for(TActorIterator<ATownGuide> It(GetWorld());It;++It) U.People.Add(*It);
+        U.Started=true;
+    }
+    FAtlasCanvas View(*this,*Controller,Cursor,S);
+#if !UE_BUILD_SHIPPING
+    if(Controller->Guild) { Controller->Guild->Draw(View); return; }
+#endif
+    // The new world draws once before PlayerTick relocates the pawn to
+    // the cart. Keep the crossing card up until that placement has run.
+    const bool Joining=Controller->bArriving && (Controller->InVale() || View.Hunt.Returning);
+    if(Controller->bChangingMap || Joining)
+    {
+        View.Rect(0,0,View.W,View.Y,View.Ink);
+        View.Glyph(0,View.W*.5,View.Y*.5-60,36,View.Gold);
+        View.Text(U.Trip,View.W*.5,View.Y*.5+30,2*View.T,View.Ivory,View.W-60,.5);
+        if(!Joining && !U.Loading) U.TravelAt=-1;
+#if !UE_BUILD_SHIPPING
+        // CheckAtlas runs below this early return. Capture this actual
+        // Canvas submission too, even if it falls between sampler ticks.
+        if(U.Check && !FScreenshotRequest::IsScreenshotRequested())
+        {
+            static const bool Film=FParse::Param(FCommandLine::Get(),TEXT("AtlasFilm"));
+            static const bool Shots=FParse::Param(FCommandLine::Get(),TEXT("MarketShots"));
+            if(Film) FScreenshotRequest::RequestScreenshot(false);
+            else if(Shots)
+            {
+                const FString Leg=Joining?TEXT("Entering"):TEXT("Leaving");
+                const FString Region=Controller->InVale()?TEXT("Vale"):TEXT("Town");
+                FScreenshotRequest::RequestScreenshot(FString(TEXT("Atlas"))+Leg+Region+TEXT(".png"),false,false);
+            }
+        }
+#endif
         return;
     }
-    const float Margin = 24*S;
-    const FVector Place=Controller->GetPawn() ? Controller->GetPawn()->GetActorLocation() : FVector::ZeroVector;
-    const bool bCivic=CivicSquare::Contains(Place);
-    const bool bCollege=CivicSquare::OnCampus(Place);
-    const int Room=Controller->Hall();
-    if(!Room && !Controller->InDialogue()) DrawTrail(*Controller,S);
-    if(!Controller->InDialogue())
+    if(U.Page==Page::Bag) View.Inventory();
+    else if(U.Page==Page::Guide) View.Book();
+    else if(U.Page==Page::Chart) View.Area();
+    else if(U.Page!=Page::World) View.Menus();
+    else if(Controller->ClassesOpen()) View.Picker();
+    else if(Controller->InDialogue()) View.Conversation();
+    else if(Controller->GetPawn()) View.Street();
+    if(U.Page==Page::World && Controller->ChoosingWaylight())
     {
-        ClockBounds=FBox2D(FVector2D(Margin,Margin),FVector2D(Margin+211*S,Margin+51*S));
-        Stamp(Margin-4*S,Margin-6*S,219*S,60*S,1,160,231,68);
-        const auto* Calendar=GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar();
-        const float Time=Calendar->Hour;
-        const int Minutes=FMath::FloorToInt(Calendar->Hour*60);
-        const TCHAR* Names[]={TEXT("Spring"),TEXT("Summer"),TEXT("Autumn"),TEXT("Winter")};
-        const FString Date=FString::Printf(TEXT("%s %d   /   %02d:%02d"),Names[int32(Calendar->Season())],
-            Calendar->DayOfSeason(),Minutes/60,Minutes%60);
-        // Match the gilded hands on the belfry, including fractional hours.
-        const FVector2D Pivot(Margin+29*S,Margin+24*S);
-        auto Dial=[&](double Turn,float R)
+        U.Hits.RemoveAll([this](const FAtlasHit& Hit)
         {
-            return Pivot+FVector2D(FMath::Sin(2*UE_DOUBLE_PI*Turn),-FMath::Cos(2*UE_DOUBLE_PI*Turn))*(R*S);
-        };
-        auto Stroke=[&](FVector2D A,FVector2D B,float Size,FLinearColor Color)
-        {
-            DrawLine(A.X,A.Y,B.X,B.Y,Color,S*Size);
-        };
-        Stroke(Pivot,Dial(Time/12.,8),2.2f,Gold);
-        Stroke(Pivot,Dial(Time,11),1.2f,Ivory);
-        const TCHAR* Ward=Room ? MarketPlaces::Name(Room) : bCollege ? TEXT("UNIVERSITY") : bCivic ? TEXT("CIVIC SQUARE") :
-            MarketPortal::InCourt(Place) ? TEXT("STARWATER COURT") : Place.Y>5850 ? TEXT("LAKE SUNWELL") :
-            Place.Y<-5950 ? TEXT("UPPER RIVER") : Place.X>5950 ? TEXT("LINDEN HILL") :
-            Place.X<-5950 ? TEXT("ORCHARD WARD") : TEXT("SUNWELL MARKET");
-        Label(Ward,Margin+123*S,Margin+7*S,1.01f,Gold);
-        if(OverClock(Cursor) && !Room)
-            Label(Controller->RoutesOpen()?TEXT("L    Hide routes"):TEXT("L    Show routes"),Margin+123*S,Margin+26*S,.92f,Gold);
-        else Label(Date,Margin+123*S,Margin+26*S,.92f,Ivory);
+            const auto Action=LessonAt(Hit.Box.GetCenter());
+            return Action!=EWaylightAction::Fountain && Action!=EWaylightAction::Gate && Action!=EWaylightAction::Choose;
+        });
+        if(U.Keyboard && U.Hits.IsValidIndex(U.Focus)) View.Border(U.Hits[U.Focus].Box,View.Mint,2.6);
     }
-
-    if(!Controller->InDialogue()) DrawDestination(*Controller,S);
-
-    // A mouse destination uses the ordinary walking path. Re-clicking
-    // the ground or pressing Escape cancels the trip at any point.
-    MillBounds.Init();
-    PortalBounds.Init();
-    HallBounds.Init();
-    RouteBounds.Init();
-    BankBounds.Init();
-    CampusBounds.Init();
-    if (!Controller->InDialogue())
+    if(!U.Hits.IsValidIndex(U.Focus)) U.Focus=0;
+#if !UE_BUILD_SHIPPING
+    // Optional observer for normal window tests. Input, cursor and pause
+    // are entirely native. Save only transitions in the game viewport.
+    static const bool Observe=FParse::Param(FCommandLine::Get(),TEXT("AtlasObserve"));
+    if(Observe && !Controller->bTour && !U.Check)
     {
-        const bool bAtLake=Place.Y>5850 || bCollege;
-        Destination=bAtLake ? MarketRoutes::Market : MarketRoutes::Landing;
-        auto Link=[&](float Top,FBox2D& Bounds,const TCHAR* Text)
+        static int ScreenKey=-1,Shot=0;
+        static double Due=0;
+        const int State=Context*1000000+U.Section*100000+U.Tab*10000+int(W);
+        if(ScreenKey!=State) { ScreenKey=State; Due=FPlatformTime::Seconds()+.35; }
+        if(Due>0 && FPlatformTime::Seconds()>Due && !FScreenshotRequest::IsScreenshotRequested())
         {
-            if(!Controller->RoutesOpen())
-            {
-                if(&Bounds!=&HallBounds || (!Room && !MarketPlaces::Nearby(Place))) return;
-                Top=Margin+54*S;
-            }
-            const FVector2D Start(Margin,Top+6*S);
-            Top+=6*S;
-            Bounds=FBox2D(Start,Start+FVector2D(211*S,31*S));
-            const bool Hover=bPointer && Bounds.IsInside(Cursor);
-            Stamp(Margin-2*S,Top-1*S,215*S,33*S,3,Hover?272:237,226,34);
-            Label(Text,Margin+108*S,Top+7*S,.97f,Hover?Gold:Ivory);
-        };
-        if(Room) Link(Margin+54*S,HallBounds,TEXT("Return outside"));
-        else
-        {
-            Link(Margin+54*S,RouteBounds,bAtLake?TEXT("Walk to market"):TEXT("Walk to lake"));
-            if(!bCivic) Link(Margin+88*S,BankBounds,TEXT("Walk to bank"));
-            if(!bCollege) Link(Margin+(bCivic?88:122)*S,CampusBounds,TEXT("Walk to university"));
-            const int Door=MarketPlaces::Nearby(Place);
-            const bool ShowInn=Door || Place.Size2D()<4800;
-            const float Top=Margin+(bCivic||bCollege?122:156)*S;
-            if(ShowInn) Link(Top,HallBounds,Door ? MarketPlaces::Prompt(Door) : TEXT("Walk to tavern"));
-            const float Next=Top+(ShowInn?34*S:0);
-            const bool ShowPortal=!MarketPortal::Near(Place);
-            if(ShowPortal) Link(Next,PortalBounds,TEXT("Walk to portal"));
-            if(FVector::Dist2D(Place,MarketRoutes::Mill)>1050)
-                Link(Next+(ShowPortal?34*S:0),MillBounds,TEXT("Walk to mill"));
+            UE_LOG(LogTemp,Display,TEXT("AtlasObserve shot=%d page=%d focus=%d paused=%d size=%dx%d text=%d"),
+                Shot,Context,U.Focus,int(Controller->IsPaused()),int(W),int(H),U.Options.Text);
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Window%03d.png"),Shot++),false,false);
+            Due=0;
         }
     }
-    NameTags.Reset();
-    ReplayBounds.Init();
-    if (!Controller->InDialogue())
+    if(Profile)
     {
-        if(!Room)
-        {
-            for(TActorIterator<ATownGuide> It(GetWorld());It;++It)
-            {
-                const FVector At=It->GetActorLocation();
-                if(FVector::DistSquared2D(Place,At)>FMath::Square(2350.)) continue;
-                const FVector Tag=Project(At+FVector(0,0,It->HasOutfit()?124:153));
-                if(Tag.Z<=0 || Tag.Y<40*S || Tag.Y>H-64*S || !Controller->LineOfSightTo(*It)) continue;
-                const auto& Resident=SunwellCast::All()[It->ResidentIndex];
-                const bool Service=Resident.Service!=SunwellCast::EService::None;
-                const FString Name=It->DisplayName.ToString();
-                const float Span=Width(Name,1.13f)+15*S;
-                float X=Tag.X-Span*.5f,Y=Tag.Y-25*S;
-                if(X<0 || X+Span>W || (X<Margin+215*S && Y<Margin+260*S)) continue;
-                if(X+Span>W-Margin-298*S && Y<Margin+(Controller->GraphicsOpen()?274:218)*S) continue;
-                if(MarketPortal::Near(Place) && Y<Margin+85*S && FMath::Abs(Tag.X-W*.5)<240*S) continue;
-                FBox2D Rect(FVector2D(X,Y),FVector2D(X+Span,Y+32*S));
-                if(NameTags.ContainsByPredicate([&](const FNameTag& A){return A.Rect.Intersect(Rect);})) continue;
-                NameTags.Add(FNameTag{*It,Rect});
-                const float Left=Tag.X-Width(Name,1.13f)*.5f;
-                for(int DX:{-1,1}) for(int DY:{-1,1})
-                    DrawText(Name,Ink,Left+DX*S,Y+(2+DY)*S,Font,1.13f*S);
-                DrawText(Name,Rect.IsInside(Cursor)?Gold:Ivory,Left,Y+2*S,Font,1.13f*S);
-                for(int Side:{-1,1})
-                    DrawLine(Tag.X+Side*6*S,Y+26*S,Tag.X,Y+32*S,Ink,4*S);
-                Diamond(Tag.X,Y+26*S,5*S);
-                if(Service && Rect.IsInside(Cursor))
-                {
-                    const FString Role=Resident.Trade.ToString();
-                    const float RoleX=Tag.X-Width(Role,.96f)*.5f;
-                    for(int DX:{-1,1}) for(int DY:{-1,1})
-                        DrawText(Role,Ink,RoleX+DX*S,Y+(-18+DY)*S,Font,.96f*S);
-                    DrawText(Role,Gold,RoleX,Y-18*S,Font,.96f*S);
-                }
-            }
-        }
-        if(Controller->MusicNotice()>GetWorld()->GetTimeSeconds())
-        {
-            TActorIterator<AMarketSquare> Town(GetWorld());
-            DrawRect(Ink,W*.5f-95*S,H-179*S,190*S,38*S);
-            Label(Town && Town->MusicEnabled() ? TEXT("City music on") : TEXT("City music off"),W*.5f,H-171*S,1.f,Gold);
-        }
-        else if(!Room && MarketPortal::Near(Place))
-        {
-            const float X=W*.5f;
-            DrawRect(Ink,X-167*S,Margin,334*S,70*S);
-            DrawRect(Gold,X-167*S,Margin,334*S,1.5f*S);
-            Diamond(X-125*S,Margin+23*S,7*S);
-            Diamond(X+125*S,Margin+23*S,7*S);
-            Label(TEXT("STARWATER PORTAL"),X,Margin+11*S,1.15f,Gold);
-            Label(TEXT("No other cities are linked yet."),X,Margin+40*S,1.f,Ivory);
-        }
-        else if (GetWorld()->GetTimeSeconds()<18 &&
-                 !GetGameInstance()->GetSubsystem<UWaylightSession>()->Learned() &&
-                 !GetGameInstance()->GetSubsystem<UWaylightSession>()->Bottles() &&
-                 Controller->LessonNotice().IsEmpty() && !FBox2D(FVector2D(W*.5-455*S,H-146*S),FVector2D(W*.5+455*S,H)).IsInside(Cursor))
-        {
-            const FString Hint=TEXT("Click or hold to move      ·      A D orbit      ·      W S tilt      ·      Scroll to zoom      ·      L routes      ·      Tab map");
-            float Bar=Width(Hint,1.f)+44*S;
-            DrawRect(Ink,(W-Bar)/2,H-176*S,Bar,36*S);
-            Label(Hint,W*.5f,H-167*S,1.f,Ivory);
-        }
-        const float Right=W-Margin;
-        const float Top=Margin;
-        const bool Open=Controller->GraphicsOpen();
-        if(Open)
-        {
-            const float X=Right-288*S, Y=Top+41*S;
-            const FLinearColor Bronze(.30f,.17f,.07f),Walnut(.017f,.012f,.009f,.98f);
-            DrawRect(Bronze,X,Y,288*S,232*S);
-            DrawRect(Walnut,X+S,Y+S,286*S,230*S);
-            DrawRect(Gold,X+15*S,Y,258*S,1.5f*S);
-            Diamond(X+26*S,Y+21*S,4*S);
-            Diamond(Right-26*S,Y+21*S,4*S);
-            Label(TEXT("GRAPHICS QUALITY"),X+144*S,Y+11*S,1.09f,Gold);
-            for(int32 I=0;I<PristonGraphics::Count;++I)
-            {
-                const auto& P=PristonGraphics::Profiles[I];
-                const float Row=Y+(43+52*I)*S;
-                auto& Box=ProfileBounds[I];
-                Box=FBox2D(FVector2D(X+10*S,Row),FVector2D(Right-10*S,Row+48*S));
-                const bool Active=Controller->GraphicsChoice()==I, Hover=Box.IsInside(Cursor);
-                DrawRect(Active||Hover ? Gold:Bronze,Box.Min.X,Row,268*S,48*S);
-                DrawRect(Active ? Teal:Ink,Box.Min.X+S,Row+S,266*S,46*S);
-                const float Mark=X+32*S;
-                Diamond(Mark,Row+24*S,7*S);
-                if(Active) DrawRect(Gold,Mark-3*S,Row+21*S,6*S,6*S);
-                DrawText(P.Name,Active||Hover ? Gold:Ivory,X+51*S,Row+4*S,Font,1.05f*S);
-                DrawText(P.Description,Ivory,X+51*S,Row+25*S,Font,.84f*S);
-                Label(FString::Printf(TEXT("%d%%"),P.Scale),Right-39*S,Row+6*S,.87f,Gold);
-            }
-            Label(Controller->GraphicsSaved() ? TEXT("Render scale    /    Esc to close") : TEXT("Applied for this session only"),
-                X+144*S,Y+205*S,.88f,Ivory);
-        }
-        if(!Open)
-        {
-            DrawMap(*Controller,Cursor,S);
-            DrawTrade(*Controller,Cursor,S,false);
-        }
-        FinishPointer();
-        return;
+        static FAtlasStats Stats;
+        const int Sample=Controller->InVale() && !Context
+            ? View.Hunt.Alert>=0?102:View.Hunt.EnemyHP>0?101:100
+            : Context+(Controller->InVale()?100:0);
+        Stats.Frame(Start,Sample,U.Size,Controller->GraphicsChoice());
     }
-
-    DrawTrade(*Controller,Cursor,S,false);
-    FinishPointer();
+    if(U.Check) Controller->CheckAtlas(*this);
+#endif
+    if(bPointer && Controller->DrawCursorOnCanvas())
+        DrawPointer(Cursor,S,OverControl(Cursor),Controller->IsInputKeyDown(EKeys::LeftMouseButton));
 }
 
 int32 AMarketHUD::ProfileAt(FVector2D P) const
@@ -291,11 +209,15 @@ int32 AMarketHUD::ProfileAt(FVector2D P) const
 
 bool AMarketHUD::OverControl(FVector2D P) const
 {
+    if(const auto* PC=Cast<AMarketController>(PlayerOwner); PC && PC->Atlas.Index(P)!=INDEX_NONE) return true;
+    if(ClassAt(P).IsValid()) return true;
+    if(const auto* OwnerPC=Cast<AMarketController>(PlayerOwner); OwnerPC && OwnerPC->ClassesOpen()) return false;
     if(TradeAt(P) || OverGraphics(P) || OverRibbon(P) || OverMap(P) || OverClock(P)) return true;
     const auto* Controller=Cast<AMarketController>(PlayerOwner);
     if(Controller && Controller->BagOpen()) return false;
     if(Controller && Controller->GraphicsOpen()) return ProfileAt(P)!=INDEX_NONE;
-    return LessonAt(P)!=EWaylightAction::None || OverRoute(P) || OverCollege(P) || OverBank(P) || OverMill(P) || OverPortal(P) || OverHall(P) || PersonAt(P);
+    return LessonAt(P)!=EWaylightAction::None || OverRoute(P) || OverCollege(P) || OverBank(P) || OverMill(P) || OverPortal(P) || OverHall(P) || PersonAt(P) ||
+           OverTravel(P) || OverBook(P) || OverStarfall(P) || LapAt(P)!=INDEX_NONE || SiteAt(P)!=INDEX_NONE;
 }
 
 // An ivory compass needle with a bronze setting and a cut lake-glass stone.
@@ -344,7 +266,7 @@ void AMarketHUD::DrawDestination(const AMarketController& Controller,float S)
         if(A.Z<=0 || B.Z<=0) return;
         Marks.Add({A,B,Tint,Width});
     };
-    if(Age>=0 && Age<.66)
+    if(!Controller.Atlas.Options.Still && Age>=0 && Age<.66)
     {
         const double T=Age/.66, R=14.+72.*(1.-FMath::Square(1.-T));
         const FVector Centre=Controller.Marker();
@@ -355,7 +277,7 @@ void AMarketHUD::DrawDestination(const AMarketController& Controller,float S)
     if(!Controller.Route().IsEmpty())
     {
         const FVector Goal=Controller.Route().Last();
-        const double R=30.+2.*FMath::Sin(GetWorld()->GetTimeSeconds()*4.5);
+        const double R=Controller.Atlas.Options.Still?30.:30.+2.*FMath::Sin(GetWorld()->GetTimeSeconds()*4.5);
         for(int K=0;K<4;++K)
         {
             const double A=K*90.;
@@ -367,7 +289,133 @@ void AMarketHUD::DrawDestination(const AMarketController& Controller,float S)
     }
     // Draw the complete outline first so adjacent segments meet cleanly.
     for(const auto& M:Marks)
-        DrawLine(M.A.X,M.A.Y,M.B.X,M.B.Y,Edge.CopyWithNewOpacity(M.Tint.A*.72f),S*(M.Width+1.7f));
+        DrawStroke(M.A.X,M.A.Y,M.B.X,M.B.Y,Edge.CopyWithNewOpacity(M.Tint.A*.72f),S*(M.Width+1.7f));
     for(const auto& M:Marks)
-        DrawLine(M.A.X,M.A.Y,M.B.X,M.B.Y,M.Tint,S*M.Width);
+        DrawStroke(M.A.X,M.A.Y,M.B.X,M.B.Y,M.Tint,S*M.Width);
+}
+
+void FAtlasCanvas::Street()
+{
+    const FVector Here=P.GetPawn()->GetActorLocation();
+    const bool Vale=P.InVale(),Room=P.Hall()!=0,College=CivicSquare::OnCampus(Here),Civic=CivicSquare::Contains(Here);
+    const bool Open=P.RoutesOpen() && !Room;
+    const float Margin=20,ClockW=258+86*(T-1),ClockH=59+38*(T-1);
+    const float LinkHeight=FMath::Min(Row,Open?(Y-ClockH-(T>1.45?235:185))/9-2:55.f);
+    const float Right=W-234;
+    const auto* Clock=P.GetGameInstance()->GetSubsystem<UPristonClimate>()->GetCalendar();
+    const int Minute=FMath::FloorToInt(Clock->Hour*60);
+    const TCHAR* Seasons[]={TEXT("Spring"),TEXT("Summer"),TEXT("Autumn"),TEXT("Winter")};
+    const TCHAR* Ward=Vale?TEXT("Windbell Vale"):Room?MarketPlaces::Name(P.Hall()):College?TEXT("University"):Civic?TEXT("Civic Square"):
+        MarketPortal::InCourt(Here)?TEXT("Starwater Court"):Here.Y>5850?TEXT("Lake Sunwell"):
+        Here.Y<-5950?TEXT("Upper River"):Here.X>5950?TEXT("Linden Hill"):Here.X<-5950?TEXT("Orchard Ward"):TEXT("Sunwell Market");
+    if(!Room && !Vale) H.DrawTrail(P,S);
+    H.DrawDestination(P,S);
+    H.ClockBounds=Box(Margin,Margin,ClockW,ClockH);
+    Panel(Margin,Margin,ClockW,ClockH);
+    // Use the dial portion of the existing enamel watch.
+    const float D=FMath::Min(ClockH-4,78.f),CX=Margin+6+D*.5,CY=Margin+ClockH*.5;
+    H.Stamp((CX-D*.5)*S,(CY-D*.5)*S,D*S,D*S,12,170,48,48);
+    auto Hand=[&](double Turn,float R,float Weight,C Tint)
+    {
+        Line(CX,CY,CX+FMath::Sin(UE_TWO_PI*Turn)*D*R,CY-FMath::Cos(UE_TWO_PI*Turn)*D*R,Tint,Weight);
+    };
+    Hand(Clock->Hour/12.,.17,2.3,Gold); Hand(Clock->Hour,.24,1.4,Ivory);
+    Text(Ward,Margin+D+15,Margin+ClockH*.29,Body,Gold,ClockW-D-25);
+    Text(FString::Printf(TEXT("%s %d   ·   %02d:%02d"),Seasons[int(Clock->Season())],Clock->DayOfSeason(),Minute/60,Minute%60),
+         Margin+D+15,Margin+ClockH*.72,Body,Ivory,ClockW-D-25);
+    float V=Margin+ClockH+7;
+    if(!Room)
+    {
+        const float Pitch=(ClockW-4)*.5;
+        Button(Open?TEXT("Hide  L"):TEXT("Routes  L"),Margin,V,Pitch,LinkHeight,O::Legacy,0,Open);
+        H.ClockBounds.Max.Y=(V+LinkHeight)*S;
+        H.ClassButtons.Add({EKeys::C,Button(P.PlayerLook()>=0?TEXT("Class  C"):TEXT("Bag  I"),Margin+Pitch+4,V,Pitch,LinkHeight,P.PlayerLook()>=0?O::Classes:O::Bag)});
+        V+=LinkHeight+5;
+    }
+    auto Link=[&](FBox2D& Bounds,const TCHAR* Label,int Icon=4,bool Primary=false)
+    {
+        Bounds=Button(Label,Margin,V,ClockW,LinkHeight-2,O::Legacy,0,Primary,true,Icon);
+        V+=LinkHeight+2;
+    };
+    if(Vale)
+    {
+        const bool Near=FVector::Dist2D(Here,Windbell::Bell)<=500;
+        Link(H.TravelBounds,Near?TEXT("Return to Sunwell"):TEXT("Walk to East Bell"),4,Near);
+        if(Open)
+        {
+            for(const auto& Lap:Windbell::Laps()) Link(H.LapBounds.AddDefaulted_GetRef(),Lap.Name,1);
+            if(Windbell::HasPacks()) Link(H.LapBounds.AddDefaulted_GetRef(),TEXT("Scout a pack"),5);
+        }
+    }
+    else if(Room) Link(H.HallBounds,TEXT("Return outside"),1,true);
+    else
+    {
+        const int Door=MarketPlaces::Nearby(Here);
+        if(Door) Link(H.HallBounds,MarketPlaces::Prompt(Door),1,true);
+        const bool Cart=FVector::Dist2D(Here,Windbell::Cart)<=500;
+        if(Cart) Link(H.TravelBounds,TEXT("Enter Windbell Vale"),4,true);
+        if(Open)
+        {
+            const bool Return=Here.Y>5850 || College;
+            H.Destination=Return?MarketRoutes::Market:MarketRoutes::Landing;
+            Link(H.RouteBounds,Return?TEXT("Market fountain"):TEXT("Lake Sunwell"));
+            if(!Civic) Link(H.BankBounds,TEXT("National Bank"),1);
+            if(!College) Link(H.CampusBounds,TEXT("University"),1);
+            if(!Door) Link(H.HallBounds,TEXT("Sun & Bell"),1);
+            if(!MarketPortal::Near(Here)) Link(H.PortalBounds,TEXT("Starwater Court"));
+            if(FVector::Dist2D(Here,MarketRoutes::Mill)>1050) Link(H.MillBounds,TEXT("Sun Mill"));
+            Button(TEXT("Sun Gate"),Margin,V,ClockW,LinkHeight-2,O::Gate,0,false,true,4);
+            V+=LinkHeight+2;
+            if(!Cart) Link(H.TravelBounds,TEXT("Windbell cart"));
+        }
+    }
+    H.DrawMap(P,Mouse,S);
+    const float MapY=Room?Margin:265;
+    Button(TEXT("Map  J"),Right,MapY,124,LinkHeight,O::Chart,0,false,true,9);
+    Button(TEXT("P"),Right+129,MapY,85,LinkHeight,O::Pause,0,false,true,10);
+    if(Vale) H.BookBounds=Button(TEXT("Guide  B"),Right,MapY+LinkHeight+5,214,LinkHeight,O::Guide,0,false,true,7);
+    if(!P.Route().IsEmpty() && !P.Steering())
+    {
+        double Remaining=0;
+        FVector Last=Here;
+        for(int J=P.RouteIndex();J<P.Route().Num();++J) { Remaining+=FVector::Dist2D(Last,P.Route()[J]); Last=P.Route()[J]; }
+        Button(FString::Printf(TEXT("%.0f m   ·   Cancel   Esc"),Remaining/100),W*.5-176,Margin,352,Row,O::Stop);
+    }
+    if(!Vale && !Room)
+    {
+        for(auto It:U.People)
+        {
+            if(!It.IsValid()) continue;
+            const FVector At=It->GetActorLocation();
+            if(FVector::DistSquared2D(Here,At)>FMath::Square(2350.)) continue;
+            const auto Pt=H.Project(At+FVector(0,0,It->HasOutfit()?124:153));
+            if(Pt.Z<=0 || Pt.Y<44*S || Pt.Y>(Y-195)*S || !P.LineOfSightTo(It.Get())) continue;
+            const auto& Who=SunwellCast::At(It->ResidentIndex);
+            const auto Name=It->DisplayName.ToString();
+            const float DX=Measure(Name,Body)+28,DY=26*T+6,Left=Pt.X/S-DX*.5;
+            float Top=Pt.Y/S-DY-9;
+            if(Left<4 || Left+DX>W-4) continue;
+            if(Left<Margin+ClockW+6 && Top<V) continue;
+            if(Left+DX>Right && Top<320) continue;
+            // Include the sun pointer in the visible and clickable label.
+            // Its centre is the projected point above the resident's head.
+            auto Bounds=Box(Left,Top,DX,DY+16);
+            if(H.NameTags.ContainsByPredicate([&](const auto& Tag){return Bounds.Intersect(Tag.Rect);})) continue;
+            if(U.Hits.ContainsByPredicate([&](const auto& Hit){return Bounds.Intersect(Hit.Box);})) continue;
+            H.NameTags.Add({It,Bounds});
+            const bool Hot=Bounds.IsInside(Mouse);
+            Rect(Left,Top,DX,DY,Hot?Teal:Opt.Contrast?C::Black:Ink.CopyWithNewOpacity(.89));
+            Text(Name,Left+DX*.5,Top+DY*.5,Body,Hot?Gold:Ivory,DX-8,.5);
+            Glyph(0,Left+DX*.5,Top+DY+9,7,Who.Service!=SunwellCast::EService::None?Mint:Gold);
+            if(Hot)
+            {
+                const auto Trade=Who.Trade.ToString();
+                const float Info=Measure(Trade,Body)+24;
+                const float L=FMath::Clamp(float(Pt.X/S-Info*.5),8.f,W-Info-8);
+                Rect(L,Top-DY,Info,DY,Ink); Text(Trade,L+12,Top-DY*.5,Body,Gold,Info-24);
+            }
+        }
+    }
+    if(Vale) HuntLabels();
+    Ribbon();
 }

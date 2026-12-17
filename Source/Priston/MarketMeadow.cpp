@@ -10,6 +10,7 @@ void FMarketBuilder::Tuft(V P, double Size, FRandomStream& Field, bool Reeds)
 {
     const C Green=FMath::Lerp(Dye(0x28482e),Dye(0x83a54d),Field.FRand());
     const int Blades=Reeds ? 9 : 8;
+    const float Patch=Owner.IsVale()?0.f:FMath::PerlinNoise2D(FVector2D(P.X,P.Y)/215.);
     auto Point=[&](V Pos,V Normal,C Shade,double Band,double Height)
     {
         Sward.Vertex(Pos,Normal,Shade);
@@ -21,11 +22,11 @@ void FMarketBuilder::Tuft(V P, double Size, FRandomStream& Field, bool Reeds)
         const V D=V::ForwardVector.RotateAngleAxis(Angle,V::UpVector);
         const V Side=(V::UpVector^D)*(Reeds ? Field.FRandRange(1.6f,3.1f) : Field.FRandRange(.65f,1.89f));
         const V Root=P+D*Field.FRandRange(1,23);
-        const double H=Size*Field.FRandRange(11,33);
+        const double H=Size*Field.FRandRange(11,33)*(1.+Patch*.46);
         const V Mid=Root+V(0,0,H*.59)+D*H*Field.FRandRange(.09,.28);
         const V End=Root+V(0,0,H)+D*H*(Reeds?.27:Field.FRandRange(.39,.91))+V(3,1,0);
         const V N=(V::UpVector-D*.57).GetSafeNormal();
-        const C Grass=Green*Field.FRandRange(.72f,1.18f);
+        const C Grass=FMath::Lerp(Green,Dye(0x87973d),FMath::Max(0.f,Patch))*Field.FRandRange(.72f,1.18f);
         const int I=Sward.Points.Num();
         Point(Root-Side,N,Grass*.31f,4,1);
         Point(Root+Side,N,Grass*.44f,4,1);

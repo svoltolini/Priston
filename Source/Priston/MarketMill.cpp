@@ -62,6 +62,11 @@ void FMarketBuilder::MillCrossing()
     Town.Beam(V(-128,0,0),V(180,0,0),39,Oak);
     for(int S:{-1,1})
     {
+        const V Block(155,314*S,-177);
+        for(int K=0;K<6;++K)
+            Town.Box(Block+V(0,0,K*32),V(102-K*8,90-K*7,31),Stone*(.54f+.07f*K));
+        for(int K=0;K<5;++K)
+            Town.Plank(V(0,S*(36+K*66),338),V(26,64,23),K%2?Poppy:Sand);
         Town.Rafter(V(155,314*S,-200),V(155,314*S,282),26,Oak);
         Town.Rafter(V(155,314*S,231),V(40,314*S,341),18,Bronze);
         Town.Rafter(V(155,314*S,277),V(338,314*S,392),19,Oak);
@@ -69,6 +74,16 @@ void FMarketBuilder::MillCrossing()
         Town.Rafter(V(155,314*S,181),V(155,0,316),14,Oak);
         Town.Plank(V(175,S*163,366),V(379,332,24),Slate,FRotator(9,0,0));
         Lantern(V(91,317*S,219),.67,454,26100);
+    }
+    // Bearing blocks transfer the axle load into the knees, behind the paddles.
+    for(int Side:{-1,1})
+    {
+        Town.Box(V(157,0,35*Side),V(76,125,29),Bronze);
+        for(int Yoke:{-1,1})
+            Town.Beam(V(117,44*Yoke,32*Side),V(194,44*Yoke,32*Side),10,Iron);
+        Town.Rafter(V(153,314*Side,-77),V(155,39,-19),19,Bronze);
+        Town.Rafter(V(155,Side*54,26),V(155,Side*155,264),17,Oak);
+        Town.Box(V(143,288*Side,114),V(51,32,211),Jade);
     }
     Town.Plank(V(155,0,291),V(31,693,38),Oak);
     Town.Box(V(130,0,289),V(21,391,82),Bronze);
@@ -88,6 +103,9 @@ void FMarketBuilder::MillCrossing()
             Town.Rafter(Side+A*211,Side+B*211,22,Bronze);
             Town.Beam(Side*1.13+A*214,Side*1.13+B*214,6,Iron);
             if(I%2==0) Town.Rafter(Side,Side+A*211,15,Oak);
+            Town.Beam(Side+A*135,Side+B*135,11,Iron);
+            Town.Beam(Side+A*67,Side+B*67,10,Brass);
+            if(I%2==0) Town.Gem(Side*1.11+A*134,V(7),Gold);
             Town.Gem(Side*1.16+A*213,V(6),Brass);
         }
         Town.Plank(A*217,V(177,47,8),I%3?Bronze:Oak,FRotator(0,0,-15.*I));
@@ -114,6 +132,8 @@ void FMarketBuilder::MillCrossing()
         Town.Gem(P,V(29,21,27),Sand,10);
         Town.Ring(P+V(0,0,21),6,12,13,11,Linen);
         Town.Ring(P+V(0,0,23),9,9,4,11,Bronze);
+        for(int K:{-1,1}) Town.Beam(P+V(28,-8,3*K),P+V(28,8,3*K),3,Poppy);
+        Town.Beam(P+V(29,-9,-11),P+V(29,-9,11),2,Oak);
     }
     Cart(V(1117,Y-1020,0),39);
     Bench(V(1132,Y+541,0),90);

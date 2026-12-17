@@ -1,3 +1,4 @@
+#include "PristonPerf.h"
 #include "MarketBuilder.h"
 #include "MarketPlaces.h"
 #include "MarketRoutes.h"
@@ -11,6 +12,7 @@ using namespace MarketArt;
 // boundary across Y. Split into small patches to cull off-camera streets.
 void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bool Bridge)
 {
+    PRISTON_PERF_SCOPE(Cobblestones);
     Frame();
     auto* Pavers=Owner.ClimateMaterial(Owner.Cobbles);
     FRandomStream Field(Owner.Seed+Left*7+Inland*31);
@@ -93,7 +95,7 @@ void FMarketBuilder::Cobblestones(int Left, int Right, int Inland, int Shore, bo
             Town=MoveTemp(Patch);
             // These flush stones receive building shadows but have less
             // than a centimetre of relief. Keep them out of the shadow pass.
-            if(auto* Ground=Flush(Pavers)) Ground->SetCastShadow(false);
+            Flush(Pavers,nullptr,false);
         }
     }
 }
@@ -194,16 +196,21 @@ void FMarketBuilder::Tree(V P, float Size, ETree Kind)
     Size*=Habit.FRandRange(.92f,1.08f);
     Drift(P,194.);
     Frame(P);
-    Solid(V(0,0,125),V(144,144,250),false);
-    Town.Ring(V(0,0,0),105,100,20,16,Stone);
-    Town.Ring(V(0,0,19),91,90,7,16,Moss);
+    Solid(V(0,0,125),Owner.IsVale()?V(78,78,300):V(144,144,250),false);
+    if(!Owner.IsVale())
+    {
+        Town.Ring(V(0,0,0),105,100,20,16,Stone);
+        Town.Ring(V(0,0,19),91,90,7,16,Moss);
+    }
     FRandomStream Growth(Owner.Seed+int(P.X*13+P.Y*7));
-    for(int J=0;J<16;++J)
+    for(int J=0;!Owner.IsVale() && J<16;++J)
     {
         const V D=V::ForwardVector.RotateAngleAxis(22.5*J,V::UpVector);
         Town.Box(D*95+V(0,0,23),V(24,36,17),Stone*Growth.FRandRange(.79f,1.15f),FRotator(0,J*22.5,0));
-        Town.Crown(D*64+V(0,0,37),V(25,25,17),J%2 ? Leaf:Moss);
-        Town.Gem(D*72+V(0,0,54),V(6),J%2?Linen:Gold,4);
+        const double Rise=13+6*FMath::Sin(J*2.4+P.X*.01);
+        Town.Crown(D*64+V(0,0,34),V(25,25,Rise),J%2 ? Leaf:Moss);
+        if(J%3) Town.Gem(D*69+V(0,0,33+Rise),V(7,7,5),J%2?Linen:Gold,5);
+        else Town.Gem(D*51+V(0,0,31+Rise),V(9,7,6),Poppy,6);
     }
     // Taper each section into its successor. Extend the ends just enough to
     // conceal the joint where a branch changes direction.
@@ -292,7 +299,7 @@ void FMarketBuilder::Tree(V P, float Size, ETree Kind)
         }
         Flush();
         Town=MoveTemp(Sprays);
-        Flush(Owner.Needles,&NeedleUV)->SetCullDistance(7200);
+        Flush(Owner.Needles,&NeedleUV,true,7200);
         return;
     }
     const V Lean(Growth.FRandRange(-17,17),Growth.FRandRange(-19,19),(Broad?192:122)*Size);
@@ -317,7 +324,8 @@ void FMarketBuilder::Tree(V P, float Size, ETree Kind)
     // Pink cherries, white pears and a few non-flowering shade trees.
     FRandomStream Orchard(Owner.Seed+int(P.X*19-P.Y*31));
     const int Species=Broad || Tall ? 4:Orchard.RandRange(0,3);
-    const C Blossom=Dye(Species==0 ? 0xfff7df : Species<3 ? 0xff99b2 : 0xffd2db);
+    const C Blossom=!Owner.IsVale() && ((int(FMath::Abs(P.X+P.Y))/311)%3==1) && Species<4
+        ? Dye(0xffbaa5) : Dye(Species==0 ? 0xfff7df : Species<3 ? 0xff99b2 : 0xffd2db);
     const double Spread=Species==0 ? .80 : Species==4 ? .97 : 1.16;
     const int Count=Broad?28:Tall?21:15;
     for(int I=0; I<Count; ++I)
@@ -360,7 +368,7 @@ void FMarketBuilder::Tree(V P, float Size, ETree Kind)
                 // terminal twig, and rotate clusters independently of the leaves.
                 const V Fan=Side.RotateAngleAxis(Orchard.FRandRange(-29,29),Shoot)*Orchard.FRandRange(.59,.84);
                 const V Stem=End-Shoot*(Span*Orchard.FRandRange(.54,.75))+N*6;
-                const V Branch=Shoot*Span*.72;
+                const V Branch=Shoot*Span*(Owner.IsVale()?.72:.74+.16*FMath::Sin(End.X*.019));
                 const C Petals=Blossom*Orchard.FRandRange(.76f,1.13f);
                 const int Bud=Leaves.Points.Num();
                 for (V Q : {Stem-Fan,Stem+Fan,Stem+Fan+Branch,Stem-Fan+Branch})
@@ -476,6 +484,26 @@ void FMarketBuilder::Cart(V P, double Yaw)
     Barrel(V(-53,0,68));
     Crate(V(37,0,68));
     Town.Gem(V(74,-24,137),V(28,29,33),Sand,8);
+    // Luggage bows and the westbound coach's painted weather cloth.
+    if(P.X < -12000)
+    {
+        auto Bend=[](int I,double X)
+        {
+            const double A=I*UE_DOUBLE_PI/12;
+            return V(X,76*FMath::Cos(A),126+83*FMath::Sin(A));
+        };
+        for(int I=0;I<12;++I)
+        {
+            for(double X:{-91.,0.,91.}) Town.Beam(Bend(I,X),Bend(I+1,X),6,Bronze);
+            for(int J=-4;J<4;++J)
+            {
+                const double X=22.*J;
+                const V A=Bend(I,X),B=Bend(I+1,X),D=Bend(I+1,X+22),E=Bend(I,X+22);
+                Town.Quad(A,B,D,E,J%2?Jade:Linen);
+                Town.Quad(E,D,B,A,J%2?Jade:Linen);
+            }
+        }
+    }
 }
 
 void FMarketBuilder::Stall(V P, double Yaw, C Canvas, int Ware)
@@ -512,6 +540,45 @@ void FMarketBuilder::Stall(V P, double Yaw, C Canvas, int Ware)
         Town.RoundedBox(V(-158,I*48,202),V(6,48,26),Stripe,1.2);
         Town.Gem(V(-158,I*48,188),V(4,25,13),Stripe,14);
         Town.Beam(V(-163,I*48-24,193),V(-163,I*48+24,193),3,Gold);
+    }
+    // Each pitch has its own stock hung from the rear beam, clear of
+    // residents at the front. Stock colours repeat on the panelled counter.
+    Town.Plank(V(83,0,230),V(13,382,12),Oak);
+    for(int S:{-1,1})
+    {
+        Town.Rafter(V(98,183*S,158),V(83,119*S,230),10,Bronze);
+        Town.Rafter(V(-102,183*S,142),V(-102,123*S,214),9,Bronze);
+        Town.Plank(V(-119,0,47+32*S),V(7,370,8),Oak);
+        for(int Y:{59,175}) Town.Plank(V(-121,Y*S,46),V(7,10,87),Bronze);
+    }
+    for(int I=-2;I<=2;++I)
+    {
+        const V Hook(81,I*65,230);
+        Town.Beam(Hook,Hook-V(0,0,29),2,Brass);
+        const C Cloth=I%2?Canvas:Linen;
+        if(Ware==5)
+        {
+            for(int J=-2;J<=2;++J)
+            {
+                const V Root=Hook-V(0,0,24);
+                const V Tip=Root+V(-7,7*J,-44-8*(J%2));
+                Town.Beam(Root,Tip,3,Leaf);
+                Town.Gem(Tip,V(8,7,18),I%2?Dye(0x887393):Moss);
+            }
+        }
+        else if(Ware==9 || Ware==2)
+        {
+            Town.Plank(Hook-V(0,0,28),V(8,56,7),Oak);
+            Town.Box(Hook-V(5,0,69),V(6,46,86),Cloth);
+            for(int J:{68,97,105}) Town.Box(Hook-V(9,0,J),V(4,46,3),Gold);
+        }
+        else
+        {
+            const V Basket=Hook-V(0,0,74);
+            Town.Ring(Basket,16,26,33,12,Sand);
+            for(int Z:{2,10,18,26,31}) Town.Ring(Basket+V(0,0,Z),17+Z*.32,18+Z*.32,3,12,Bronze);
+            for(int S:{-1,1}) Town.Beam(Hook-V(0,0,16),Basket+V(0,S*24,34),2,Oak);
+        }
     }
     for(int K=-1;K<=1;++K)
     {

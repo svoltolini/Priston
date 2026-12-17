@@ -51,7 +51,14 @@ void FMarketBuilder::Canal()
                     const V P(X,Y+Step*(I+.5)/2,8);
                     Town.RoundedBox(P,V(61,Step*.5-2,18),Light,1.55);
                     for(int K=0;K<4;++K)
-                        Town.Box(P+V(-9*S,10*(K%2),-29-43*K),V(49,Step*.5-2,40),Stone*River.FRandRange(.6f,.95f));
+                        Town.Box(P+V(-9*S,10*(K%2),-29-43*K),V(49,Step*.5-2,40),(K==3?FMath::Lerp(Stone,Moss,.47f):Stone)*River.FRandRange(.6f,.95f));
+                }
+                if(J%4==2)
+                {
+                    Town.Box(V(X-23*S,Y,43),V(10,21,27),Jade);
+                    Town.Gem(V(X-31*S,Y,43),V(5,7,7),Brass);
+                    for(int K=0;K<3;++K)
+                        Town.Box(V(X-35*S,Y+K*7,-128-K*15),V(5,28-K*6,29),Moss*.61f);
                 }
                 if (J%3==1)
                     for(int K=0;K<46;++K)
@@ -94,6 +101,17 @@ void FMarketBuilder::Canal()
         Frame(V(Mid,Y,0));
         for(int S : {-1,1})
         {
+            const C Badge=Y<0?Jade:Y>0?Poppy:Brass;
+            for(int K=-3;K<=3;++K)
+            {
+                const V P(100*K,S*(W+32),38);
+                if(K || Y)
+                {
+                    Town.Box(P,V(34,8,34),Badge,FRotator(45,0,0));
+                    Town.Gem(P+V(0,6*S,0),V(8,3,8),Gold,6);
+                }
+                Town.Box(V(100*K,S*(W-59),.7),V(19,19,.9),Badge,FRotator(0,45,0));
+            }
             Town.Plank(V(0,S*(W-83),0),V(804,11,1),Bronze);
             Solid(V(0,W*S,40),V(812,46,88),false);
             for(int J=-8; J<8; ++J)
@@ -167,6 +185,9 @@ void FMarketBuilder::Pottery()
         Course(31,8,9,8,Glaze);
         Course(39,10,10,3,Gold);
         Course(42,7,7,.2,Dark);
+        Course(11,14,16,3,Celadon);
+        Town.Beam(P+V(0,8,33)*Size,P+V(0,21,29)*Size,2*Size,Glaze);
+        Town.Beam(P+V(0,21,29)*Size,P+V(0,14,17)*Size,2*Size,Glaze);
     };
     for(int S : {-1,1})
     {
@@ -193,8 +214,23 @@ void FMarketBuilder::Pottery()
     Town.Box(V(179,0,96),V(103,343,10),Sand);
     for(int I=-6;I<=6;++I) Town.Plank(V(135,I*24,46),V(9,22,78),Bronze);
     for(int I=-2;I<=2;++I) Jug(V(178,60*I,101), I%2?Celadon:Light,1.2);
+    for(int I=-4;I<=4;++I)
+    {
+        Town.Box(V(128,I*33,54),V(6,22,22),I%2?Celadon:Gold,FRotator(0,0,45));
+        Town.Ring(V(284,I*59,220),22,20,7,14,Clay);
+        Town.Gem(V(287,I*59,227),V(6,22,22),I%2?Celadon:Light,10);
+        Town.Gem(V(281,I*59,227),V(3,12,12),Gold,10);
+    }
+    Town.Plank(V(284,0,202),V(62,570,11),Bronze);
+    for(int S:{-1,1})
+    {
+        Town.Plank(V(-333,290*S,281),V(72,261,17),Jade);
+        Town.Rafter(V(-337,163*S,188),V(-337,227*S,274),15,Bronze);
+        Town.Plank(V(0,321*S,242),V(585,16,19),Celadon);
+        for(int K=-2;K<=2;++K) Town.Plank(V(K*133,327*S,137),V(9,11,214),Bronze);
+    }
     Lantern(V(241,0,218),.85,551,24400);
-    LightAt(V(-29,0,230),Dye(0xffd599),532,33100,EMarketGlow::Interior);
+    LightAt(V(-29,0,230),Dye(0xffd599),623,74600,EMarketGlow::Interior);
     Town.Beam(V(241,0,274),V(299,0,278),7,Iron);
     Flush(Owner.Paint); // Sheltered shelves and floor stay dry.
 
