@@ -1,0 +1,244 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1620" height="1482" viewBox="0 -34 540 494" role="img" aria-labelledby="title desc">
+  <title id="title">Windbell Vale · first hunting grounds west of Sunwell</title>
+  <desc id="desc">North is up. Arrive from Sunwell at the east bell. Pear Rows and Clover Fold are the two starter circuits. Hazel Rise and Reed Bend lead west across the stream to Bellscar. The central road is safe and has three campfires. Packs patrol Hazel Rise, Reed Bend and the south pasture of Bellscar. One map unit equals one metre.</desc>
+  <defs>
+    <pattern id="furrows" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(31)">
+      <path d="M2 0V8" stroke="#608345" stroke-width="3" opacity=".27"/>
+    </pattern>
+    <pattern id="trees" width="23" height="19" patternUnits="userSpaceOnUse" patternTransform="rotate(-17)">
+      <ellipse cx="10" cy="9" rx="5" ry="3.7" fill="#658450" opacity=".26"/>
+      <circle cx="9" cy="7" r="3.8" fill="#789552"/>
+      <circle cx="8" cy="6" r="2.6" fill="#c5d995"/>
+      <circle cx="10" cy="6" r="1.2" fill="#fff2cd"/>
+    </pattern>
+    <pattern id="rushes" width="22" height="18" patternUnits="userSpaceOnUse">
+      <path d="M3 5h8m3 8h5M8 14l-2-3m2 3 1-5m0 5 2-2" fill="none" stroke="#497965" stroke-linecap="round" opacity=".43"/>
+    </pattern>
+    <pattern id="flowers" width="26" height="16" patternUnits="userSpaceOnUse">
+      <path d="M8 7l-2-3m2 3 1-4m9 11 2-3" stroke="#648d57" fill="none" opacity=".6"/>
+      <circle cx="6" cy="4" r="1.6" fill="#fff3cd"/><circle cx="20" cy="11" r="1" fill="#fff3cd"/>
+    </pattern>
+    <g id="fir" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M0 0v-5" stroke="#69583b" stroke-width="2"/>
+      <path d="M-5-3l3-5h-2l4-9 4 9H2l3 5Z" fill="#456e5f"/>
+      <path d="M-5-3l3-5h-2l4-9v13Z" fill="#719478"/>
+    </g>
+    <g id="grove">
+      <use xlink:href="#fir" x="-7" y="5"/><use xlink:href="#fir" transform="translate(2 2) scale(1.26)"/>
+      <use xlink:href="#fir" transform="translate(10 6) scale(.76)"/>
+    </g>
+    <g id="bridge">
+      <path d="M-12-5H12V5H-12Z" fill="#ebc68a" stroke="#754c35"/>
+      <path d="M-8-5V5M-4-5V5M0-5V5M4-5V5M8-5V5" stroke="#a56c40" stroke-width=".8"/>
+    </g>
+    <g id="bell">
+      <circle cy="-7" r="2" fill="none" stroke="#634530" stroke-width="1.5"/>
+      <circle cy="5" r="2.5" fill="#634530"/>
+      <path d="M-7 4Q-5 2-5-1C-5-8 5-8 5-1Q5 2 7 4Z" stroke="#634530" stroke-width="1.5" fill="#efb447"/>
+      <path d="M-2-2v3" stroke="#ffedb7" stroke-width="1.5"/>
+    </g>
+    <g id="sprig" stroke="#fbf6db" stroke-width="1">
+      <path d="M0 6Q-10 0-7-5Q2-4 0 6M0 6Q-3-2 7-7Q9 2 0 6Z" fill="#20593c"/>
+    </g>
+    <g id="hearth">
+      <path d="M-6 4 6 7M6 4-6 7" stroke="#6d3f29" stroke-width="2" stroke-linecap="round"/>
+      <path d="M0 5Q-7 3-4-4L-2-2Q0-4 0-9C7-3 8 4 0 5Z" fill="#d55723" stroke="#fff4cf" stroke-width="1.1"/>
+      <path d="M0 4Q-2 2 0-3Q4 2 0 4" fill="#ffdf79"/>
+    </g>
+    <g id="pack" fill="#904328">
+      <circle r="10" fill="#fbe9ce" stroke="#904328" stroke-width="1.2" stroke-dasharray="2 1"/>
+      <path d="M-5 4Q-2-5 2 0Q9 7 1 5Q-6 7-5 4Z"/>
+      <circle cx="-5.8" cy="-1.4" r="1.55"/><circle cx="-2" cy="-4.7" r="1.8"/>
+      <circle cx="2" cy="-4.7" r="1.8"/><circle cx="5.8" cy="-1.4" r="1.55"/>
+    </g>
+    <g id="rare">
+      <path d="M0-10 3-3 10 0 3 3 0 10-3 3-10 0-3-3Z" fill="#8e3f32" stroke="#fff4da" stroke-width="1.5"/>
+    </g>
+    <circle id="stop" r="3.4" stroke="#fff6d9" stroke-width="1.6" fill="#293e38"/>
+    <path id="brook" d="M200 0C196 17 208 28 207 42S204 66 204 82V118C204 144 220 158 220 184V217C220 243 198 257 198 283V318C198 340 191 344 195 362S202 385 202 400"/>
+    <!-- Bézier approximation of the 48 radial samples in WindbellRim.h. -->
+    <path id="survey" d="M534.6 200.0
+      C535.7 208.6 532.9 217.1 528.6 225.2
+      C524.3 233.3 511.7 239.7 509.2 247.5
+      C506.6 255.2 512.1 265.1 512.2 274.3
+      C512.4 283.5 513.0 293.6 509.9 302.6
+      C506.8 311.6 502.3 320.5 494.3 327.5
+      C486.2 334.4 475.7 339.9 463.0 343.0
+      C450.3 346.1 429.6 341.0 420.1 344.9
+      C410.5 348.7 409.3 361.7 401.4 368.5
+      C393.5 375.4 385.7 384.1 373.6 385.3
+      C361.5 386.6 344.1 374.3 333.2 374.8
+      C322.4 375.3 314.4 386.0 303.7 389.4
+      C292.9 392.7 281.5 395.1 270.0 394.8
+      C258.5 394.5 247.4 390.5 236.7 387.6
+      C225.9 384.7 216.9 377.8 205.8 377.3
+      C194.8 376.9 177.9 387.5 167.2 383.9
+      C156.5 380.3 156.5 361.5 147.3 357.4
+      C138.1 353.4 120.2 358.8 107.1 357.2
+      C94.0 355.7 79.3 354.2 69.7 348.4
+      C60.2 342.5 56.5 332.5 52.4 323.7
+      C48.2 314.9 49.0 304.2 45.3 296.1
+      C41.5 288.0 35.3 281.1 28.8 274.0
+      C22.3 266.9 8.7 261.0 5.8 252.4
+      C2.9 243.9 11.6 233.7 12.5 225.1
+      C13.3 216.6 11.6 208.4 10.5 200.0
+      C9.5 191.6 4.1 182.7 6.3 174.3
+      C8.6 165.8 20.6 159.0 23.8 151.1
+      C27.0 143.2 22.8 133.4 26.3 125.2
+      C29.7 117.1 41.1 111.9 43.9 103.3
+      C46.7 94.7 43.5 82.8 44.7 71.9
+      C45.8 61.0 43.5 46.3 51.2 37.9
+      C58.9 29.5 73.0 25.7 87.7 24.0
+      C102.4 22.3 122.2 27.7 136.6 28.9
+      C151.0 30.1 164.5 32.3 175.1 30.4
+      C185.8 28.4 193.4 20.2 203.5 16.3
+      C213.7 12.4 224.4 8.7 235.7 7.1
+      C247.0 5.4 258.6 5.1 270.0 6.6
+      C281.4 8.1 291.7 15.7 302.7 15.8
+      C313.8 15.9 327.1 8.6 339.5 7.8
+      C352.0 6.9 366.0 5.0 375.9 10.6
+      C385.8 16.2 386.3 34.7 394.7 40.0
+      C403.2 45.2 418.8 42.3 431.4 44.2
+      C444.0 46.1 457.9 47.9 470.1 51.8
+      C482.3 55.7 494.3 60.5 503.7 67.2
+      C513.1 73.8 522.4 81.1 525.6 90.7
+      C528.8 100.3 524.0 112.5 521.4 122.9
+      C518.9 133.2 510.6 143.9 510.5 152.3
+      C510.4 160.6 517.9 167.5 521.9 175.4
+      C525.9 183.3 533.5 191.4 534.6 200.0Z"/>
+    <clipPath id="meadow"><use xlink:href="#survey"/></clipPath>
+    <style>
+      text {font-family:'Helvetica Neue',Arial,sans-serif;fill:#273e38}
+      .caps {font-weight:700;letter-spacing:1.2px;font-size:7px}
+      .district {font-family:Georgia,serif;font-weight:bold;font-size:12px}
+      .name {font-size:8px;font-weight:600}
+      .trail {fill:none;stroke:#85633c;stroke-width:1.7;stroke-dasharray:3 3;stroke-linecap:round}
+      .loop {stroke-width:2.3;stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect y="-34" width="540" height="494" fill="#f9f3df"/>
+  <text x="12" y="-11" font-size="19" style="font-family:Georgia,serif">Windbell Vale</text>
+  <text class="caps" x="528" y="-12" text-anchor="end">HUNTING GROUNDS   /   01 OF 20</text>
+  <use xlink:href="#survey" fill="#5f7957" stroke="#cdd3a2" stroke-width="9"/>
+  <g clip-path="url(#meadow)">
+  <use xlink:href="#survey" fill="#d3e3b3"/>
+  <!-- Fields, cut banks and the stream. The crossings are open year round. -->
+  <path d="M29 65 115 23 176 36 192 94 163 165 121 182 104 217 166 229 183 306 139 364 62 346 20 290 26 216 12 154Z" fill="#aacaa0"/>
+  <g fill="none" stroke="#93a17d" stroke-width="1" opacity=".75">
+    <path d="M32 75Q63 27 139 32T166 156M29 83Q59 36 131 40T158 151M23 115Q69 66 118 78T129 155"/>
+    <path d="M21 249Q24 358 97 358T178 276M28 237Q32 345 101 345T173 266M46 255Q50 327 107 334T170 285"/>
+    <path d="M16 134Q55 151 44 191T31 241M21 127Q76 148 57 199T45 239"/>
+  </g>
+  <path d="M226 48 317 26 368 56 350 167 250 180 219 124Z" fill="#bace90"/>
+  <path d="M226 48 317 26 368 56 350 167 250 180 219 124Z" fill="url(#furrows)"/>
+  <path d="M381 53 464 42 511 82 496 160 384 175Z" fill="url(#trees)"/>
+  <path d="M214 276Q247 263 245 222L350 230 362 313 319 373 225 354Z" fill="#aecfbc"/>
+  <path d="M214 276Q247 263 245 222L350 230 362 313 319 373 225 354Z" fill="url(#rushes)"/>
+  <path d="M395 218 519 227 508 321 452 354 380 327 370 253Z" fill="#c4d899"/>
+  <path d="M395 218 519 227 508 321 452 354 380 327 370 253Z" fill="url(#flowers)"/>
+  <g fill="none">
+    <use xlink:href="#brook" stroke="#6c9e94" stroke-width="13"/>
+    <use xlink:href="#brook" stroke="#83bebd" stroke-width="10"/>
+    <use xlink:href="#brook" stroke="#cbe1cc" stroke-width="1.2" stroke-dasharray="6 12"/>
+  </g>
+  <g>
+    <use xlink:href="#grove" x="65" y="89"/><use xlink:href="#grove" x="155" y="49"/>
+    <use xlink:href="#grove" x="79" y="168"/><use xlink:href="#grove" x="24" y="184"/>
+    <use xlink:href="#grove" x="61" y="310"/><use xlink:href="#grove" x="147" y="345"/>
+    <use xlink:href="#grove" x="181" y="235"/><use xlink:href="#grove" x="187" y="82"/>
+    <use xlink:href="#grove" x="233" y="46"/><use xlink:href="#grove" x="358" y="43"/>
+    <use xlink:href="#grove" x="407" y="69"/><use xlink:href="#grove" x="509" y="149"/>
+    <use xlink:href="#grove" x="391" y="352"/><use xlink:href="#grove" x="503" y="309"/>
+    <use xlink:href="#grove" x="236" y="345"/><use xlink:href="#grove" x="358" y="245"/>
+    <use xlink:href="#fir" x="368" y="134"/><use xlink:href="#fir" x="361" y="331"/>
+  </g>
+  <use xlink:href="#survey" stroke="#638155" stroke-width="16" fill="none" opacity=".45"/>
+  <use xlink:href="#survey" stroke="#315948" stroke-width="4" fill="none"/>
+  </g>
+  <!-- Dashed connectors do not add to the five closed laps. -->
+  <path class="trail" d="M510 200 475 165M510 200 475 235M413 164 395 200 414 235M390 118 355 111M383 272 352 286M316 160V240M236 104H168M232 298H198L161 301M134 156V200L148 243M74 98 79 56 132 57"/>
+  <path d="M134 200H537" stroke="#9a7546" stroke-width="10" stroke-linecap="round"/>
+  <path d="M134 200H537" stroke="#fff3c9" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="510" cy="200" r="20" fill="#faefca" stroke="#9a7546" stroke-dasharray="2 2"/>
+  <use xlink:href="#bridge" x="204" y="104"/><use xlink:href="#bridge" x="220" y="200"/>
+  <use xlink:href="#bridge" x="198" y="298"/>
+  <use xlink:href="#bell" x="510" y="200"/><use xlink:href="#fir" x="134" y="205"/>
+  <path d="M526 200H539m-5-4 5 4-5 4" fill="none" stroke="#6a5032" stroke-width="1.6"/>
+  <text class="caps" x="278" y="202.5" text-anchor="middle">BELL ROAD</text>
+  <g class="name" text-anchor="middle">
+    <text x="449" y="202.5">To Sunwell</text>
+    <text x="161" y="179">White Fir</text>
+    <text x="258" y="189">Cart Bridge</text>
+    <text x="502" y="175">East Bell</text>
+  </g>
+  <!-- A second den sits halfway along every leg. -->
+  <g class="loop">
+    <polygon id="pear" points="475,165 487,112 435,80 390,118 413,164" fill="#e2edbb" stroke="#417049"/>
+    <polygon id="clover" points="475,235 477,290 425,319 383,272 414,235" fill="#e2edbb" stroke="#417049"/>
+    <polygon id="hay" points="316,160 355,111 324,57 264,53 236,104 256,157" fill="#d4e4ab" stroke="#68822d"/>
+    <polygon id="reed" points="316,240 352,286 326,343 265,351 232,298 259,248" fill="#c8e5da" stroke="#2a7068"/>
+    <polygon id="scar" points="134,156 168,104 132,57 74,98 46,150 41,207 52,266 94,318 161,301 148,243 86,205" fill="#c9dcc1" stroke="#2c5847"/>
+  </g>
+  <path class="trail" d="M41 207 86 205"/>
+  <g id="sites">
+    <use xlink:href="#stop" x="475" y="165"/><use xlink:href="#stop" x="487" y="112"/>
+    <use xlink:href="#stop" x="435" y="80"/><use xlink:href="#stop" x="390" y="118"/><use xlink:href="#stop" x="413" y="164"/>
+    <use xlink:href="#stop" x="475" y="235"/><use xlink:href="#stop" x="477" y="290"/>
+    <use xlink:href="#stop" x="425" y="319"/><use xlink:href="#stop" x="383" y="272"/><use xlink:href="#stop" x="414" y="235"/>
+    <use xlink:href="#stop" x="316" y="160"/><use xlink:href="#stop" x="355" y="111"/>
+    <use xlink:href="#stop" x="324" y="57"/><use xlink:href="#stop" x="264" y="53"/>
+    <use xlink:href="#stop" x="236" y="104"/><use xlink:href="#stop" x="256" y="157"/>
+    <use xlink:href="#stop" x="316" y="240"/><use xlink:href="#stop" x="352" y="286"/>
+    <use xlink:href="#stop" x="326" y="343"/><use xlink:href="#stop" x="265" y="351"/>
+    <use xlink:href="#stop" x="232" y="298"/><use xlink:href="#stop" x="259" y="248"/>
+    <use xlink:href="#stop" x="134" y="156"/><use xlink:href="#stop" x="168" y="104"/>
+    <use xlink:href="#stop" x="132" y="57"/><use xlink:href="#stop" x="74" y="98"/>
+    <use xlink:href="#stop" x="46" y="150"/><use xlink:href="#stop" x="41" y="207"/>
+    <use xlink:href="#stop" x="52" y="266"/><use xlink:href="#stop" x="94" y="318"/>
+    <use xlink:href="#stop" x="161" y="301"/><use xlink:href="#stop" x="148" y="243"/>
+    <use xlink:href="#stop" x="86" y="205"/>
+  </g>
+  <use xlink:href="#rare" x="79" y="56"/><use xlink:href="#bell" transform="translate(63 46) rotate(-26) scale(.8)"/>
+  <use xlink:href="#sprig" x="499" y="92"/><use xlink:href="#sprig" x="462" y="323"/>
+  <use xlink:href="#sprig" x="219" y="311"/><use xlink:href="#sprig" x="180" y="282"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(440 99)">
+      <path d="M0-5C-4-5-3 0-6 3A6.5 5.5 0 1 0 6 3C3 0 4-5 0-5Z" fill="#dfac49" stroke="#986733"/>
+      <path d="M0-5Q0-8-2-9" fill="none" stroke="#70512d" stroke-width="1.5"/>
+      <path d="M0-6Q2-11 8-8Q6-4 0-6" fill="#4e7d45"/>
+    </g>
+    <g transform="translate(433 250)" fill="#578656">
+      <path d="M0 0Q0 6-5 9" stroke="#578656" stroke-width="1.4" fill="none"/>
+      <circle cx="-4" cy="2" r="4.4"/><circle cx="4" cy="2" r="4.4"/><circle cy="-5" r="4.4"/>
+    </g>
+    <use xlink:href="#grove" x="112" y="98"/>
+  </g>
+  <use xlink:href="#hearth" x="501" y="193"/><use xlink:href="#hearth" x="235" y="207"/>
+  <use xlink:href="#hearth" x="142" y="193"/>
+  <circle cx="466" cy="165" r="3.5" fill="#ffd474" stroke="#705727"><title>Bell Thief</title></circle>
+  <use xlink:href="#pack" x="295" y="105"/><use xlink:href="#pack" x="289" y="298"/>
+  <use xlink:href="#pack" x="101" y="260"/>
+  <g text-anchor="middle">
+    <text class="district" x="440" y="122">Pear Rows</text><text class="caps" x="440" y="137">SOLO</text>
+    <text class="district" x="434" y="271">Clover Fold</text><text class="caps" x="434" y="286">SOLO</text>
+    <text class="district" x="295" y="85">Hazel Rise</text><text class="caps" x="295" y="128">THORNSHOTS</text>
+    <text class="district" x="289" y="277">Reed Bend</text><text class="caps" x="289" y="320">BROOK SEERS</text>
+    <text class="district" x="110" y="117">Bellscar</text>
+    <text class="name" x="101" y="240">South pasture</text><text class="caps" x="101" y="283">WARDENS</text>
+  </g>
+  <g class="caps" text-anchor="middle"><text x="514" y="18">N</text><path d="M514 22 508 38 514 34 520 38Z" fill="#273e38"/></g>
+  <circle cx="24" cy="443" r="3.5" fill="#ffd474" stroke="#705727"/><text x="39" y="446" class="name">Bell Thief</text>
+  <use xlink:href="#hearth" x="211" y="443"/><text class="name" x="223" y="446">Campfire</text>
+  <use xlink:href="#pack" x="317" y="443"/><text class="name" x="332" y="446">Pack clearing</text>
+  <path d="M416 375v6h100v-6M466 381v-6" stroke="#273e38" stroke-width="1.4" fill="none"/>
+  <text x="466" y="393" class="name" text-anchor="middle">100 m</text>
+  <g class="name">
+    <path d="M14 418h19" stroke="#417049" stroke-width="2.3"/><circle cx="24" cy="418" r="3.5" fill="#293e38" stroke="#fff6d9"/>
+    <text x="39" y="421">Hunt circuit</text>
+    <path d="M117 418h18" class="trail"/><text x="140" y="421">Link trail</text>
+    <path d="M211 418h18" stroke="#9a7546" stroke-width="6"/><path d="M211 418h18" stroke="#fff3c9" stroke-width="4"/>
+    <text x="235" y="421">Safe road</text>
+    <use xlink:href="#sprig" x="317" y="418"/><text x="330" y="421">Gathering</text>
+    <use xlink:href="#rare" x="413" y="418"/><text x="427" y="421">Vale Wyrm</text>
+  </g>
+</svg>

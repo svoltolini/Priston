@@ -1,0 +1,80 @@
+# The people of Sunwell
+
+Sunwell is a lakeside guild town inspired by late-medieval Alpine Europe, with a little magic in the paving on the eastern quay.
+
+See the [twelve-person schedule, delivery and workshop](RESIDENT_ROUTINES.md) for the current build.
+
+## Take a walk
+
+Start by the fountain and speak to Mira. Look left from the starting view for the green pottery stall and red fruit stall. Choose **Walk to portal** to meet Aldren on the eastern quay. Find Tobin on the central pier across the river mouth. Click a resident or their name. **Hear again** repeats the same reading. **Farewell** or **Escape** returns to the street. Use **N** to advance the light between visits.
+
+| Resident | Where to find them | Listen for | Local outfit |
+| --- | --- | --- | --- |
+| Mira, town guide | Fountain, beside the tiles | She knows who made the fountain and which hearth stays lit till dawn. | Original burgundy coat and feathered hat |
+| Rowan, orchard grower | Red and cream fruit awning | “Try a pear. That funny little one on the end is the sweetest of the lot.” His leftovers go to the inn. | 02, straw hat and rolled sleeves |
+| Oswin, guild potter | Green awning, behind the fountain approach | “Tap the rim with your nail. Hear it ring?” At night he's waiting for the kiln to cool. | 25, leather apron and coif |
+| Aldren, keeper of Starwater | Starwater Court, beside the compass on the eastern quay | “I heard the stones hum last night. Just for a moment, I thought someone had answered.” | 22, burgundy coat and blue belt |
+| Tobin, lake ferryman | Left rail of the central pier, near the net | “Keep still a moment. There's a trout under that boat as long as my arm.” The evening line points back to the cathedral. | 19, green hat and shoulder wrap |
+| Master Anselm, university magician | Reading desk on the east side of the outdoor court | “Pick a place you know. Now watch where the light goes.” At night he remembers his first lesson. | 28, red cap and blue cape |
+| Silvan, apothecary | Blue bottles under the brown awning beside Oswin | “First lesson with Anselm? Take a little blue with you.” Look for the silver threads by lamplight. | 09, black beret and burgundy hood |
+
+Watch from a few steps away. Mira waves near the fountain. In the detailed local build, Rowan turns a pear in his hand, Oswin examines a glazed jug, Aldren traces a brass star and Tobin gathers a coil of line. Anselm reads by the light of a small star. Silvan lifts a blue flask to inspect it. Each pauses to greet visitors and returns to work afterwards. Each has British English day and night readings plus contextual dialogue. The original rigs have timed jaw and lip movements.
+
+### First playable test
+
+1. **Learn Waylight** at Priston University. Use **Walk to university**, then click Master Anselm or his name. The first lesson is free and includes one cast.
+2. Choose **Practise**, then **Market fountain**. A trail of sparks marks a walkable route for up to a minute. Steer as usual. **Escape** closes the destination list without spending mana.
+3. Choose **Find Silvan** or click the apothecary, his name or the flask sign. Spend one of twelve trial coins on a small mana draught. **Hear again** only replays the greeting.
+4. Choose **Farewell** and **Drink draught**. A full mana reserve leaves the bottle untouched. Use **Waylight** from the street and select **Sun Gate**.
+5. The skill and supplies last for this session. When the purse and bag are empty and the last cast is spent, **Find Anselm** and ask him to **Restore mana**. You can also buy a draught before the lesson and use **Find Anselm** from the street.
+
+## Market trades
+
+Twelve residents now speak in Sunwell. Press **V** to visit a trader from the bag. Silvan sells three potions for one coin each. The red cross marks life, the blue gem marks mana and the green leaf marks stamina.
+
+### Preparing for a journey
+
+| Resident | Where to find them | What to come back for |
+| --- | --- | --- |
+| Reto, outfitter | Ochre awning across the fountain. Look for boots beside the bread. | Buy trail boots, a belt, a plain clasp or rye bread. Sell unworn goods from his stall for one coin each. |
+| Lukas, guild smith | Covered forge with a sun emblem inside Sun Gate. | Upgrade Reto’s cloak clasp using the starter sunstone and two coins. Cancel for free or confirm once. |
+
+Mira can give directions from the fountain. Let players recognise each trade by its sign and a short label beside the name on hover. Keep all four at their posts after dark. Use a distinct work gesture and a short British English greeting for each. Reto and Lukas use local presets 17 and 20 respectively.
+
+| Resident | At work | Day | Night |
+| --- | --- | --- | --- |
+| Reto | Checks the stitching on a boot | “Try them both on. The cobbles will soon tell you.” | “Heading out this late? I’ve a loaf left under the cloth.” |
+| Lukas | Turns a finished clasp over in his palm | “See the little sun on the back? That was my mother’s mark.” | “I can hear the last cart coming up the hill. Loose wheel again.” |
+
+For the next test, buy a plain clasp from Reto and take it to Lukas with a sample of the required material. Preview the upgrade, cancel, then confirm once. Verify the old clasp, material and fee are exchanged for one upgraded clasp. Introduce the full catalogue, equipment bonuses and permanent inventory with the later [item and trading milestones](ROADMAP.md). Only show actions that work in the current build.
+
+### Life around the mill and inn
+
+| Resident and first post | What the player sees | Day | Night |
+| --- | --- | --- | --- |
+| Ulrich, miller · [Sun Mill](Views/SunMill.jpg), beside the grain sacks | He rubs a pinch of flour between his fingers, then brushes his apron. Leave both ends of the bridge open. | “Hear that little knock every turn? My father could pick it out from the far end of town.” | “Last sack’s for the Sun and Bell. Elsbet likes to start her pastry before dawn.” |
+| Matthias, bell ringer · cathedral porch, beside the tower | He checks a frayed bell rope and looks towards the lake when the bell rings. Keep the central doors clear. | “Tobin reckons he can tell which of us is ringing, even in a fog.” | “I give the rope one last tug for the boats still out on the lake.” |
+| Elsbet, innkeeper · [Sun & Bell](Views/SunBell.jpg), at a board outside the doorway | She crimps a pie crust, then wipes flour from her hands to greet the player. Leave the tavern entrance usable. | “If Rowan asks, the pears went in the pie. Well, most of them.” | “Ulrich’s flour, Rowan’s pears. All I need now is a little patience.” |
+
+**Street playtest.** Walk to Sun Mill and cross to the sacks. Visit Matthias beside the cathedral tower. At sunset follow Rowan from the red stall to Elsbet’s outdoor board. Talk to either resident on the way. Return in the morning to check the board for a pie. Use the inn entrance as usual.
+
+## Later neighbours and schedules
+
+The following are proposals. Keep the main lanes and the approaches to doors clear. Give each new voice someone to know, a job to finish and one reason to return at a different hour.
+
+| Resident | Day post → evening post | First line | Connection |
+| --- | --- | --- | --- |
+| Agnes, master weaver | Cloth gallery → inn bench | “That blue took three dips. Mind you don't brush against it.” | Dyes, clothing and guild work |
+| Kaspar, gate warden | Inside Sun Gate → orchard fire court | “Wet boots, dry cloak. Come by boat, did you?” | Road conditions |
+| Leona, ledger keeper | Priston National Bank counter → counting room | “Two marks in the book and a cut in the tally. Now we both hold proof.” | Deposits and storage |
+| Konrad, clerk of the assembly | Registry doorway → civic arcade | “Mind the wax. The seal is still warm.” | Civic notices |
+| Brida, university scribe | Reading court → library desk | “A steady hand first. Then I'll let you near the good vellum.” | Keeps the spell index and directs students to Anselm for lessons |
+| Jost, stone mason | Canal crossing → west quay | “Look for the little star I cut beneath the arch. My daughter chose it.” | A link between the bridges and Starwater |
+
+## Art and interaction
+
+- Keep the silhouettes readable from above. Use straw and rolled linen for orchard work, glazed clay and a worn apron for the potter, richer dyed wool for civic roles. Repeat the same hues in canvas and shutters.
+- Work outward from the actors. The stalls have timber trays, loaves, handled jugs, pears and a brass balance. Next add a cooper's bench beside the quay, wool drying beneath the galleries, quills and wax at the bank, and a rope wheel near the cathedral.
+- Keep Starwater and future portals in the paving. A person can cross the circle without accidental travel. Once destinations exist, the player should choose a destination explicitly.
+- Once the delivery works on crowded streets, try short evening routes for Ulrich to the bread stall and Matthias to the tower steps. Moving Elsbet indoors needs a separate entrance transition.
+- Keep spoken lines short and optional. Avoid repeated proximity chatter. Next test character facial rigs and gestures, then tune the full HUD, type, subtitle size, voice volume and language controls. New translations should share the existing line keys and use a separate voice folder for each locale.

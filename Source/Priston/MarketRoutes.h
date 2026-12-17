@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "MarketPortal.h"
 
 // Negative distances are inside the public carriageway. Geometry, lights
 // and the automated clearance check all use the same plan in centimetres.
@@ -10,12 +11,22 @@ inline const FVector Market(-555,-136,0);
 inline constexpr double GateX=-5550.;
 inline constexpr int WallEnd=2480;
 inline const FVector Hearth(-6750,0,0);
-inline constexpr int CrossStreets[]={-10800,-7200,-3600,3600,6230};
+inline constexpr int MillBridge=-10800;
+inline const FVector Mill(3250,MillBridge,0);
+inline const FVector WheelHub(2703,MillBridge+1000,37);
+inline constexpr float WheelDegrees=11.5f;
+inline double Crown(double X)
+{
+    return FMath::Max(0.,92.*(1.-FMath::Square((X-2450.)/400.)));
+}
+inline constexpr int CrossStreets[]={MillBridge,-7200,-3600,3600,6230};
 inline const FName GateDoor(TEXT("SunGateDoor"));
 
 inline FVector Bunting(int Side, double T)
 {
-    return FVector(1236+420*T,Side*(1036+1090*T),429-82*FMath::Sin(T*UE_DOUBLE_PI));
+    // The western line follows the edge of the red awning and leaves
+    // the tavern sign, door and landing visible from the square.
+    return FVector(1236+(Side<0 ? -271 : 420)*T,Side*(1036+1090*T),429-82*FMath::Sin(T*UE_DOUBLE_PI));
 }
 
 // The four projecting arms are fixed to the piers, clear of the bridge deck.
@@ -62,6 +73,12 @@ inline double LakeVerge(double X, double Y)
         const double Quay=FMath::Abs(Y-12540.)-254.;
         const double Approach=FMath::Max(FMath::Abs(Y-8120.)-192.,Axis-1890.);
         Edge=FMath::Min(Edge,FMath::Min(FMath::Min(Avenue,Plaza),FMath::Min(Quay,Approach)));
+    }
+    if(X>=2850 && X<=5950 && Y>6200)
+    {
+        const double Axis=FMath::Abs(X-MarketPortal::Base.X);
+        const double Court=FMath::Max(Axis-816.,FMath::Abs(Y-MarketPortal::Base.Y)-940.);
+        Edge=FMath::Min3(Edge,Court,Axis-261.);
     }
     if(Run>5950)
     {

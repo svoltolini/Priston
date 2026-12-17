@@ -20,6 +20,8 @@ public:
     void Start(float InitialHour, int32 Seed, EPristonSeason Season, bool bStorm);
     void Advance(float Dt, float CycleMinutes, bool bAutomatic);
     void NextLight();
+    // Non-serialised count of real midnights. Previewing a season is not a day.
+    int64 SunwellDay() const { return Midnights; }
     void NextSeason();
     void ToggleShower();
     UFUNCTION(BlueprintPure, Category="Climate")
@@ -28,6 +30,7 @@ public:
     int32 DayOfSeason() const { return Day%2+1; }
     UFUNCTION(BlueprintPure, Category="Climate")
     float SolarAltitude() const;
+    float FreshSnow() const;
     UFUNCTION(BlueprintPure, Category="Climate")
     float SolarArc() const { return 65.f+6.f*Weights.G-22.f*Weights.A-7.f*Weights.B; }
     UFUNCTION(BlueprintCallable, Category="Climate")
@@ -42,6 +45,7 @@ public:
     // Spring, summer, autumn and winter. The four weights always sum to one.
     UPROPERTY(BlueprintReadOnly, Category="Climate") FLinearColor Weights = FLinearColor(1,0,0,0);
 private:
+    int64 Midnights=0;
     void Schedule(bool bStorm);
     void BeginSeason(bool bPreview);
     float Tilt() const { return .24f*Weights.G-.27f*Weights.A-.06f*Weights.B; }

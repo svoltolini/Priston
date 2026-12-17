@@ -4,7 +4,7 @@ import unreal as ue
 import sys
 
 sys.path.insert(0, str(Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())) / "Scripts"))
-from weather_art import weather_materials, winter_paint
+from weather_art import Surface, cobbles, river, weather_materials, winter_paint, starwater
 
 TOOLS = ue.AssetToolsHelpers.get_asset_tools()
 ASSETS = ue.get_editor_subsystem(ue.EditorAssetSubsystem)
@@ -70,13 +70,13 @@ def material():
         assert not errors, errors
         assert ASSETS.save_loaded_asset(mat, False)
     assert "Radiance" in [str(key) for key in edit.get_vector_parameter_names(mat)]
-    winter_paint(mat, craft_texture("T_Current"))
+    winter_paint(mat, craft_texture)
     return mat
 
 
-def craft_texture(name):
+def craft_texture(name, refresh=False):
     path = "/Game/Art/" + name
-    if not ASSETS.does_asset_exist(path):
+    if refresh or not ASSETS.does_asset_exist(path):
         folder = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Blender"
         task = ue.AssetImportTask()
         task.set_editor_property("automated", True)
@@ -84,6 +84,7 @@ def craft_texture(name):
         task.set_editor_property("destination_path", "/Game/Art")
         task.set_editor_property("destination_name", name)
         task.set_editor_property("factory", ue.TextureFactory())
+        task.set_editor_property("replace_existing", refresh)
         TOOLS.import_asset_tasks([task])
         texture = ASSETS.load_asset(path)
         assert isinstance(texture, ue.Texture2D), name
@@ -93,8 +94,15 @@ def craft_texture(name):
     return ASSETS.load_asset(path)
 
 
+def city_texture(name):
+    # Keep shared shaders and the Vale on their original sources.
+    replacement = {"T_CraftDetail":"T_BellJoinery","T_Current":"T_BellWater",
+                   "T_Limewash":"T_BellRender","T_Sett":"T_BellPaving"}.get(name)
+    return craft_texture(replacement if replacement and ASSETS.does_asset_exist("/Game/Art/"+replacement) else name)
+
+
 def craft_material(leaves=False):
-    tex = craft_texture("T_LeafSpray" if leaves else "T_CraftDetail")
+    tex = city_texture("T_LeafSpray" if leaves else "T_CraftDetail")
     mat = create("/Game/Art", "M_Leaves" if leaves else "M_Craft", ue.Material, ue.MaterialFactoryNew())
     edit = ue.MaterialEditingLibrary
     if edit.get_num_material_expressions(mat):
@@ -154,8 +162,8 @@ def craft_material(leaves=False):
     return mat
 
 
-def import_model(name, folder):
-    fbx = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / "Blender" / (name+".fbx")
+def import_model(name, folder, source="Blender"):
+    fbx = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir())) / source / (name+".fbx")
     assert fbx.is_file(), fbx
     options = ue.FbxImportUI()
     options.set_editor_property("automated_import_should_detect_type", False)
@@ -166,6 +174,9 @@ def import_model(name, folder):
     data.set_editor_property("combine_meshes", True)
     data.set_editor_property("auto_generate_collision", False)
     data.set_editor_property("generate_lightmap_u_vs", False)
+    # The craft exporter weights corner normals across the rounded mouldings.
+    if name not in ("SM_SunGate", "SM_Cathedral"):
+        data.set_editor_property("normal_import_method", ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     data.set_editor_property("vertex_color_import_option", ue.VertexColorImportOption.REPLACE)
     task = ue.AssetImportTask()
     task.set_editor_property("automated", True)
@@ -178,6 +189,30 @@ def import_model(name, folder):
     meshes = [o for o in task.get_objects() if isinstance(o, ue.StaticMesh)]
     assert len(meshes) == 1, meshes
     return meshes[0]
+
+
+def refresh_crafts(inn_only=False):
+    # Preserve asset paths, references and materials. The working packages
+    # are transient inputs, never saved or attached to BP_Sunwell.
+    editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+    for key in ("SunBell", "Guildhall", "Weaver", "Malthouse", "CountingHouse", "Dyers", "KilnRoof", "FishingSkiff"):
+        if inn_only and key != "SunBell":
+            continue
+        name = "SM_" + key
+        mesh = ASSETS.load_asset("/Game/Art/" + name)
+        assert mesh and editor.get_lod_count(mesh) == 3, name
+        original = mesh.get_bounds().box_extent
+        levels = [import_model(name + suffix, "/Game/Art/Working", "Lane/Models")
+                  for suffix in ("", "_LOD1", "_LOD2")]
+        assert (levels[0].get_bounds().box_extent - original).length() < 5, name
+        for i, model in enumerate(levels):
+            assert editor.set_lod_from_static_mesh(mesh, i, model, 0, True) == i
+        assert editor.set_lod_screen_sizes(mesh, [1., .40, .16])
+        assert editor.get_lod_count(mesh) == 3
+        assert ASSETS.save_loaded_asset(mesh, False)
+        sizes = [editor.get_number_verts(mesh, i) for i in range(3)]
+        assert sizes[0] > sizes[1] > sizes[2] > 0, (name, sizes)
+        ue.log(f"Smoothed {name} {sizes}")
 
 
 def landmark_mesh(name, width_cm, height_cm, lods=False):
@@ -202,11 +237,16 @@ def landmark_mesh(name, width_cm, height_cm, lods=False):
     return mesh
 
 
+def waterside():
+    return dict(sun_bell=landmark_mesh("SM_SunBell", 794, 1319, True),
+                fishing_skiff=landmark_mesh("SM_FishingSkiff", 514, 136, True))
+
+
 def landmarks():
     timber = craft_material()
     leaves = craft_material(True)
     weather = weather_materials(create, craft_texture, timber, leaves)
-    return dict(**weather, sun_gate=landmark_mesh("SM_SunGate", 1312, 1235),
+    return dict(**weather, **waterside(), portal_paint=starwater(create, craft_texture), sun_gate=landmark_mesh("SM_SunGate", 1312, 1235),
                 cathedral=landmark_mesh("SM_Cathedral", 1916, 2182),
                 craft_paint=timber, leaf_paint=leaves,
                 guildhall=landmark_mesh("SM_Guildhall", 788, 1051, True),
@@ -287,7 +327,46 @@ def build():
     ue.log("PRISTON_MARKET_SAVED")
 
 
-if "-MarketSeasons" in ue.SystemLibrary.get_command_line():
+if "-SunwellSurfaces" in ue.SystemLibrary.get_command_line():
+    for mask in ("Joinery","Render","Water","Paving"):
+        tex = craft_texture("T_Bell"+mask, True)
+        assert not tex.get_editor_property("srgb")
+        assert tex.get_editor_property("compression_settings") == ue.TextureCompressionSettings.TC_MASKS
+        ue.log("Sunwell linear mask "+tex.get_name())
+    for name in ("Craft","River","Cobbles"):
+        ue.MaterialEditingLibrary.delete_all_material_expressions(ASSETS.load_asset("/Game/Art/M_"+name))
+    weather_materials(create, city_texture, craft_material(), ASSETS.load_asset("/Game/Art/M_Leaves"))
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-SunwellCraft" in ue.SystemLibrary.get_command_line():
+    refresh_crafts("-InnOnly" in ue.SystemLibrary.get_command_line())
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-MarketAlpine" in ue.SystemLibrary.get_command_line():
+    # Leave the map, Blueprints and cast intact.
+    if "-MarketSmooth" in ue.SystemLibrary.get_command_line():
+        refresh_crafts()
+    material()
+    weather_materials(create, craft_texture, craft_material(), craft_material(True))
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-MarketPortal" in ue.SystemLibrary.get_command_line():
+    blueprint("BP_Sunwell", ue.MarketSquare, portal_paint=starwater(create, craft_texture, True))
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-MarketRefine" in ue.SystemLibrary.get_command_line():
+    material()
+    weather_materials(create, craft_texture, craft_material(), craft_material(True))
+    blueprint("BP_Sunwell", ue.MarketSquare, **waterside())
+    ue.log("PRISTON_MARKET_SAVED")
+elif any(flag in ue.SystemLibrary.get_command_line() for flag in ("-MarketCobblesOnly", "-MarketWaterOnly")):
+    # Refresh just one shared material without resaving the level or other art.
+    water = "-MarketWaterOnly" in ue.SystemLibrary.get_command_line()
+    surface = ASSETS.load_asset("/Game/Art/M_River" if water else "/Game/Art/M_Cobbles")
+    assert surface
+    graph = Surface(surface, city_texture("T_Current" if water else "T_Sett"))
+    ue.MaterialEditingLibrary.delete_all_material_expressions(surface)
+    paint = river if water else cobbles
+    paint(graph)
+    graph.finish()
+    ue.log("PRISTON_MARKET_SAVED")
+elif "-MarketSeasons" in ue.SystemLibrary.get_command_line():
     # Rebuild only weather materials and their references, preserving the level.
     material()
     shaders = weather_materials(create, craft_texture, craft_material(), craft_material(True))

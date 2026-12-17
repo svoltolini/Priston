@@ -1,28 +1,16 @@
+#include "PristonPerf.h"
 #include "MarketBuilder.h"
+#include "SunwellSurvey.h"
 #include "MarketRoutes.h"
+#include "MarketShore.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace MarketArt;
-
-namespace
-{
-// In centimetres. The two central plots meet the original banks, leaving
-// the canal open. The lake edge changes at each headland and inlet.
-struct FBank
-{
-    int Left, Right, Inland, Shore;
-    int Jetty; // zero leaves this part of the promenade uninterrupted
-};
-constexpr FBank Banks[]={
-    {-18500,-14800,-9900,9600,0}, {-14800,-10600,-13500,12650,-12500},
-    {-10600,-5950,-14800,9150,-7970}, {-5950,2050,-13000,6900,830},
-    {2850,5950,-13000,6900,0}, {5950,10100,-13300,8700,8000},
-    {10100,14500,-15000,12050,0}, {14500,18100,-15000,13900,16150}
-};
-}
+using namespace MarketShore;
 
 void FMarketBuilder::PaveBanks()
 {
+    PRISTON_PERF_SCOPE(PaveBanks);
     // The civic peninsula continues the west bank to the lake.
     Frame();
     const V Base(-3100,10025,-150);
@@ -61,7 +49,7 @@ void FMarketBuilder::Embankment(V A, V B, bool Lakeside)
         {
             const double L=FMath::Max(0.,J-.5*FMath::Abs(Course%2))*Width;
             const double R=FMath::Min(Length,L+Width-(J==0 && Course%2 ? Width*.5:0.));
-            Town.Box(V((L+R-Length)*.5,0,21+42*Course),V(R-L-1.6,67,40),Stone*Masonry.FRandRange(.68f,1.01f));
+            Town.Box(V((L+R-Length)*.5,0,21+42*Course),V(R-L-1.6,67,40),(Course<=-3 ? FMath::Lerp(Stone,Moss,Course==-4?.53f:.24f) : Stone)*Masonry.FRandRange(.68f,1.01f));
         }
     }
     Town.Box(V(0,0,H),V(Length,74,13),Light);
@@ -90,6 +78,39 @@ void FMarketBuilder::Embankment(V A, V B, bool Lakeside)
 void FMarketBuilder::Pier(V P)
 {
     Frame(P);
+    // Moored on the side opposite the large sailing boat.
+    const V Mooring(-426,669,WaterZ);
+    const FRotator Hull(0,3,0);
+    PlaceModel(Owner.FishingSkiff,P+Mooring,Hull.Yaw-90,V(1),Owner.CraftPaint);
+    // Dry floorboards sit above the water shader inside the hollow hull.
+    for(int J=-8;J<=8;++J)
+    {
+        const double T=J/9.;
+        Town.Plank(Mooring+Hull.RotateVector(V(0,J*23.6,5+28*T*T)),V(108-77*T*T,24,6),Bronze,Hull);
+    }
+    for(int K : {-1,1})
+    {
+        V Start(-249,630+K*210,73), End=Mooring+Hull.RotateVector(V(0,K*245,85));
+        V Prev=Start;
+        for(int J=1;J<=10;++J)
+        {
+            const V Next=FMath::Lerp(Start,End,J*.1)-V(0,0,26*FMath::Sin(UE_DOUBLE_PI*J/10));
+            Town.Beam(Prev,Next,3,Sand);
+            Prev=Next;
+        }
+    }
+    // A line of cork floats and a folded diamond-mesh net on the rail.
+    for(int K=0;K<10;++K)
+    {
+        const V A(-248,1050+K*21,73);
+        Town.Gem(A,V(6,10,8),K%3?Sand:Poppy,6);
+        for(int J=0;J<4;++J)
+        {
+            const V Q=A+V(-3,0,-16*J);
+            Town.Beam(Q,Q+V(0,21,-16),1.7,Bronze);
+            Town.Beam(Q-V(0,0,16),Q+V(0,21,0),1.7,Sand);
+        }
+    }
     Solid(V(0,735,-24),V(512,1470,48),true,true);
     for (int J=0;J<49;++J)
         Town.Plank(V(0,15+30*J,-6),V(515,29,12),Bronze*Dice.FRandRange(.91f,1.55f));
@@ -102,6 +123,15 @@ void FMarketBuilder::Pier(V P)
             const V Post(S*249,210*K,0);
             Town.Ring(Post-V(0,0,230),18,17,328,10,Oak);
             for(int Z : {7,82}) Town.Ring(Post+V(0,0,Z),19,19,9,10,Iron);
+            Town.Ring(Post+V(0,0,WaterZ-12),19,18,56,10,Dye(0x424234));
+            Town.Ring(Post+V(0,0,97),20,16,6,10,Sand);
+            if(K<7 && K%2)
+            {
+                for(int J=0;J<4;++J)
+                    Town.Ring(Post+V(0,0,53+J*6),20,20,5,12,Sand);
+                Town.Beam(Post+V(0,-37,90),Post+V(0,37,90),9,Bronze);
+                Town.Rafter(Post+V(0,0,-94),Post+V(-S*85,0,-15),14,Dark);
+            }
             if(K==7) continue;
             V Last=Post+V(0,0,81);
             for(int M=1;M<=6;++M)
@@ -158,6 +188,17 @@ void FMarketBuilder::Sailboat(V P, double Yaw, C Stripe)
             Town.Quad(E,D,B,A,Tint);
         }
         Town.Rafter(Sail(0,0),Sail(1,0),9,Bronze);
+        Town.Beam(Hull(.26,1.),V(0,0,536),4,Sand);
+        Town.Beam(Hull(-.29,1.),V(0,0,536),4,Sand);
+        for(int K=0;K<6;++K)
+        {
+            const V Hook=Hull((K-2.5)/4.,.73);
+            Town.Gem(Hook,V(9,9,12),K%2?Brass:Stripe);
+            Town.Beam(Sail(1,K/6.),Sail(1,(K+1)/6.),3,Bronze);
+        }
+        for(int J=0;J<4;++J)
+            Town.Plank(V(S*(114+32*J),0,67),V(30,143-J*10,9),J%2?Oak:Bronze);
+        Town.Plank(V(S*247,0,84),V(14,114,48),Stripe);
     }
     Town.Ring(V(0,0,12),12,6,706,9,Oak);
     Town.Gem(V(0,0,719),V(10),Gold);
@@ -166,6 +207,9 @@ void FMarketBuilder::Sailboat(V P, double Yaw, C Stripe)
 
 void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
 {
+#if !UE_BUILD_SHIPPING
+    if(bPlay) SunwellSurvey::Register(P,Yaw,6,Style);
+#endif
     // Painted render above ashlar, a projecting oriel, and a ridge parallel
     // to the street. Narrow lots vary in floor count, roof pitch and shutters.
     Flush();
@@ -286,6 +330,47 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
         Arch(V(-309,S*221,224),54,12,Light,9);
     }
 
+    // Corbelled galleries, carved timber balusters and projecting flower
+    // boxes alternate with the enclosed oriels on the lake streets.
+    if(Style%3!=1)
+    {
+        const double Z=Style%3==0 ? 283 : H-256;
+        const double Span=Style%3==0 ? 292 : 174;
+        for(int I=0;I<7;++I)
+            Town.Plank(V(-316-I*15,0,Z),V(14,Span*2+24,12),Bronze);
+        for(int S : {-1,1})
+        {
+            Town.Rafter(V(-314,S*(Span-22),Z-91),V(-419,S*(Span-22),Z-5),13,Dark);
+            Town.Plank(V(-372,S*Span,Z+85),V(117,11,12),Oak);
+            for(int K=0;K<4;++K)
+                Town.Plank(V(-330-K*26,S*Span,Z+44),V(7,7,84),Shutter);
+        }
+        for(int K=0;K<=16;++K)
+        {
+            const V Post(-421,(K/8.-1.)*Span,Z);
+            Town.Plank(Post+V(0,0,43),V(9,9,85),Shutter);
+            Town.Ring(Post+V(0,0,31),10,6,27,6,Light);
+            if(K%4==0) Town.Gem(Post+V(0,0,96),V(9,9,14),Brass,6);
+        }
+        for(int R : {9,86})
+            Town.Plank(V(-421,0,Z+R),V(18,Span*2+24,13),Oak);
+        for(int S : {-1,1})
+        {
+            Town.Plank(V(-445,S*Span*.58,Z+67),V(33,123,28),Bronze);
+            for(int J=-4;J<=4;++J)
+            {
+                const V Shoot(-451,S*Span*.58+J*13,Z+87);
+                Town.Gem(Shoot,V(16,15,14),Moss,5);
+                Town.Gem(Shoot+V(-6,0,10+6*(J%2)),V(10,9,8),Style%2 ? Poppy:Linen,5);
+            }
+        }
+    }
+    for(int S : {-1,1})
+    {
+        const V Pipe(-339,S*(Half-11),0);
+        Town.Beam(Pipe+V(0,0,26),Pipe+V(0,0,H-38),11,Dye(0x58756c));
+        for(int K=0;K<Floors;++K) Town.Ring(Pipe+V(0,0,114+K*242),10,10,8,8,Brass);
+    }
     // A small repeated casement. Give the rear and gable walls windows too.
     auto Casement=[&](V Center,bool Louvers)
     {
@@ -308,6 +393,41 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
             }
         }
     };
+    // Ground-floor casements, painted corner stones and carved verge boards
+    // give the lanes between the houses inhabited faces as well.
+    for(int Side:{-1,1})
+    {
+        Frame(P,Yaw+Side*90);
+        for(int K:{-1,1})
+        {
+            Casement(V(-Half-3,K*131,157),Style%3!=1);
+            const V Edge(-Half-11,K*281,0);
+            for(int J=0;J<((H-101)/44);++J)
+            {
+                const int Width=J%2 ? 45 : 73;
+                Town.Box(Edge+V(0,K*(23-Width*.5),112+44*J),V(14,Width,41),
+                    (Style%4==2 ? Sand:Light)*Kiln.FRandRange(.83f,1.08f));
+            }
+            const V Gable(-Half-21,0,Peak-28);
+            const V Foot(-Half-21,K*308,H+3);
+            Town.Rafter(Gable,Foot,17,Dark);
+            for(int J=1;J<10;++J)
+            {
+                const V Dentil=FMath::Lerp(Gable,Foot,J*.1);
+                Town.Plank(Dentil-V(0,0,16),V(18,9,29),Shutter);
+                Town.Gem(Dentil-V(0,0,31),V(7,7,10),Brass,4);
+            }
+        }
+        const V Rose(-Half-15,0,H+(Peak-H)*.74);
+        for(int I=0;I<8;++I)
+        {
+            const V D=V::RightVector.RotateAngleAxis(45.*I,V::ForwardVector);
+            Town.Beam(Rose+D*11,Rose+D*36,8,Shutter);
+        }
+        Town.Gem(Rose,V(12,16,16),Gold,6);
+    }
+    Frame(P,Yaw+180);
+    for(int K:{-1,1}) Casement(V(-307,K*151,153),true);
     for(int J=1;J<Floors;++J)
     {
         const double Z=J*242+153;
@@ -330,7 +450,7 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
         for(int S : {-1,1})
         {
             Frame(P,Yaw+S*90);
-            for(int K : {-1,1}) Casement(V(-Half-2,K*128,Z),false);
+            for(int K : {-1,1}) Casement(V(-Half-2,K*128,Z),Style%2==0);
             if(J==Floors-1) Casement(V(-Half-2,0,H+117),false);
         }
     }
@@ -341,7 +461,67 @@ void FMarketBuilder::LakesideHouse(V P, double Yaw, int Style)
         Town.Box(Eave,V(169,136,133),Plaster);
         Town.Box(Eave+V(0,0,74),V(183,155,17),Tile);
         Casement(Eave-V(85,0,2),false);
+        // Stepped, peaked and bellcast dormer hoods. The pane stays at its
+        // original address so the family's night schedule still lines up.
+        for(int Side:{-1,1})
+        {
+            const V Foot=Eave+V(-89,74*Side,78);
+            const V Tip=Eave+V(-89,0,Style%5==2 ? 160 : 129);
+            Town.Rafter(Foot,Tip,14,Shutter);
+            Town.Rafter(Foot,Foot+V(157,0,0),13,Bronze);
+            for(int J=0;J<5;++J)
+            {
+                const V L=FMath::Lerp(Foot,Tip,J*.2),R=FMath::Lerp(Foot,Tip,J*.2+.2);
+                const V Mid=(L+R)*.5+V(83,0,0);
+                Town.Box(Mid,V(175,(R-L).Size()+3,9),Tile*(1.f+.07f*(J%2)),
+                    FRotator(0,0,Side*(Style%5==2?48:34)));
+            }
+            Town.Rafter(Eave+V(-91,Side*67,-70),Foot,9,Bronze);
+        }
         if(Style%2==0) break;
+    }
+    const int Lot=FMath::Abs(FMath::RoundToInt(P.X*.031+P.Y*.071))+Style;
+    // Sun-baked pots set in real flashing. Vary the stack along a row.
+    for(int I=-1;I<=1;I+=2)
+    {
+        const V Pot(101+I*23,Half-106,Peak+147);
+        const int Neck=36+(Lot%3)*11+I*8;
+        Town.Ring(Pot,19,14,Neck,8,Lot%2?Bronze:Poppy);
+        Town.Ring(Pot+V(0,0,Neck),19,19,9,8,Light);
+        Town.Ring(Pot+V(0,0,Neck+9),13,13,1,8,Dark);
+    }
+    for(int S:{-1,1})
+    {
+        const V Crest(0,S*(Half+22),Peak);
+        if(Lot%3!=1)
+        {
+            Town.Rafter(Crest,V(197,S*(Half+22),H+18),14,Shutter);
+            Town.Rafter(Crest,V(-197,S*(Half+22),H+18),14,Shutter);
+            Town.Box(Crest-V(0,0,46),V(14,15,108),Bronze);
+        }
+        if(Lot%2)
+        {
+            Town.Box(V(315,S*282,H*.5+45),V(22,23,H-90),Shutter);
+            Town.Box(V(317,S*154,H-52),V(24,282,18),Shutter);
+            Town.Rafter(V(318,S*284,H-198),V(318,S*212,H-55),16,Bronze);
+        }
+    }
+    // Rear laundry balcony and an inset service door at the yard.
+    Town.Box(V(310,0,111),V(15,107,222),Bronze);
+    for(int I=-2;I<=2;++I)
+        Town.Box(V(320,20*I,109),V(7,18,211),Lot%2?Oak:Shutter);
+    Town.Box(V(326,0,226),V(48,144,18),Light);
+    for(int Z:{42,154}) Town.Box(V(324,0,Z),V(5,97,7),Dark);
+    if(Lot%4<2)
+    {
+        Town.Box(V(347,0,304),V(92,526,19),Oak);
+        Town.Box(V(391,0,384),V(15,527,15),Shutter);
+        for(int K=-5;K<=5;++K)
+        {
+            Town.Box(V(391,50*K,348),V(9,11,73),Bronze);
+            if(K%2==0) Town.Rafter(V(311,50*K,221),V(379,50*K,300),14,Oak);
+        }
+        if(Lot%3) Town.Box(V(400,93,355),V(6,116,62),Lot%2?Jade:Linen);
     }
     Flush();
 }
@@ -356,11 +536,40 @@ void FMarketBuilder::LakeWard()
     {
         const double X=I*250, Y=6900+J*250;
         const float Depth=FMath::SmoothStep(0.,7800.,Y-6900.-.22*FMath::Abs(X));
-        const C Water=FMath::Lerp(Dye(0x237c7b),Dye(0x143f61),Depth);
+        // Overlapping gravel beds read through the shallows. Leave the
+        // offshore blue and the fish splash plane at the original level.
+        const float Ripple=FMath::PerlinNoise2D(FVector2D(X/1170.,Y/769.));
+        const C Water=FMath::Lerp(Dye(0x237c7b),Dye(0x143f61),Depth)*(1.f+.19f*Ripple*(1.f-Depth));
         const V P(X,Y,-168);
         Waterways.Quad(P,P+V(250,0,0),P+V(250,250,0),P+V(0,250,0),Water);
     }
 
+    // Reed shelves and stones bridge the cut quay edge to the open lake.
+    FRandomStream Rush(227);
+    for(const auto& B:Banks)
+    {
+        for(int X=B.Left+210;X<B.Right-130;X+=437)
+        {
+            if((B.Left==-5950 && X<0) || (B.Jetty && FMath::Abs(X-B.Jetty)<666)) continue;
+            if(Rush.FRand()<.28f && B.Jetty!=830) continue;
+            for(int K=0;K<6;++K)
+            {
+                const V Boulder(X-112+45*K,B.Shore+49+27*(K%3),WaterZ-9);
+                const V R(44+7*(K%4),61,42+(K%3)*13);
+                Town.Gem(Boulder,R,Stone*(.51f+.055f*K),7);
+                if(K%2==0) Town.Gem(Boulder+V(4,-5,R.Z*.69),R*.44,Moss,6);
+            }
+            for(int K=0;K<21;++K)
+            {
+                V Root(X+Rush.FRandRange(-154,154),B.Shore+Rush.FRandRange(31,142),WaterZ-14);
+                Town.Gem(Root,V(41,53,Rush.FRandRange(19,54)),Stone*Rush.FRandRange(.38,.72),6);
+                Tuft(Root,Rush.FRandRange(2.8,4.9),Rush,true);
+                Tuft(Root+V(0,34,0),Rush.FRandRange(2.2,3.4),Rush,true);
+            }
+        }
+        Flush();
+        FlushMeadow();
+    }
     int LastX=0, LastBank=0, LastShore=0;
     for(const FBank& B : Banks)
     {
@@ -396,6 +605,9 @@ void FMarketBuilder::LakeWard()
         }
         Flush();
     }
+    // The canal ends at the old shoreline. Continue its east parapet
+    // around the new stone terrace with no barrier across the approach.
+    Embankment(V(2850,6900,0),V(2850,MarketPortal::QuayEnd,0),true);
     Embankment(V(-18500,-9900,0),V(-18500,9600,0),false);
     Embankment(V(18100,-15000,0),V(18100,13900,0),false);
     Embankment(V(2050,-13000,0),V(2850,-13000,0),false);
@@ -496,8 +708,12 @@ void FMarketBuilder::LakeWard()
             else Home(V(X,Y,0),Y==-9650 ? 90 : -90);
         }
     }
-    for(int Y : {-12350,-9890,-8620,-6460})
-        for(int X : {2050,2850}) Lamp(V(X,Y,0));
+    // Alternate banks along the upper towpath. Leave the east bank by the
+    // wheel to the mill's own lanterns, and the nearest bridge corner clear.
+    Lamp(V(2850,-12350,0));
+    Lamp(V(2050,-9890,0));
+    Lamp(V(2850,-8620,0));
+    Lamp(V(2050,-6460,0));
     for(int S : {-1,1})
     {
         Tower(V(S*10750,-5750,0),274,983,false);

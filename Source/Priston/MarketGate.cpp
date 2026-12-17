@@ -12,6 +12,22 @@ void FMarketBuilder::CurtainWall()
     Frame(V(X,0,0));
     for(int S : {-1,1})
     {
+        // A tall pair of recessed arrow windows breaks up the gate drums.
+        const V Drum(0,405*S,0);
+        for(int A=0;A<8;++A)
+        {
+            const FRotator Rot(0,45*A,0);
+            const V Out=Rot.RotateVector(V::ForwardVector);
+            const V Slit=Drum+Out*192+V(0,0,463);
+            Town.Box(Slit,V(21,49,172),Dark,Rot);
+            Glass(EMarketGlow::Late).Box(Slit+Out*12,V(6,21,139),Dye(0x443623),Rot);
+            for(int Z:{-1,1})
+                Town.Box(Slit+V(0,0,Z*89),V(39,81,18),Light,Rot);
+            Town.Box(Drum+Out*210+V(0,0,745),V(12,58,13),Brass,Rot);
+            Town.Rafter(Drum+Out*176+V(0,0,583),Drum+Out*212+V(0,0,640),17,Stone);
+        }
+        for(int Z:{320,621,777})
+            Town.Ring(Drum+V(0,0,Z),Z==777?211:191,Z==777?211:190,10,20,Z==621?Jade:Bronze);
         Town.Plank(V(0,S*165,135),V(44,17,270),Dark);
         Solid(V(0,S*375,405),V(348,426,810));
         Solid(V(0,S*191,151),V(385,87,302));
@@ -132,6 +148,13 @@ void AMarketSquare::BuildDoors(bool bPlay)
                 for(int K=0;K<5;++K)
                     Timberwork.Gem(V(17*Face,-S*(13+31*K),Z),V(3.3),Gilt,5);
             }
+            for(int Z:{31,143,241})
+            {
+                Timberwork.Ring(V(14*Face,-S*9,Z-15),9,9,30,10,Iron);
+                Timberwork.Ring(V(14*Face,-S*9,Z+13),10,10,6,10,Gilt);
+            }
+            Timberwork.Rafter(V(14*Face,-S*19,41),V(14*Face,-S*125,133),10,Iron);
+            Timberwork.Rafter(V(14*Face,-S*125,153),V(14*Face,-S*19,233),10,Iron);
             const V Ring(21*Face,-S*127,116);
             Timberwork.Gem(Ring+V(0,0,14),V(7,9,10),Gilt);
             for(int K=0;K<14;++K)
@@ -201,6 +224,12 @@ void FMarketBuilder::FireCourt()
                 Stone*Coals.FRandRange(.72f,1.19f),FRotator(0,Angle+K*7.5,0));
         }
         const V A=Out.RotateAngleAxis(-7.35,V::UpVector), B=Out.RotateAngleAxis(7.35,V::UpVector);
+        if(I%3==0)
+        {
+            Town.Ring(Out*161+V(0,0,45),12,9,31,8,Iron);
+            Town.Gem(Out*161+V(0,0,76),V(10),Brass);
+        }
+        Town.Beam(A*159+V(0,0,61),B*159+V(0,0,61),8,Iron);
         const V Z(0,0,.4);
         for(double Radius : {227.,582.})
             Town.Quad(Z+A*Radius,Z+A*(Radius+9),Z+B*(Radius+9),Z+B*Radius,I%2 ? Sand : Brass);
@@ -225,6 +254,17 @@ void FMarketBuilder::FireCourt()
     {
         const V D=V::ForwardVector.RotateAngleAxis(Angle,V::UpVector);
         Bench(MarketRoutes::Hearth+D*675,Angle);
+        for(int S:{-1,1})
+        {
+            Town.Box(V(14,77*S,86),V(8,17,46),Jade);
+            Town.Gem(V(10,77*S,92),V(5),Brass);
+        }
+        for(int K=0;K<4;++K)
+        {
+            const V Log(8,-28+19*K,11);
+            Town.Beam(Log-V(35,0,0),Log+V(35,0,0),16,Oak);
+            Town.Beam(Log-V(36,0,0),Log-V(33,0,0),13,Sand);
+        }
     }
     Flush();
 }

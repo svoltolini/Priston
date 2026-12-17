@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Priston · Light and weather</title>
+<style>
+:root{color-scheme:dark;--ink:#f4efe5;--gold:#e4bb79;--sea:#92d6c5;--line:#354543;--dim:#bdc7c3}
+*{box-sizing:border-box}body{margin:0;background:#0b1518;color:var(--ink);font:16px/1.55 system-ui,sans-serif}main,header{max-width:1480px;margin:auto;padding:0 4vw}header{display:flex;align-items:center;gap:1.6rem;min-height:68px;border-bottom:1px solid var(--line);flex-wrap:wrap}header strong{margin-right:auto;color:var(--gold);letter-spacing:.22em;display:flex;align-items:center;gap:.8rem}a{color:var(--sea);text-underline-offset:4px}header a{text-decoration:none;color:var(--dim)}a:hover{color:var(--gold)}h1,h2{font:normal clamp(2rem,4vw,3.9rem)/1.06 Georgia,serif;letter-spacing:-.025em;margin:.5em 0}h2{font-size:2.25rem}small,.over{font-size:.77rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);font-weight:600}section{padding:2.3rem 0;border-bottom:1px solid var(--line)}button,select{font:inherit;background:#152b2c;border:1px solid #465854;color:inherit;border-radius:6px;min-height:44px;padding:6px 14px;max-width:100%;cursor:pointer}button:hover,select:hover{background:#22403c}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:4px}p{max-width:86ch;color:var(--dim);margin:.6rem 0}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin:1rem 0}.stretch{flex:1;min-width:200px}.stage{position:relative;aspect-ratio:16/9;overflow:hidden;background:#030707;border-radius:8px;--pct:50%}.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#new{clip-path:inset(0 0 0 var(--pct))}.stage i{position:absolute;left:var(--pct);width:1px;height:100%;background:#fbe3a9;box-shadow:0 0 3px #000}.stage span{position:absolute;top:14px;left:14px;background:#091012de;color:#fff;padding:3px 12px;border-radius:4px;font-size:.85em}.stage span:last-child{left:auto;right:14px}input{accent-color:var(--gold);cursor:ew-resize}video{display:block;width:100%;max-width:1280px;background:#060a0c;border-radius:6px}#cuts{display:flex;flex-wrap:wrap;gap:.4rem;margin:1rem 0}#cuts button{font-size:14px;min-height:36px}.scroll{overflow:auto;margin-top:1rem}table{width:100%;font:14px/1.45 system-ui;font-variant-numeric:tabular-nums;border-collapse:collapse}th,td{text-align:left;padding:.6rem .8rem;border-bottom:1px solid var(--line);white-space:nowrap}tr:hover{background:#152b2c}th{color:var(--gold)}td b{color:#ffac80}details{cursor:pointer}.files{display:grid;gap:.3rem;max-height:300px;overflow:auto}#notes{white-space:pre-wrap}footer{padding:2rem 0;color:var(--dim)}@media(max-width:650px){header{gap:1rem;padding-top:.7rem;padding-bottom:.7rem}.stage span{top:6px;left:6px;font-size:.72rem}.stage span:last-child{right:6px}body{font-size:15px}.controls{gap:.45rem}button{padding:5px 10px}}
+#example{display:block;width:100%;border-radius:6px}#tier{display:flex;gap:.3rem}button[aria-pressed=true]{background:var(--sea);color:#102023}button[aria-pressed=true]:hover{background:#c2f7e7}.stage{touch-action:pan-y;cursor:ew-resize}select.stretch{min-width:0;flex-basis:240px}#settings{font-variant-numeric:tabular-nums}section{scroll-margin-top:12px}video{margin:auto}#cuts button{min-height:42px}
+#still{display:block;width:100%;max-height:78vh;object-fit:contain;background:#081012;border-radius:6px}
+#stills{display:flex;gap:.35rem;flex-wrap:wrap}#stills button{font-size:.9rem;padding:.3rem .72rem}
+#notes{max-width:96ch}.scroll:focus-visible{outline:2px solid var(--gold)}
+.scroll th{position:sticky;top:0;background:#0b1518}.scroll{max-height:76vh}
+@media(max-width:720px){header strong{width:100%}header a{padding-block:.55rem}.scroll td{white-space:normal}#stills{max-height:9.6rem;overflow:auto}}
+</style>
+<header><strong><svg width="32" height="32" viewBox="-17 -17 34 34" aria-hidden="true" fill="none" stroke="currentColor"><circle r="11"/><circle r="6"/><path d="M0-16V16M-16 0H16M-10-10L10 10M-10 10L10-10"/></svg>PRISTON</strong><a href="#compare">Compare</a><a href="#walk">Tours</a><a href="#quality">Presets</a><a href="#motion">Motion</a><a href="#frames">Timing</a><a href="#tests">Test log</a></header>
+<main><section id="compare"><div class="over">Sunwell &nbsp; / &nbsp; Windbell Vale</div><h1>Light and weather</h1>
+<div class="controls"><select class="stretch" aria-label="Scene and conditions" id="scenes"></select><button id="prev" aria-label="Previous camera">←</button><button id="next" aria-label="Next camera">→</button><output id="count"></output></div>
+<div id="stage" class="stage"><img id="old" alt="Earlier game capture"><img id="new" alt="Revised game capture"><i></i><span id="a">Before</span><span id="b">After</span></div>
+<div class="controls"><button id="before">Before</button><input id="slider" class="stretch" aria-label="Amount of earlier image displayed" type="range" min="0" max="100" value="50"><button id="after">After</button><button id="half">Split</button></div>
+<div id="stats" aria-live="polite"></div><p id="caption"></p>
+<div class="controls"><a id="left">Earlier PNG</a><a id="right">Revised PNG</a><a id="log">Camera log</a></div>
+<details><summary>How to read the comparison</summary><p>The divider shows the two original stills at the same scale. Use the slider or arrow keys with the slider selected. The figures measure the share of pixels below luma 16 out of 255 in the central crop, 22–78% across and 20–76% down. This flags deep shadows. It cannot measure whether a face or a path is legible. The surveys use High at 100% world scale and a 30 Hz simulation. Time continues during each survey, so local motion and character poses can differ.</p></details></section>
+<section id="walk"><div class="over">Packaged tours · Original PNGs</div><h2>Through the seasons and indoors</h2>
+<div class="controls"><select class="stretch" id="grouplist" aria-label="Choose a tour"></select><button id="gprev" aria-label="Previous still">←</button><button id="gnext" aria-label="Next still">→</button><output id="gcount"></output></div>
+<a id="stillfile"><img loading="lazy" id="still" alt=""></a>
+<div class="controls"><span aria-live="polite" id="gcaption"></span><a id="glog">Run log</a></div>
+<div id="stills" role="group" aria-label="Choose a frame"></div></section>
+<section id="quality"><div class="over">Matched viewpoints · 720p to 1440p</div><h2>Graphics presets</h2>
+<p>Switch settings at the same viewpoint. Low retains the full interface resolution while shading the world at 55%. Medium uses 77% and High uses 100%. Open the PNG to inspect individual pixels.</p>
+<div class="controls"><select class="stretch" id="presets" aria-label="Preset comparison location"></select><div id="tier" role="group" aria-label="Graphics preset"></div></div>
+<a id="native"><img alt="" id="example"></a><p id="settings" aria-live="polite"></p><a id="qlog">View log</a></section>
+<section id="motion"><div class="over">Packaged game · deterministic tours</div><h2>Movement and sound</h2>
+<p>These sequences use the game renderer. Cameras and inputs are scripted. The environmental shots use a local effects mix with the camera as listener. The combat reels use the game’s existing offline mix. No microphone or desktop recording is included.</p>
+<div class="controls"><select class="stretch" id="films" aria-label="Choose a sequence"></select><a id="inspect">Sync data</a><a id="moviefile">Open MP4</a></div>
+<video playsinline controls preload="metadata" id="movie" aria-label="Priston gameplay recording"></video><div id="cuts"></div></section>
+<section id="frames"><div class="over">Mac · Apple silicon · Metal</div><h2>Frame timing</h2><p>The target is 60 fps with the 95th percentile at or below 16.67 ms. Orange marks a miss. Isolated runs require a verified 2560 × 1440 viewport, High at 100%, real time, no recording and no competing test or build detected by the runner. Blank fields were unavailable. CPU and GPU values are in milliseconds. Zero GPU time indicates a missing hardware counter.</p><a href="frames.csv">Download timing data</a>
+%%TIMING%%</section>
+<section id="tests"><h2>Evidence and limits</h2><p>%%EVIDENCE%%</p><p id="notes">%%NOTES%%</p><p>Each link opens a retained run log, the precise arguments or a native capture. Older attempts remain available for diagnosis.</p>%%CHECKS%%</section>
+<footer>Priston · Local development review</footer></main>
+<script>
+const presets=%%PRESETS%%,pairs=%%PAIRS%%,films=%%FILMS%%,get=id=>document.getElementById(id),sel=get('scenes'),v=get('movie'),fs=get('films');
+const gallery=%%GALLERY%%, group=get('grouplist'), stills=get('stills');
+let gi=0;
+function showStill(i){
+  const g=gallery[group.selectedIndex];if(!g)return;
+  const n=g.frames.length;gi=(i+n)%n;
+  const [src,label]=g.frames[gi];
+  get('still').src=get('stillfile').href=src;
+  get('still').alt=g.label+' · '+label;
+  get('gcaption').textContent=label+' · '+g.size;
+  get('gcount').textContent=(gi+1)+' / '+n;
+  get('glog').href=g.log;
+  Array.from(stills.children).forEach((b,i)=>b.setAttribute('aria-pressed',gi===i));
+}
+function fillGroup(){
+  const g=gallery[group.selectedIndex];if(!g)return;
+  stills.replaceChildren();
+  g.frames.forEach(([src,name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>showStill(i);stills.appendChild(b)});
+  showStill(0);
+}
+get('walk').hidden=!gallery.length;
+gallery.forEach(g=>group.add(new Option(g.label)));group.onchange=fillGroup;
+get('gprev').onclick=()=>showStill(gi-1);get('gnext').onclick=()=>showStill(gi+1);fillGroup();
+function split(p){get('stage').style.setProperty('--pct',p+'%');get('slider').value=p;get('a').hidden=p<16;get('b').hidden=p>84}
+function set(i){if(!pairs.length)return;i=(i+pairs.length)%pairs.length;sel.selectedIndex=i;const x=pairs[i];get('old').src=get('left').href=x.old;get('new').src=get('right').href=x.new;get('old').alt='Before · '+x.title;get('new').alt='After · '+x.title;get('log').href=x.log;get('count').textContent=(i+1)+' / '+pairs.length;get('caption').textContent=x.text;get('stats').textContent=x.w+' × '+x.h+'  ·  High  ·  Central deep shadow '+x.dark[0]+'% → '+x.dark[1]+'%  ·  Median '+x.median[0]+' → '+x.median[1]}
+pairs.forEach(x=>sel.add(new Option(x.title)));sel.onchange=()=>set(sel.selectedIndex);get('prev').onclick=()=>set(sel.selectedIndex-1);get('next').onclick=()=>set(sel.selectedIndex+1);get('slider').oninput=e=>split(Number(e.target.value));get('before').onclick=()=>split(100);get('after').onclick=()=>split(0);get('half').onclick=()=>split(50);
+const stage=get('stage');
+function slide(e){const r=stage.getBoundingClientRect();split(Math.max(0,Math.min(100,Math.round((e.clientX-r.x)*100/r.width))))}
+stage.ondragstart=()=>false;stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);slide(e)};
+stage.onpointermove=e=>{if(stage.hasPointerCapture(e.pointerId))slide(e)};
+const q=get('presets');let level='High';
+function tier(){const row=presets[q.selectedIndex];if(!row)return;const [src,log,shape,pct,shadow,fx,ssr]=row.data[level];get('example').src=get('native').href=src;get('example').alt=level+' · '+row.title;get('settings').textContent=shape+' · '+level+' · World '+Number(pct)+'% · Shadows '+shadow+' · Effects '+fx+' · Reflections '+ssr;get('qlog').href=log;for(const b of get('tier').children)b.setAttribute('aria-pressed',b.textContent===level)}
+get('quality').hidden=!presets.length;presets.forEach(x=>q.add(new Option(x.title)));for(const name of ['Low','Medium','High']){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{level=name;tier()};get('tier').appendChild(b)}q.onchange=tier;tier();
+const init=pairs.findIndex(p=>location.hash==='#view-'+p.id);set(Math.max(0,init));
+function film(){const x=films[fs.selectedIndex];if(!x)return;v.src=get('moviefile').href=x.url;v.setAttribute('aria-label',x.name);get('inspect').href=x.proof;get('cuts').replaceChildren();for(let [frame,name] of x.cuts){let b=document.createElement('button');b.textContent=name+' · '+(frame/x.fps).toFixed(1)+'s';b.onclick=()=>{v.currentTime=frame/x.fps;v.play()};get('cuts').appendChild(b)}}
+films.forEach(x=>fs.add(new Option(x.name+' · '+x.size+' · '+x.fps+' fps · '+x.s+' s')));fs.onchange=film;film();
+</script></html>

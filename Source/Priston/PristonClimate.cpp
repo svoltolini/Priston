@@ -1,4 +1,6 @@
 #include "PristonClimate.h"
+#include "ResidentDay.h"
+#include "Windbell.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -7,6 +9,10 @@
 namespace
 {
 constexpr TCHAR ClimateSlot[] = TEXT("PristonSeasons1");
+constexpr float WinterBase = .48f;
+// Snow depth follows the game clock even when R previews the flakes quickly.
+constexpr float PowderPerMinute = (1.f-WinterBase)/36.f;
+constexpr float SettlingPerMinute = (1.f-WinterBase)/156.f;
 FLinearColor SeasonColor(EPristonSeason Season)
 {
     FLinearColor Color(0,0,0,0);
@@ -17,6 +23,7 @@ FLinearColor SeasonColor(EPristonSeason Season)
 
 void UPristonCalendar::Start(float InitialHour, int32 Seed, EPristonSeason InitialSeason, bool bStorm)
 {
+    Midnights=0;
     Day = 2*int32(InitialSeason);
     Hour = FMath::Fmod(FMath::Clamp(InitialHour,0.f,24.f),24.f);
     Forecast.Initialize(Seed);
@@ -28,7 +35,7 @@ void UPristonCalendar::Start(float InitialHour, int32 Seed, EPristonSeason Initi
         Snow = Weights.A;
         Rain = Wet = 1-Snow;
     }
-    Cover = Weights.A*(bStorm ? 1.f : .48f);
+    Cover = Weights.A*(bStorm ? 1.f : WinterBase);
 }
 
 void UPristonCalendar::Schedule(bool bStorm)
@@ -62,6 +69,11 @@ void UPristonCalendar::NextSeason()
     Day = (Day/2*2+2)%8;
     BeginSeason(true);
     bQuickWeather = true;
+}
+
+float UPristonCalendar::FreshSnow() const
+{
+    return FMath::SmoothStep(WinterBase,.91f,Cover);
 }
 
 float UPristonCalendar::SolarAltitude() const
@@ -116,6 +128,7 @@ void UPristonCalendar::Advance(float Dt, float CycleMinutes, bool bAutomatic)
     while (Hour>=24.)
     {
         Hour-=24.;
+        ++Midnights;
         Day=(Day+1)%8;
         if (Day%2==0) BeginSeason(false);
     }
@@ -134,19 +147,28 @@ void UPristonCalendar::Advance(float Dt, float CycleMinutes, bool bAutomatic)
     const bool bCold = Season()==EPristonSeason::Winter;
     const float RateOfFall = bQuickWeather ? .36f : .105f;
     const float Step = bQuickWeather ? Dt : Minutes;
+    const float LastSnow = Snow;
     Snow = FMath::FInterpConstantTo(Snow,bCold ? Strength : 0.f,Step,RateOfFall);
     Rain = FMath::FInterpConstantTo(Rain,bCold ? 0.f : Strength,Step,RateOfFall);
-    // A thin base persists through winter. A flurry deepens it, then it
-    // settles slowly. Thaw leaves damp stone even after the last white patches.
-    const float Base = Weights.A*.48f;
-    const float Target = FMath::Max(Base,FMath::Min(1.f,Snow*1.36f));
     const float OldCover = Cover;
-    const bool bThawing = !bCold && Cover>Target;
-    float Rate = Target>Cover ? .044f : bThawing ? .018f+.05f*Rain : .0017f;
-    if (bQuickSeason && Transition<1 && !bPrecipitating) Rate = .48f;
-    if (bQuickWeather && Snow>0 && Target>Cover) Rate = .21f;
-    Cover = FMath::FInterpConstantTo(Cover,Target,bQuickWeather ? Dt : Minutes,Rate);
-    const float Melt = bThawing && Cover<OldCover ? .66f : 0.f;
+    const float Base = WinterBase*Weights.A;
+    if (bCold)
+    {
+        // Integrate the actual flurry, so brief spells leave less behind.
+        // The last few flakes ease the change from building up to settling.
+        const float Fall = .5f*(LastSnow+Snow);
+        const float Change = bPrecipitating ? Fall*PowderPerMinute : -(1.f-Fall)*SettlingPerMinute;
+        Cover = FMath::Clamp(Cover + Change*Minutes,Base,1.f);
+    }
+    else
+    {
+        // A deliberate F preview follows the seasonal blend. Natural spring
+        // thaw takes longer, with rainfall washing away the last patches.
+        const bool bPreview = bQuickSeason && Transition<1.f;
+        Cover = FMath::FInterpConstantTo(Cover,Base,bPreview ? Dt : Minutes,
+            bPreview ? .48f : .009f+.035f*Rain);
+    }
+    const float Melt = !bCold && Cover<OldCover ? .66f : 0.f;
     const float Damp = FMath::Max(Rain,Melt);
     Wet = FMath::FInterpConstantTo(Wet,Damp,Dt,Damp>Wet ? .32f : .052f);
     WindPhase = FMath::Fmod(WindPhase+Dt,200.f*UE_PI);
@@ -211,6 +233,7 @@ void UPristonClimate::BeforeActors(UWorld* World, ELevelTick TickType, float Dt)
         TickType==LEVELTICK_PauseTick || TickType==LEVELTICK_ViewportsOnly || Dt<=0) return;
     StartOnce(15.f,60.f,true);
     Calendar->Advance(Dt,DayMinutes,bShowers);
+    GetGameInstance()->GetSubsystem<UResidentDay>()->Observe(*Calendar,Windbell::InVale(World),Dt);
     SinceSave+=Dt;
     if (SinceSave>=60) Save();
 }
